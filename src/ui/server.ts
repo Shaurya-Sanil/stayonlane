@@ -17,9 +17,18 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadBoard } from '../core/board.js';
 import { LanesError } from '../core/errors.js';
-import { openRepo } from '../core/repo.js';
+import {
+  contentTypeOf,
+  findPrototypeSources,
+  servablePath,
+  sourceKey,
+} from '../core/prototype-files.js';
+import { prototypeFolder } from '../core/prototypes.js';
+import { atCommit, openRepo, workingTree } from '../core/repo.js';
 import { loadSnapshot } from '../core/snapshot.js';
+import { loadTeam } from '../core/team.js';
 import { matchAction, runAction } from './actions.js';
 import { WriteQueue } from './write-queue.js';
 
@@ -125,6 +134,10 @@ async function handle(
     }
     if (request.method !== 'GET') {
       sendText(response, 405, 'Only GET works here.');
+      return;
+    }
+    if (url.pathname.startsWith('/prototypes/')) {
+      await servePrototype(response, url.pathname, context);
       return;
     }
     await serveFile(response, url.pathname, context);
@@ -278,6 +291,47 @@ function insideFolder(root: string, pathname: string): string | null {
   return relative === '' || relative.startsWith('..') || path.isAbsolute(relative) ? null : file;
 }
 
+// "/prototypes/<round>/<member>/<file>": ids are lowercase letters, digits and dashes.
+const PROTOTYPE_ROUTE = /^\/prototypes\/([a-z0-9][a-z0-9-]*)\/([a-z0-9][a-z0-9-]*)\/(.+)$/;
+
+/**
+ * A file of a teammate's prototype (docs/SPEC.md section 16.6), read from
+ * git: main once it's merged, else its task branch while it's in review.
+ * Only text files, and always sandboxed (see PROTOTYPE_HEADERS).
+ */
+async function servePrototype(response: ServerResponse, pathname: string, context: Context) {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    decoded = '';
+  }
+  const [, slug = '', member = '', rest = ''] = PROTOTYPE_ROUTE.exec(decoded) ?? [];
+  const file = servablePath(rest);
+  const type = file === null ? null : contentTypeOf(file);
+  if (file === null || type === null) {
+    sendText(response, 404, 'Not found.');
+    return;
+  }
+  // Like the snapshot: never read the repo halfway through an action.
+  await context.writes.idle();
+  const repo = await openRepo(context.cwd);
+  const { settings } = (await loadTeam(workingTree(repo))).config;
+  const board = await loadBoard(repo, settings);
+  const sources = await findPrototypeSources(repo, board, settings.remote, true);
+  const source = sources.get(sourceKey(slug, member));
+  const text =
+    source === undefined
+      ? null
+      : await atCommit(repo, source.rev).read(`${prototypeFolder(slug, member)}/${file}`);
+  if (text === null) {
+    sendText(response, 404, 'Not found.');
+    return;
+  }
+  response.writeHead(200, { ...PROTOTYPE_HEADERS, 'Content-Type': type });
+  response.end(text);
+}
+
 /** Puts the secret token into the page, where our own JavaScript reads it. */
 function withToken(html: string, token: string): string {
   return html.replace(
@@ -309,6 +363,19 @@ const SECURITY_HEADERS = {
     "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
     "frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
   // Always fresh: the data changes, and `npm run dev:web` rebuilds the files.
+  'Cache-Control': 'no-store',
+};
+
+/**
+ * For a teammate's prototype. "sandbox" makes the browser run it as if it
+ * came from nowhere (an opaque origin), even opened in its own tab: its
+ * scripts work, but it can't read our page or its token, so it can't use the
+ * API. Only our own page may show it in a frame.
+ */
+export const PROTOTYPE_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'Content-Security-Policy': "sandbox allow-scripts; frame-ancestors 'self'",
   'Cache-Control': 'no-store',
 };
 

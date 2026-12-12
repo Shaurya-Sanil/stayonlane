@@ -261,6 +261,41 @@ export interface Snapshot {
    * update starts from there. Null if never, and always on the site.
    */
   lastUpdateAt: string | null;
+  /** Prototype rounds, newest first (docs/SPEC.md section 16). */
+  prototypes: SnapshotRound[];
+}
+
+/** Where one person's prototype is, from their task's state. */
+export type PrototypeState = 'no-task' | 'todo' | 'building' | 'in-review' | 'merged';
+
+export interface SnapshotRound {
+  slug: string;
+  title: string;
+  /** What to try, as the leader wrote it (may be empty). */
+  brief: string;
+  started: string | null;
+  /** Whose prototype is the team's direction, or null. */
+  picked: string | null;
+  why: string | null;
+  /** One per member, in the round's order. */
+  prototypes: SnapshotPrototype[];
+}
+
+export interface SnapshotPrototype {
+  member: string;
+  taskId: string | null;
+  state: PrototypeState;
+  /** "prototypes/first-look/riya" */
+  folder: string;
+  /**
+   * Where the page shows it from: main once merged, the task branch while
+   * it's in review (ui only). Null: there's no index.html to show yet.
+   */
+  shownFrom: 'main' | 'branch' | null;
+  /** The page to open, relative to the board: "prototypes/first-look/riya/index.html". */
+  page: string | null;
+  /** Their note.md (what they tried and why), or null. */
+  note: string | null;
 }
 
 /** See src/core/invite.ts: the same message `stayonlane invite` prints. */

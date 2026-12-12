@@ -11,6 +11,8 @@ import { canAccept, canDecline, type InboxItem } from './inbox.js';
 import { buildInvite } from './invite.js';
 import { loadInbox } from './ops/inbox.js';
 import { loadView, type View } from './ops/view.js';
+import { findPrototypeSources, sourceKey, type PrototypeSource } from './prototype-files.js';
+import { PROTOTYPE_PAGE, newestFirst, roundEntries } from './prototypes.js';
 import { ARCHIVE_DIR, PROJECT_FILE, TASKS_DIR } from './paths.js';
 import { remoteUrl, workingTree, type Repo } from './repo.js';
 import { buildReport, type Report } from './report.js';
@@ -31,6 +33,8 @@ export interface SnapshotInput {
   remoteUrl?: string | null;
   /** .team/PROJECT.md as written, or null if it's missing. */
   projectText?: string | null;
+  /** Which prototypes have a page to show, and from where (loadSnapshot reads them). */
+  prototypeSources?: Map<string, PrototypeSource>;
 }
 
 /**
@@ -51,6 +55,13 @@ export async function loadSnapshot(
   // The invite is only for the people on the team, so the public site skips it.
   const remote = mode === 'local' ? await remoteUrl(repo, view.team.config.settings.remote) : null;
   const projectText = await workingTree(repo).read(PROJECT_FILE);
+  // The site only has what's merged: it copies those folders (src/site/export.ts).
+  const prototypeSources = await findPrototypeSources(
+    repo,
+    view.board,
+    view.team.config.settings.remote,
+    mode === 'local',
+  );
   return buildSnapshot({
     view,
     branch: repo.branch,
@@ -60,6 +71,7 @@ export async function loadSnapshot(
     report,
     remoteUrl: remote,
     projectText,
+    prototypeSources,
   });
 }
 
@@ -72,6 +84,7 @@ export function buildSnapshot({
   report = null,
   remoteUrl = null,
   projectText = null,
+  prototypeSources = new Map(),
 }: SnapshotInput): Snapshot {
   const { team, board } = view;
   const { about, stack } = readProjectFile(projectText);
@@ -158,6 +171,26 @@ export function buildSnapshot({
     about,
     stack,
     lastUpdateAt: mode === 'local' ? view.state.lastUpdateAt : null,
+    prototypes: newestFirst(board.rounds).map((round) => ({
+      slug: round.slug,
+      title: round.title,
+      brief: round.brief,
+      started: round.started ?? null,
+      picked: round.picked ?? null,
+      why: round.why ?? null,
+      prototypes: roundEntries(round, board).map((entry) => {
+        const source = prototypeSources.get(sourceKey(round.slug, entry.member));
+        return {
+          member: entry.member,
+          taskId: entry.taskId,
+          state: entry.state,
+          folder: entry.folder,
+          shownFrom: source?.from ?? null,
+          page: source === undefined ? null : `${entry.folder}/${PROTOTYPE_PAGE}`,
+          note: source?.note ?? null,
+        };
+      }),
+    })),
   };
 }
 

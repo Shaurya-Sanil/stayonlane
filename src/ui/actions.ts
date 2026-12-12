@@ -10,6 +10,7 @@ import { finishTask, type DoneResult } from '../core/ops/done.js';
 import { hookLine, installHook } from '../core/ops/hooks.js';
 import { acceptItem, declineItem, propose, request } from '../core/ops/inbox.js';
 import { joinTeam, type JoinResult } from '../core/ops/join.js';
+import { newRound, pickPrototype } from '../core/ops/prototype.js';
 import { addLane, addMember, assignTask, newTask, type LeaderResult } from '../core/ops/leader.js';
 import { startTask, type StartResult } from '../core/ops/start.js';
 import { syncRepo, type SyncResult } from '../core/ops/sync.js';
@@ -27,7 +28,9 @@ export type Action =
   | { kind: 'sync' }
   | { kind: 'inbox-add' }
   | { kind: 'join' }
-  | { kind: 'accept' | 'decline'; itemId: string };
+  | { kind: 'accept' | 'decline'; itemId: string }
+  | { kind: 'new-round' }
+  | { kind: 'pick'; slug: string };
 
 /** What the server knows that a request doesn't say. */
 export interface ActionEnv {
@@ -49,6 +52,12 @@ export function matchAction(pathname: string): Action | null {
       return { kind: 'inbox-add' };
     case '/api/join':
       return { kind: 'join' };
+    case '/api/prototypes':
+      return { kind: 'new-round' };
+  }
+  const round = /^\/api\/prototypes\/([a-z0-9][a-z0-9-]*)\/pick$/.exec(pathname);
+  if (round?.[1]) {
+    return { kind: 'pick', slug: round[1] };
   }
   // Item ids are file names we made: lowercase letters, digits and dashes.
   const item = /^\/api\/inbox\/([a-z0-9][a-z0-9-]*)\/(accept|decline)$/.exec(pathname);
@@ -179,6 +188,43 @@ export async function runAction(
         ...(reason !== undefined && { reason }),
       });
       return teamChange(`Declined ${declined.item.id}: it's out of the inbox.`, declined, command);
+    }
+    case 'new-round': {
+      const brief = input.optionalText('brief');
+      const members = input.list('members');
+      const started = await newRound(repo, {
+        // Core checks the title (1-60 characters) and the brief, like the CLI's.
+        title: input.text('title'),
+        ...(brief !== undefined && { brief }),
+        ...(members.length > 0 && { members }),
+      });
+      const tasks = started.tasks.map((task) => `${task.id} ${task.member}`).join(', ');
+      const described = teamChange(
+        `Started the prototype round "${started.round.title}": ${tasks}.`,
+        started,
+        command,
+      );
+      described.details.push(
+        'Each person says "work on my part" to their AI: it starts its task and builds only in its folder.',
+      );
+      return described;
+    }
+    case 'pick': {
+      const member = input.requiredText('member', 'whose prototype');
+      const picked = await pickPrototype(repo, {
+        slug: action.slug,
+        member,
+        why: input.text('why'),
+      });
+      const described = teamChange(
+        `Picked ${member}'s prototype as the team's direction.`,
+        picked,
+        command,
+      );
+      described.details.push(
+        "Every teammate's brief now says to follow it, after their next sync.",
+      );
+      return described;
     }
   }
 }

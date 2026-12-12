@@ -2,7 +2,12 @@
 // which button, where it sends its request, and which CLI command does the
 // same thing (for the "Same as:" hints). No DOM here, so tests can run it.
 
-import type { Snapshot, SnapshotTask } from '../../core/snapshot-types.js';
+import type {
+  Snapshot,
+  SnapshotPrototype,
+  SnapshotRound,
+  SnapshotTask,
+} from '../../core/snapshot-types.js';
 import type {
   AcceptBody,
   AddLaneBody,
@@ -11,7 +16,9 @@ import type {
   DeclineBody,
   InboxBody,
   JoinBody,
+  NewRoundBody,
   NewTaskBody,
+  PickBody,
 } from '../../ui/api-types.js';
 
 export type ActionRequest =
@@ -25,7 +32,9 @@ export type ActionRequest =
   | { kind: 'inbox-add'; body: InboxBody }
   | { kind: 'accept'; itemId: string; body: AcceptBody }
   | { kind: 'decline'; itemId: string; body: DeclineBody }
-  | { kind: 'join'; body: JoinBody };
+  | { kind: 'join'; body: JoinBody }
+  | { kind: 'new-round'; body: NewRoundBody }
+  | { kind: 'pick'; slug: string; body: PickBody };
 
 /** Where the request goes (relative, like every address the page uses). */
 export function endpoint(request: ActionRequest): string {
@@ -49,6 +58,10 @@ export function endpoint(request: ActionRequest): string {
       return `./api/inbox/${request.itemId}/${request.kind}`;
     case 'join':
       return './api/join';
+    case 'new-round':
+      return './api/prototypes';
+    case 'pick':
+      return `./api/prototypes/${request.slug}/pick`;
   }
 }
 
@@ -65,6 +78,10 @@ export function isRunning(running: ActionRequest | null, request: ActionRequest)
   // Every "This is me" button joins through one address, so compare who.
   if (running.kind === 'join' && request.kind === 'join') {
     return running.body.member === request.body.member;
+  }
+  // The same for picking one of a round's prototypes.
+  if (running.kind === 'pick' && request.kind === 'pick') {
+    return running.slug === request.slug && running.body.member === request.body.member;
   }
   return endpoint(running) === endpoint(request);
 }
@@ -117,6 +134,28 @@ export function canPropose(snapshot: Snapshot): boolean {
 /** Inbox items you can decide (the Report tab shows how many). */
 export function itemsForMe(snapshot: Snapshot): number {
   return snapshot.inbox.filter((item) => item.canAccept).length;
+}
+
+/** Start a prototype round: leaders, from `ui`, once someone owns a lane. */
+export function canStartRound(snapshot: Snapshot): boolean {
+  return isLeader(snapshot) && snapshot.members.some((member) => member.lanes.length > 0);
+}
+
+/**
+ * Pick a prototype as the direction: leaders, once it's on main (the AIs
+ * read it from there), and not when it's already the one.
+ */
+export function canPick(
+  snapshot: Snapshot,
+  round: SnapshotRound,
+  prototype: SnapshotPrototype,
+): boolean {
+  return isLeader(snapshot) && prototype.shownFrom === 'main' && round.picked !== prototype.member;
+}
+
+/** Who a new round is for by default, as `prototype new` decides: everyone who owns a lane. */
+export function roundMembers(snapshot: Snapshot): string[] {
+  return snapshot.members.filter((member) => member.lanes.length > 0).map((member) => member.id);
 }
 
 export function canAssign(snapshot: Snapshot, task: SnapshotTask): boolean {
@@ -212,6 +251,25 @@ function commandWords(request: ActionRequest): string[] {
       return request.body.member !== undefined
         ? ['join', request.body.member]
         : ['join', '--new', '--name', arg(request.body.name, '"<your name>"')];
+    case 'new-round': {
+      const { title, brief, members = [] } = request.body;
+      return [
+        'prototype',
+        'new',
+        arg(title, '"<title>"'),
+        ...option('--brief', brief),
+        ...option('--for', members.join(',')),
+      ];
+    }
+    case 'pick':
+      return [
+        'prototype',
+        'pick',
+        request.slug,
+        request.body.member,
+        '--why',
+        arg(request.body.why, '"<what makes it the one>"'),
+      ];
   }
 }
 

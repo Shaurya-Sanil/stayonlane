@@ -135,5 +135,6 @@ export function campusEats(tasks: SnapshotTask[]): Snapshot {
     about: null,
     stack: [],
     lastUpdateAt: null,
+    prototypes: [],
   };
 }

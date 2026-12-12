@@ -13,7 +13,7 @@ import type { Board } from './board.js';
 import { LanesError } from './errors.js';
 import { parseFrontmatter, stringifyFrontmatter } from './frontmatter.js';
 import { PROTOTYPES_DIR } from './paths.js';
-import type { TaskState } from './snapshot-types.js';
+import type { PrototypeState, TaskState } from './snapshot-types.js';
 import type { FileSource, Lane } from './team.js';
 import { plainStyle, type TextStyle } from './text.js';
 import { optionalString, requireString, stringList, type FieldContext } from './yaml-io.js';
@@ -161,8 +161,7 @@ export function prototypeTaskBody(round: Round, memberId: string, lane: string):
 // ---------------------------------------------------------------------------
 // Where each prototype is, from the board
 
-/** Where one person's prototype is: from their task's state. */
-export type PrototypeState = 'no-task' | 'todo' | 'building' | 'in-review' | 'merged';
+export type { PrototypeState } from './snapshot-types.js';
 
 export interface RoundEntry {
   member: string;
