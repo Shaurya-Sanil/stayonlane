@@ -159,11 +159,11 @@ describe('a prototype round', () => {
     // sync is enough.
     await cli(world.arjun, 'sync');
     expect((await cli(world.arjun, 'brief')).stdout).toContain(
-      "Direction (First look): the team picked Riya's prototype. Follow prototypes/first-look/riya/ and its note.md. Why: Clear, and it works on a phone",
+      "Direction (First look): the team picked Riya's prototype, and every part follows it. Before you build, read prototypes/first-look/riya/ and its note.md and match its feel (in a part with no screen, its wording); tell your person how. Why: Clear, and it works on a phone",
     );
     await cli(world.riya, 'sync');
     expect((await cli(world.riya, 'brief')).stdout).toContain(
-      'Direction (First look): the team picked your prototype.',
+      'Direction (First look): the team picked your prototype, and every part follows it.',
     );
     await cli(world.leader, 'sync');
     await cli(world.leader, 'check');

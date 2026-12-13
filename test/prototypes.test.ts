@@ -280,10 +280,10 @@ describe('brief with prototypes', () => {
     ];
     const text = renderBrief(buildBrief(input({ board: board([], rounds) })), 500);
     expect(text).toContain(
-      'Direction (Menus): the team picked your prototype. Follow prototypes/menus/arjun/ and its note.md.',
+      'Direction (Menus): the team picked your prototype, and every part follows it. Before you build, read prototypes/menus/arjun/ and its note.md and match its feel (in a part with no screen, its wording); tell your person how.',
     );
     expect(text).toContain(
-      "Direction (First look): the team picked Riya Sharma's prototype. Follow prototypes/first-look/riya/ and its note.md. Why: Clear, and it works on a phone",
+      "Direction (First look): the team picked Riya Sharma's prototype, and every part follows it. Before you build, read prototypes/first-look/riya/ and its note.md and match its feel (in a part with no screen, its wording); tell your person how. Why: Clear, and it works on a phone",
     );
     expect(text).not.toContain('Zero');
     expect(text).not.toContain('Later');
@@ -303,7 +303,7 @@ describe('brief with prototypes', () => {
     const roomy = renderBrief(data, 2000);
     expect(roomy).toContain('Why: Clear');
     const tight = renderBrief(data, 120);
-    expect(tight).toContain('Follow prototypes/first-look/riya/ and its note.md.');
+    expect(tight).toContain('read prototypes/first-look/riya/ and its note.md');
     expect(tight).not.toContain('Why: Clear');
     expect(estimateTokens(renderBrief(data, 500))).toBeLessThanOrEqual(500);
   });

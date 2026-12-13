@@ -408,9 +408,15 @@ function taskPart(data: BriefData): Part {
   };
 }
 
-/** What every AI follows once the team picks a prototype; the last thing cut. */
+/**
+ * What every AI follows once the team picks a prototype; the last thing cut.
+ * "Every part" and "no screen" are there because an AI on a server task read
+ * a plain "Follow <folder>" as being for the web lane only (T-059 real run).
+ */
 function directionPart(direction: Direction): Part {
-  const line = `Direction (${direction.title}): the team picked ${direction.name} prototype. Follow ${direction.folder} and its note.md.`;
+  const line =
+    `Direction (${direction.title}): the team picked ${direction.name} prototype, and every part follows it. ` +
+    `Before you build, read ${direction.folder} and its note.md and match its feel (in a part with no screen, its wording); tell your person how.`;
   return {
     lines: [direction.why === null ? line : `${line} Why: ${direction.why}`],
     shorter: [line],

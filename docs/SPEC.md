@@ -1189,7 +1189,7 @@ It's an ordinary task otherwise: `start`, commits, `done`, `update`. Because a r
 Once a round is picked, every member's brief gains a line before "Next:":
 
 ```
-Direction (First look): the team picked Riya Sharma's prototype. Follow prototypes/first-look/riya/ and its note.md. Why: Clear, and it works on a phone
+Direction (First look): the team picked Riya Sharma's prototype, and every part follows it. Before you build, read prototypes/first-look/riya/ and its note.md and match its feel (in a part with no screen, its wording); tell your person how. Why: Clear, and it works on a phone
 ```
 
 - "your prototype" when it's your own. At most 2 lines: the picks of the newest rounds.
