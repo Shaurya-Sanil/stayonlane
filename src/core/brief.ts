@@ -55,7 +55,13 @@ export function buildBrief({
 }: BriefInput): BriefData {
   const command = team.config.settings.command;
   const myLanes = lanesOf(team, me.id);
-  const mine = board.tasks.filter((entry) => entry.task.owner === me.id && entry.state !== 'done');
+  // A prototype round comes before building: try your part's direction
+  // first, so your open prototype tasks are listed (and suggested) first.
+  const mine = board.tasks
+    .filter((entry) => entry.task.owner === me.id && entry.state !== 'done')
+    .sort(
+      (a, b) => Number(b.task.prototype !== undefined) - Number(a.task.prototype !== undefined),
+    );
   const currentEntry = pickCurrent(board, mine, branch);
   const current = currentEntry ? describeCurrent(currentEntry, board, branch) : null;
 

@@ -230,6 +230,19 @@ describe('brief with prototypes', () => {
     expect(renderBrief(data, 500)).toContain('Your files: prototypes/first-look/arjun/**');
   });
 
+  it('suggests your prototype task first: a round comes before building', () => {
+    const real = {
+      ...entry('T-004', 'arjun', 'todo'),
+      task: { ...entry('T-004', 'arjun', 'todo').task, title: 'Orders API' },
+    };
+    const prototype = entry('T-007', 'arjun', 'todo', 'first-look');
+    const text = renderBrief(buildBrief(input({ board: board([real, prototype]) })), 500);
+    expect(text).toContain(
+      'Your tasks: T-007 Prototype: First look [todo], T-004 Orders API [todo]',
+    );
+    expect(text.split('\n').at(-1)).toBe('Next: npx stayonlane start T-007');
+  });
+
   it('tells every AI to follow the picks of the two newest rounds', () => {
     const rounds: Round[] = [
       { ...firstLook, picked: 'riya', why: 'Clear, and it works on a phone' },
