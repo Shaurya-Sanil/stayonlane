@@ -7,6 +7,7 @@ import type { Board, BoardTask, TaskState } from '../src/core/board.js';
 import { buildBrief, readTaskBody, renderBrief, type BriefInput } from '../src/core/brief.js';
 import { askOwnerFix, laneViolations } from '../src/core/commit-check.js';
 import { lanesForPath } from '../src/core/lanes.js';
+import { noteText } from '../src/core/prototype-files.js';
 import {
   parseRound,
   prototypeOf,
@@ -305,5 +306,16 @@ describe('brief with prototypes', () => {
     expect(tight).toContain('Follow prototypes/first-look/riya/ and its note.md.');
     expect(tight).not.toContain('Why: Clear');
     expect(estimateTokens(renderBrief(data, 500))).toBeLessThanOrEqual(500);
+  });
+});
+
+describe('the note on the card', () => {
+  it('drops a heading on the first line, which the card already says', () => {
+    // As both fresh AIs wrote it in the real run (T-059).
+    expect(noteText('# First look: Riya (web)\n\nI tried "tap, name, done".\n')).toBe(
+      'I tried "tap, name, done".',
+    );
+    expect(noteText('I tried a tray.\r\n## Why\r\nPhones.')).toBe('I tried a tray.\nWhy\nPhones.');
+    expect(noteText('#hashtag is not a heading')).toBe('#hashtag is not a heading');
   });
 });

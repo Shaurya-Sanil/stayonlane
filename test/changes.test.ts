@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Board, BoardTask, TaskState } from '../src/core/board.js';
-import { capLines, changedSections, describeTaskChanges } from '../src/core/changes.js';
+import {
+  capLines,
+  changedSections,
+  describeRoundChanges,
+  describeTaskChanges,
+} from '../src/core/changes.js';
+import type { Round } from '../src/core/prototypes.js';
 import { DEFAULT_SETTINGS, type Member, type Team } from '../src/core/team.js';
 
 const riya: Member = { id: 'riya', name: 'Riya', role: 'member', emails: [] };
@@ -31,10 +37,10 @@ function entry(id: string, title: string, state: TaskState, owner?: string): Boa
   };
 }
 
-const board = (tasks: BoardTask[]): Board => ({
+const board = (tasks: BoardTask[], rounds: Round[] = []): Board => ({
   tasks,
   mainRev: null,
-  rounds: [],
+  rounds,
   fetchedAt: null,
   warnings: [],
 });
@@ -67,6 +73,35 @@ describe('describeTaskChanges', () => {
       'T-005 Search is open again',
       'new task T-007 Profile for you',
     ]);
+  });
+});
+
+describe('describeRoundChanges', () => {
+  const round = (slug: string, title: string, picked?: string): Round => ({
+    slug,
+    title,
+    members: ['riya', 'arjun'],
+    brief: '',
+    ...(picked !== undefined && { picked }),
+  });
+
+  it('says when a round gets its direction, or the direction changes', () => {
+    const before = board([], [round('first-look', 'First look'), round('menus', 'Menus', 'riya')]);
+    const after = board(
+      [],
+      [
+        round('first-look', 'First look', 'arjun'),
+        round('menus', 'Menus', 'riya'),
+        round('later', 'Later'),
+      ],
+    );
+    expect(describeRoundChanges(before, after, riya, team)).toEqual([
+      "Direction (First look): the team picked Arjun's prototype",
+    ]);
+    const changed = board([], [round('menus', 'Menus', 'riya')]);
+    expect(
+      describeRoundChanges(board([], [round('menus', 'Menus', 'arjun')]), changed, riya, team),
+    ).toEqual(['Direction (Menus) changed: the team picked your prototype']);
   });
 });
 

@@ -28,6 +28,32 @@ export function describeTaskChanges(
   return lines;
 }
 
+/**
+ * New picks in prototype rounds. A pick changes what every AI builds, so it
+ * comes first in "What changed" (the real run showed a sync that only said
+ * the prototype tasks were done).
+ */
+export function describeRoundChanges(
+  before: Board,
+  after: Board,
+  me: Member | null,
+  team: Team,
+): string[] {
+  const old = new Map(before.rounds.map((round) => [round.slug, round]));
+  const lines: string[] = [];
+  for (const round of after.rounds) {
+    const picked = round.picked;
+    const was = old.get(round.slug)?.picked;
+    if (picked === undefined || picked === was) {
+      continue;
+    }
+    const whose = me !== null && picked === me.id ? 'your' : `${displayName(team, picked)}'s`;
+    const changed = was === undefined ? '' : ' changed';
+    lines.push(`Direction (${round.title})${changed}: the team picked ${whose} prototype`);
+  }
+  return lines;
+}
+
 function describeTask(
   before: BoardTask | undefined,
   after: BoardTask,

@@ -1195,6 +1195,7 @@ Direction (First look): the team picked Riya Sharma's prototype. Follow prototyp
 - "your prototype" when it's your own. At most 2 lines: the picks of the newest rounds.
 - It's the last part cut when brief is over budget, and the shorter version drops the "Why".
 - `brief --json` has it as `directions` (round, title, member, name, folder, why).
+- `sync`'s "What changed" says so, before any task changes: `Direction (First look): the team picked Riya Sharma's prototype`, or `Direction (First look) changed: ...` when the leader picks again.
 
 ### 16.6 Showing a prototype
 
@@ -1214,7 +1215,7 @@ A tab after Ideas, on `ui` and the site.
   - or, without a page, why: not started, its AI is building it, or on the site "It shows here once it is merged";
   - their name and lane chips, their task's state badge (the task's own shapes and words) and id;
   - "Shown from its branch: it isn't merged yet" when it is;
-  - their note.md;
+  - their note.md, as plain text (a heading on its first line is dropped: the card already says whose it is);
   - Open full size, and for leaders, once it's on main, **Pick this direction** (or "Pick this one instead"), which asks why.
 - The picked card has the 2px ink border, a filled "The team's direction" label and "Why: ...", and says every teammate's brief follows its folder.
 - No rounds yet: what a round is and what happens after, with **Start a round** for leaders (title, what to try, and who: everyone with a lane, checked) and "Same as:" the command; others see the command a leader runs.

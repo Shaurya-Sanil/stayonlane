@@ -80,7 +80,7 @@ describe('prototypes on the board', () => {
     });
     expect(started.status, started.error).toBe(200);
     expect(started.result?.message).toBe(
-      'Started the prototype round "First look": T-001 arjun, T-002 riya.',
+      'Started the prototype round "First look": T-001 Arjun, T-002 Riya.',
     );
     expect(started.snapshot?.prototypes).toEqual([
       {
@@ -184,7 +184,7 @@ describe('prototypes on the board', () => {
       why: 'One tap on a phone',
     });
     expect(picked.status, picked.error).toBe(200);
-    expect(picked.result?.message).toBe("Picked riya's prototype as the team's direction.");
+    expect(picked.result?.message).toBe("Picked Riya's prototype as the team's direction.");
     const round = picked.snapshot?.prototypes[0];
     expect(round).toMatchObject({ picked: 'riya', why: 'One tap on a phone' });
     expect(round?.prototypes[1]).toMatchObject({ state: 'merged', shownFrom: 'main' });
