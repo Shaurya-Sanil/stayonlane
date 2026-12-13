@@ -3,7 +3,16 @@
 // links work in the read-only site on GitHub Pages. No DOM here.
 
 // "hand-in" has no tab: Report's "Make the hand-in report" button opens it.
-export const PAGES = ['lanes', 'work', 'board', 'ideas', 'team', 'report', 'hand-in'] as const;
+export const PAGES = [
+  'lanes',
+  'work',
+  'board',
+  'ideas',
+  'prototypes',
+  'team',
+  'report',
+  'hand-in',
+] as const;
 export type Page = (typeof PAGES)[number];
 
 export interface Route {

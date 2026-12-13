@@ -22,6 +22,7 @@ export function pagesFor(snapshot: Snapshot): { page: Page; label: string }[] {
     ...(snapshot.mode === 'local' ? [{ page: 'work' as const, label: 'My work' }] : []),
     { page: 'board', label: 'Board' },
     { page: 'ideas', label: 'Ideas' },
+    { page: 'prototypes', label: 'Prototypes' },
     { page: 'team', label: 'Team' },
     { page: 'report', label: 'Report' },
   ];

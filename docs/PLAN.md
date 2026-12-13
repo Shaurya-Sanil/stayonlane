@@ -169,6 +169,6 @@ Shaurya's idea 2 (2026-12-12), started 2026-12-13. Each person's AI builds a qui
 
 1. [x] **T-056 Remove Abhi, and `member remove`:** Abhi was a test entry (added from the board on 2026-12-06). `member remove` takes someone off the team without losing work; Abhi, the `examples` lane and T-042, T-049 and T-050 are gone.
 2. [x] **T-057 prototype rounds:** `prototype new` (a round file and one task per person, in their own lane), each person's own `prototypes/<round>/<id>/` folder in the lane check, `prototype pick`, a "Direction:" line in everyone's brief, and `prototype` to list them. The board reads rounds from main, so a pick reaches someone mid-task at their next sync.
-3. [ ] **T-058 on the board:** a Prototypes tab with live, boxed previews (from main, or the branch while in review), Pick this direction and Start a round for leaders, in `site` too; and a "Prototypes" section in the hand-in report.
+3. [x] **T-058 on the board:** a Prototypes tab with live, boxed previews (from main, or the branch while in review), Pick this direction and Start a round for leaders, in `site` too; and a "Prototypes" section in the hand-in report.
 4. [ ] **T-059 a real run:** fresh AIs build Riya's and Arjun's prototypes, the leader picks one, and a third AI follows the direction in a real task. Fix what it finds.
 5. [ ] **T-060 finish:** README, CHANGELOG, DESIGN.md, screenshots, the package test.

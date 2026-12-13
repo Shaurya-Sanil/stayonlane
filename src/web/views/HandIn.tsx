@@ -11,12 +11,15 @@ import {
   builtNotes,
   connectionWords,
   dateRange,
+  directionLine,
   FACTS_NOTE,
   formatDay,
   handIn,
   ideaNote,
   madeByLine,
   numbersLine,
+  PROTOTYPES_NOTE,
+  prototypeLine,
   renderHandIn,
   shortDay,
   teamChangesLine,
@@ -154,6 +157,29 @@ function Sheet({ snapshot, report }: { snapshot: Snapshot; report: HandIn }) {
       {report.people.map((person) => (
         <PersonPart key={person.id} person={person} />
       ))}
+
+      {report.prototypes.length > 0 && (
+        <>
+          <h2>Prototypes</h2>
+          <p>{PROTOTYPES_NOTE}</p>
+          {report.prototypes.map((round) => (
+            <section key={round.title} className="hand-in-week">
+              <h3>{round.title}</h3>
+              {round.brief !== '' && <p>{round.brief}</p>}
+              <ul>
+                {round.made.map((made) => (
+                  <li key={made.name}>
+                    <strong>{made.name}:</strong> {prototypeLine(made)}
+                  </li>
+                ))}
+                <li>
+                  <strong>Direction:</strong> {directionLine(round)}
+                </li>
+              </ul>
+            </section>
+          ))}
+        </>
+      )}
 
       <h2>Timeline</h2>
       {report.timeline.length === 0 && <p>No tasks finished yet.</p>}

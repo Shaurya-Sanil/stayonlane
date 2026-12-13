@@ -64,6 +64,20 @@ export interface JoinBody {
   name?: string;
 }
 
+/** POST /api/prototypes: like `prototype new "<title>" [--brief] [--for a,b]`. */
+export interface NewRoundBody {
+  title: string;
+  brief?: string;
+  /** Who makes one; leave it out for everyone who owns a lane. */
+  members?: string[];
+}
+
+/** POST /api/prototypes/<round>/pick: like `prototype pick <round> <member> --why "<reason>"`. */
+export interface PickBody {
+  member: string;
+  why: string;
+}
+
 /** Something that needs attention, with how to sort it out (like the CLI's Fix:). */
 export interface ActionNote {
   message: string;

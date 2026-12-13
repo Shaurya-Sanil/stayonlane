@@ -7,7 +7,13 @@
 // Node imports and only type imports: the web page imports it too.
 // Facts only: no percentages, no rankings, people in team order.
 
-import type { CommitCounts, Snapshot, SnapshotTask, TaskState } from './snapshot-types.js';
+import type {
+  CommitCounts,
+  PrototypeState,
+  Snapshot,
+  SnapshotTask,
+  TaskState,
+} from './snapshot-types.js';
 
 export interface HandIn {
   project: string;
@@ -22,6 +28,8 @@ export interface HandIn {
   parts: HandInPart[];
   connections: HandInConnection[];
   people: HandInPerson[];
+  /** Prototype rounds, oldest first: everyone's take, and the direction picked. */
+  prototypes: HandInRound[];
   /** Oldest week first. */
   timeline: HandInWeek[];
   /** Null when git couldn't be read. */
@@ -70,6 +78,16 @@ export interface HandInPerson {
   numbers: CommitCounts | null;
   /** `team:` commits: setting up members, lanes, tasks and plans (the leader's work shows here). */
   teamChanges: number;
+}
+
+export interface HandInRound {
+  title: string;
+  brief: string;
+  /** In the round's order. */
+  made: { name: string; folder: string; state: PrototypeState; note: string | null }[];
+  /** The name of the person whose prototype became the direction, or null. */
+  picked: string | null;
+  why: string | null;
 }
 
 export interface HandInWeek {
@@ -157,6 +175,18 @@ export function handIn(snapshot: Snapshot): HandIn {
         teamChanges: report?.members.find((m) => m.id === member.id)?.teamChanges ?? 0,
       };
     }),
+    prototypes: [...snapshot.prototypes].reverse().map((round) => ({
+      title: round.title,
+      brief: round.brief,
+      made: round.prototypes.map((prototype) => ({
+        name: nameOf(prototype.member),
+        folder: prototype.folder,
+        state: prototype.state,
+        note: prototype.note === null ? null : oneLine(prototype.note, 200),
+      })),
+      picked: round.picked === null ? null : nameOf(round.picked),
+      why: round.why,
+    })),
     timeline: timelineOf(snapshot.tasks.filter(finished), doneOn, nameOf),
     work: report === null ? null : workOf(snapshot),
     madeOn: localDay(new Date(snapshot.generatedAt)),
@@ -352,6 +382,20 @@ export function renderHandIn(handIn: HandIn, command: string): string {
     lines.push(...personLines(person), '');
   }
 
+  if (handIn.prototypes.length > 0) {
+    lines.push('## Prototypes', '', PROTOTYPES_NOTE, '');
+    for (const round of handIn.prototypes) {
+      lines.push(`### ${round.title}`, '');
+      if (round.brief !== '') {
+        lines.push(round.brief, '');
+      }
+      for (const made of round.made) {
+        lines.push(`- **${made.name}:** ${prototypeLine(made)}`);
+      }
+      lines.push(`- **Direction:** ${directionLine(round)}`, '');
+    }
+  }
+
   lines.push('## Timeline', '');
   if (handIn.timeline.length === 0) {
     lines.push('No tasks finished yet.', '');
@@ -370,6 +414,37 @@ export function renderHandIn(handIn: HandIn, command: string): string {
   }
   lines.push('---', '', `_${madeByLine(handIn)}_`);
   return `${lines.join('\n')}\n`;
+}
+
+export const PROTOTYPES_NOTE =
+  'Before building, each person prototyped their own part in their own style, and the team picked a direction to follow.';
+
+const PROTOTYPE_WORDS: Record<PrototypeState, string> = {
+  'no-task': 'no task',
+  todo: 'not started',
+  building: 'still building',
+  'in-review': 'made, waiting to merge',
+  merged: 'made',
+};
+
+/** "made, in prototypes/first-look/riya/. Big photos and one tap to order." */
+export function prototypeLine(made: HandInRound['made'][number]): string {
+  const where = made.state === 'merged' || made.state === 'in-review' ? `, in ${made.folder}/` : '';
+  return `${PROTOTYPE_WORDS[made.state]}${where}.${made.note ? ` ${made.note}` : ''}`;
+}
+
+/** "Riya Sharma's. Why: Clear." or "not picked yet." */
+export function directionLine(round: HandInRound): string {
+  if (round.picked === null) {
+    return 'not picked yet.';
+  }
+  return `${round.picked}'s.${round.why ? ` Why: ${round.why}` : ''}`;
+}
+
+/** A note on one line, cut to `max` characters. */
+function oneLine(text: string, max: number): string {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  return flat.length <= max ? flat : `${flat.slice(0, max - 3).trimEnd()}...`;
 }
 
 /** "**menu-api**: api provides it to web. GET /api/menu returns today's menu." */

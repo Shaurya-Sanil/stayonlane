@@ -5,9 +5,13 @@
 
 import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import type { Board } from '../core/board.js';
 import { LanesError } from '../core/errors.js';
 import { git } from '../core/git.js';
 import { OLD_NAME } from '../core/legacy.js';
+import { loadView } from '../core/ops/view.js';
+import { findPrototypeSources, prototypeFiles } from '../core/prototype-files.js';
+import { prototypeFolder } from '../core/prototypes.js';
 import type { Repo } from '../core/repo.js';
 import { loadSnapshot } from '../core/snapshot.js';
 import type { Snapshot } from '../core/snapshot-types.js';
@@ -47,7 +51,8 @@ export interface SiteResult {
 export async function exportSite(repo: Repo, options: SiteOptions): Promise<SiteResult> {
   const webDir = options.webDir ?? WEB_DIR;
   await requireBuiltPages(webDir);
-  const snapshot = await loadSnapshot(repo, 'site', options.now);
+  const view = await loadView(repo);
+  const snapshot = await loadSnapshot(repo, 'site', options.now, view);
   const out = path.resolve(options.cwd, options.out);
   // For messages: the folder as you'd type it, e.g. "_site/".
   const shown = `${path.relative(options.cwd, out).split(path.sep).join('/') || '.'}/`;
@@ -58,12 +63,30 @@ export async function exportSite(repo: Repo, options: SiteOptions): Promise<Site
   const page = await inlineAssets(withSnapshot(html, snapshot), webDir);
   await writeFile(path.join(out, 'index.html'), page);
   await writeFile(path.join(out, SITE_MARKER), MARKER_TEXT);
+  await copyPrototypes(repo, view.board, view.team.config.settings.remote, out);
 
   return {
     snapshot,
     files: (await listFiles(out)).sort(),
     notIgnored: await notIgnored(repo, out),
   };
+}
+
+/**
+ * The merged prototypes, as files next to the page (prototypes/<round>/<id>/),
+ * so the page can show them in frames. Read from main's commit, never from
+ * this folder's files; only the text files `ui` would serve.
+ */
+async function copyPrototypes(repo: Repo, board: Board, remote: string, out: string) {
+  const sources = await findPrototypeSources(repo, board, remote, false);
+  for (const source of sources.values()) {
+    const folder = path.join(out, ...prototypeFolder(source.slug, source.member).split('/'));
+    for (const [file, text] of await prototypeFiles(repo, source)) {
+      const target = path.join(folder, ...file.split('/'));
+      await mkdir(path.dirname(target), { recursive: true });
+      await writeFile(target, text);
+    }
+  }
 }
 
 /** The folder as a repo path, if git would see its files as new (inside the repo, not ignored). */
