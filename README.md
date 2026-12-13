@@ -13,6 +13,7 @@ stayonlane is a small, git-native command-line tool for teams:
 - **Your AI keeps the records:** it claims tasks, asks other lanes for changes, marks work done, and tells you what it did after each step. You get a short update about your part to paste into the group chat.
 - **Visibility:** anyone can see who is working on what, how far along the work is, and which tasks have gone quiet.
 - **Everyone's ideas:** anyone can propose an idea or ask another lane for a change. A leader turns it into a task that remembers whose idea it was.
+- **Prototypes:** each person's AI tries out their own part in their own style. The group looks at them side by side and picks one direction, and every AI follows it.
 - **Evidence:** a report from git history shows who built what, gives each person their part for the demo, and at the end makes the report your group hands in.
 
 It works with any AI tool that reads [`AGENTS.md`](https://agents.md) (Codex, Copilot, Cursor, Claude Code, Windsurf, Antigravity and more), and with no AI at all. All state is plain files in a `.team/` folder, synced with `git pull` and `git push`. There's no server, no account, and no telemetry.
@@ -138,6 +139,36 @@ You describe the app and your group; your own AI (Claude Code, Codex, Gemini, an
 
 No AI? Write `.team/plan.yml` by hand: the format is in [docs/SPEC.md §13](docs/SPEC.md).
 
+## Try directions with prototypes
+
+Before the real building starts, each person's AI can try out their own part in their own style. The group then picks a direction by looking at the results, without needing everyone in one room.
+
+1. A leader starts a round:
+   ```sh
+   stayonlane prototype new "First look" --brief "How should ordering lunch feel?"
+   ```
+   It gives everyone with a lane a prototype task, in their own lane. Use `--for riya,arjun` to choose who's in.
+2. Each person tells their AI "work on my part". Their brief suggests the prototype task first, and the AI:
+   - builds `prototypes/first-look/<their id>/index.html`, a page that opens with a double-click (plain HTML, CSS and JS, with made-up data);
+   - for a part with no screen, like an API, makes the page show what it returns;
+   - writes a short `note.md` saying what it tried and why;
+   - runs `done`.
+
+   That folder belongs to that person alone: the commit hook warns anyone else who changes it.
+3. Everyone sees the prototypes side by side on the board's **Prototypes** page. Each one runs live in a sandboxed box, so it can't reach the board or your files, and its note sits under it. A prototype still in review shows from its branch, so the leader can look before merging.
+4. Once they're merged, the leader picks one. They can press **Pick this direction** on the board, or run:
+   ```sh
+   stayonlane prototype pick first-look riya --why "Tap, name, done fits the few minutes between classes"
+   ```
+5. From then on, every teammate's `sync` mentions the pick, and every AI's brief gets a line to follow:
+   ```
+   Direction (First look): the team picked Riya Sharma's prototype, and every part follows it. Before you build, read prototypes/first-look/riya/ and its note.md and match its feel (in a part with no screen, its wording); tell your person how. Why: Tap, name, done fits the few minutes between classes
+   ```
+
+`stayonlane prototype` lists the rounds and where each prototype is. The hand-in report has a "Prototypes" section with who tried what and which direction the team picked, and `site` includes the merged prototypes.
+
+![The Prototypes page for a demo team's round "First look": Arjun's API prototype and Riya's ordering page side by side, running live, each with its note. Riya's is marked "The team's direction", with the reason it was picked](https://raw.githubusercontent.com/Shaurya-Sanil/stayonlane/main/docs/screenshots/prototypes.png)
+
 ## Ideas, and who built what
 
 Anyone can suggest work, and everyone's part shows:
@@ -195,9 +226,10 @@ stayonlane ui               # opens http://127.0.0.1:4848 (only this computer ca
 - **My work:** what needs you, your next step, what your teammates are on (the same as `brief`, as a page), and your update for the group, with Copy.
 - **Board:** every task by state, the progress per lane, and a badge on tasks with no commits for days. Filter by lane and person; click a task for its details.
 - **Ideas:** ideas and requests waiting for a decision, and who decides. The tab shows how many wait.
+- **Prototypes:** each round's prototypes, live and side by side, each with its note. Leaders get Start a round and Pick this direction.
 - **Team:** members, their lanes, current tasks and last commit, and everyone's updates from the last 24 hours, with Copy all.
 - **Report:** who built what, from git, and each person's part for the demo. **Make the hand-in report** opens the report to hand in, to save as a PDF or paste into a document.
-- **Buttons:** New task, Assign, Add member and Add lane for leaders; Start, Done, Sync now and Propose an idea for everyone; Make it a task and Decline for whoever decides. Each one makes the same commit as its command, shows you that command, and explains any error with its fix.
+- **Buttons:** New task, Assign, Add member, Add lane, Start a round and Pick this direction for leaders; Start, Done, Sync now and Propose an idea for everyone; Make it a task and Decline for whoever decides. Each one makes the same commit as its command, shows you that command, and explains any error with its fix.
 
 Every page also works on a phone, and in dark mode.
 

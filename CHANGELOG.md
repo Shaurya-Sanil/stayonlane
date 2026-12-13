@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+**Prototypes: try directions, pick one, and every AI follows it**
+
+Each person's AI tries out their own part in their own style, in its own folder. The group looks at the prototypes side by side and picks a direction, and from then on every AI builds that way.
+
+- `prototype new "<title>" [--brief "<what to try>"] [--for a,b]` (leaders) starts a round: a round file in `.team/prototypes/` and a prototype task for each person, in their own lane.
+- A prototype is `prototypes/<round>/<id>/index.html`: a page that opens with a double-click (plain HTML, CSS and JS, made-up data) plus a short `note.md` on what was tried and why. The folder belongs to that person alone, so the commit hook warns anyone else who changes it.
+- **brief, during a round:**
+  - it suggests your prototype task first;
+  - on that task, it lists only your prototype folder as your files, and so does `start`;
+  - while your round has no pick yet, Next says the direction may change a real task.
+- `prototype pick <round> <member> --why "<reason>"` (leaders) picks a merged prototype. Every teammate's `sync` mentions it, and every brief gets a Direction line: every part follows it, read the folder and its note before building, match its feel (in a part with no screen, its wording), and tell your person how.
+- `prototype` lists the rounds, each person's prototype and its state, and the pick.
+- **The Prototypes page** on the board:
+  - each round's prototypes run live in sandboxed boxes, side by side, each with its note;
+  - a prototype in review shows from its branch, so the leader can look before merging;
+  - leaders get Start a round and Pick this direction, and the picked one is marked "The team's direction", with the reason.
+- `site` includes the merged prototypes. The hand-in report has a "Prototypes" section: who tried what, and the direction the team picked.
+- `member remove <id>` (leaders) takes someone off the team. Their to-do tasks lose their owner, and their commits stay in the report. It refuses while they have a task in progress or are a lane's only owner.
+
 **Your AI keeps the records, and tells you**
 
 People forget `start`, `sync` and `done`; their AI doesn't. Now the AI does the bookkeeping, tells its person what it did, and gives them an update to share with the group.

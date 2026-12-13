@@ -182,4 +182,6 @@ Shaurya's idea 2 (2026-12-12), started 2026-12-13. Each person's AI builds a qui
       - the board's messages used ids instead of names;
       - the third AI read the Direction line as being for the web lane only. It now says every part follows it, what that means for a part with no screen (its wording), and to tell your person how.
     - Left for later: `done` doesn't warn when a task depends on one that isn't finished (`start` does). The demo team's TODO acceptance and empty contracts left the AIs guessing again: a plan issue, not a tool one.
-5. [ ] **T-060 finish:** README, CHANGELOG, DESIGN.md, screenshots, the package test.
+5. [x] **T-060 finish:** README, CHANGELOG, DESIGN.md, screenshots, the package test.
+    - The README's Prototypes screenshot comes from the real run: Riya's board on the demo team after the pick, with the pages the fresh AIs made. It was also checked at 390 px and in dark mode, where the followed folder broke mid-word: it now breaks after a "/".
+    - The package test now runs a round with the installed package: start one, build a prototype, merge, pick, the Direction line in brief, and `site` copying the page.

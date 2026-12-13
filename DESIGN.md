@@ -256,6 +256,19 @@ components:
     textColor: "{colors.text}"
     rounded: "{rounded.base}"
     padding: "0.75rem 0.9rem"
+  prototype-card:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.section}"
+    padding: "0.8rem 1rem 1rem"
+  prototype-frame:
+    backgroundColor: "{colors.surface-sunken}"
+    textColor: "{colors.text-muted}"
+  direction-badge:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.ground}"
+    rounded: "{rounded.pill}"
+    padding: "0.05rem 0.6rem"
 ---
 
 # Design System: stayonlane
@@ -422,7 +435,7 @@ One line above the lanes, muted 0.85rem: "Each line is one lane, and its stops a
 - **Disabled:** 55% opacity with a progress cursor.
 
 ### Top bar and tabs
-A near-black band, sticky at the top: the mark and project name, the six tabs (Lanes, My work, Board, Ideas, Team, Report), then on the right "You: Riya Sharma" (the label muted, the name in white 650), "Synced with the team 1h ago" and Sync now. Tabs are capsules in muted white; hover adds a 10% white tint; the current page is a white pill with dark text. Count badges are small white capsules (dark on the current tab).
+A near-black band, sticky at the top: the mark and project name, the seven tabs (Lanes, My work, Board, Ideas, Prototypes, Team, Report), then on the right "You: Riya Sharma" (the label muted, the name in white 650), "Synced with the team 1h ago" and Sync now. Tabs are capsules in muted white; hover adds a 10% white tint; the current page is a white pill with dark text. Count badges are small white capsules (dark on the current tab).
 
 ### Segmented switch (Lines / Tiles)
 A capsule with a hairline border holding two capsule options, each with a drawn icon. The chosen option is filled with ink, the same idea as the current tab.
@@ -458,6 +471,19 @@ The standard dialog with the message in a sunken, hairline-bordered block (0.85r
 
 ### Updates for the group
 The text exactly as it will be pasted into the group chat: the invite's sunken, hairline block with line breaks kept, but in the body font at 0.9rem, because it's a message, not code. On My work it sits in a card after the current task ("Your update for the group", Copy on the right, then a muted line and "Same as:" the command). On Team, "Updates, last 24 hours" is a section after the members: one block per person with news, on the surface colour in a grid of 20rem columns (one column on a phone), "Copy all" beside the heading, and "Nothing new from ..." in muted small text for the rest.
+
+### Prototype cards
+The one place the page shows other people's design, so the frame stays quiet around it.
+
+- **Rounds:** newest first, each a heading (1.15rem), the brief at 68ch, and a muted line about the pick. The cards sit in a grid of `minmax(min(22rem, 100%), 1fr)` columns with a 1rem gap, one column on a phone.
+- **Card:** a box like the others (surface, hairline, 10px corners), the preview on top, then the body (padding 0.8rem 1rem 1rem, 0.5rem gaps):
+  - the person and lane chip;
+  - the state badge and the task id in muted mono;
+  - a muted line when it's shown from its branch;
+  - their note at 68ch, with line breaks kept;
+  - Open full size as a link, and for leaders Pick this direction (or "Pick this one instead" once one is picked).
+- **Preview:** a 4:3 window on the sunken tint with a hairline under it. The prototype runs live in a sandboxed iframe at 200% size, scaled to 0.5, so a whole page fits as if on a wide screen. It keeps its own colours (white behind it if it sets none), in dark mode too: it's their work, not ours. With nothing to show yet, the window says why in muted, centred text.
+- **The team's direction:** the picked card gets the 2px ink border, the page's one "this is the one" signal. A filled ink capsule label ("The team's direction", 0.78rem 650) sits above the reason in 650, and a muted line at the bottom names the folder every brief follows. It's a label, not a prize: the others keep their full cards.
 
 ### Hand-in report (document)
 A sheet, not part of the map: surface, hairline border, 8px corners, up to 52rem, generous padding (`clamp` from 1.25rem to 3rem). Text is 1rem at line-height 1.55, measure capped at 68ch. The title is 1.9rem 750; section headings are 1.25rem 700 with a hairline rule above them; people and weeks are 1.05rem 700. The title block is a two-column list (muted 650 labels). The one table has hairline rows, muted 650 heads that never wrap, lane chips in the Part column and paths in mono. Task ids are muted mono. Lane bullets are the only colour. A missing description shows as a pale notice box. Above the sheet: Back to Report as a link, Save as PDF (primary) and Copy for Google Docs or Word.
