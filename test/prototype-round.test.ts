@@ -136,8 +136,8 @@ describe('a prototype round', () => {
 
     const list = await cli(world.leader, 'prototype');
     expect(list.stdout).toContain('First look (first-look): Your part, your style.');
-    expect(list.stdout).toContain('  Arjun  T-001  building');
-    expect(list.stdout).toContain('  Riya   T-002  on main  prototypes/first-look/riya/');
+    expect(list.stdout).toContain('  Arjun  T-001  in progress');
+    expect(list.stdout).toContain('  Riya   T-002  done  prototypes/first-look/riya/');
     expect(list.stdout).toContain('Not picked yet. Open each index.html, then:');
   });
 

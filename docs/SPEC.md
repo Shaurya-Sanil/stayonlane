@@ -1156,7 +1156,7 @@ The board reads rounds from main, in the same git call as the task files (§5.3)
 |---|---|---|---|
 | `prototype new "<title>" [--brief "<what to try>"] [--for a,b]` | L | Writes the round file, and one task per person in their first lane, owned by them, with `prototype: <round>`. By default everyone who owns a lane is in, in member-id order. Refuses a round that exists, a member who isn't on the team, or one with no lane. | team change |
 | `prototype pick <round> <member> --why "<reason>"` | L | Sets `picked` and `why`. Refuses unless `prototypes/<round>/<member>/index.html` is on main: "Fix: merge their pull request first (T-002), then pick again". Picking again changes the direction. | team change |
-| `prototype [list] [--json]` | all | Each round, newest first: each person's task and state (no task, to do, building, ready (in review), on main), then the direction, or how to pick once one is merged. Read-only, no network. | none |
+| `prototype [list] [--json]` | all | Each round, newest first: each person's task and state, in the board's words (no task, to do, in progress, in review, done: merged, with its folder), then the direction, or how to pick once one is merged. Read-only, no network. | none |
 
 ### 16.3 The prototype task
 

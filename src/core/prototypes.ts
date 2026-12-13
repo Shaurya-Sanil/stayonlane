@@ -198,12 +198,13 @@ export function roundEntries(round: Round, board: Board): RoundEntry[] {
 // ---------------------------------------------------------------------------
 // The text: `prototype list`
 
+// The same words as for any task (the board uses them too), plus "no task".
 const STATE_LABELS: Record<PrototypeState, string> = {
   'no-task': 'no task',
   todo: 'to do',
-  building: 'building',
-  'in-review': 'ready (in review)',
-  merged: 'on main',
+  building: 'in progress',
+  'in-review': 'in review',
+  merged: 'done',
 };
 
 export interface RoundsInput {

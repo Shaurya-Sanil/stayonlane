@@ -3336,3 +3336,165 @@ textarea.prose-input {
   height: 100%;
   background: var(--surface);
 }
+
+/* ---- Prototypes (docs/SPEC.md section 16.7) ---------------------------- */
+
+.prototypes-page {
+  max-width: 96rem;
+}
+
+.prototypes-empty {
+  max-width: 48rem;
+}
+
+.prototypes-empty p {
+  max-width: 68ch;
+}
+
+.round {
+  margin: 0 0 2rem;
+}
+
+.round-head {
+  margin: 0 0 0.75rem;
+}
+
+.round-head h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.15rem;
+}
+
+.round-brief {
+  margin: 0 0 0.25rem;
+  max-width: 68ch;
+}
+
+.round-head .muted {
+  margin: 0;
+}
+
+.prototype-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
+  gap: 1rem;
+}
+
+/* A box that holds content: hairline, 10px corners. The picked one gets the
+   2px ink border, the page's one "this is the one" signal. */
+.prototype-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.prototype-picked {
+  border: 2px solid var(--ink);
+}
+
+/* The live preview: the prototype at half size, as if on a 2x wider
+   screen, so a whole page fits in the card. */
+.prototype-frame {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--border);
+}
+
+.prototype-frame iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 200%;
+  height: 200%;
+  border: 0;
+  transform: scale(0.5);
+  transform-origin: 0 0;
+  /* Their page sets its own colours; a page that doesn't expects white. */
+  background: #ffffff;
+}
+
+.prototype-none {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  margin: 0;
+  padding: 1rem 1.5rem;
+  color: var(--text-muted);
+  text-align: center;
+  font-size: 0.9rem;
+}
+
+.prototype-body {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.8rem 1rem 1rem;
+}
+
+.prototype-body p {
+  margin: 0;
+}
+
+.prototype-who {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+}
+
+.prototype-state {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Their own words: what they tried and why. */
+.prototype-note {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  max-width: 68ch;
+}
+
+.prototype-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.direction-label {
+  display: grid;
+  justify-items: start;
+  gap: 0.35rem;
+}
+
+/* A label, not a button: filled with ink like the request badge. */
+.direction-badge {
+  padding: 0.05rem 0.6rem;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
+.direction-why {
+  font-weight: 650;
+}
+
+/* The header's button keeps its words on one line; on a phone it goes under the text. */
+.prototypes-page .section-head {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.prototypes-page .section-head .button {
+  flex: none;
+  white-space: nowrap;
+}

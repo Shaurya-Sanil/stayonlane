@@ -15,6 +15,7 @@ import { HandInPage } from './views/HandIn.js';
 import { Ideas } from './views/Ideas.js';
 import { Lanes } from './views/Lanes.js';
 import { MyWork } from './views/MyWork.js';
+import { Prototypes } from './views/Prototypes.js';
 import { Report } from './views/Report.js';
 import { Team } from './views/Team.js';
 
@@ -64,6 +65,7 @@ function Shell({ snapshot }: { snapshot: Snapshot }) {
         {page === 'board' && <Board snapshot={snapshot} onOpen={openTask} />}
         {page === 'work' && <MyWork snapshot={snapshot} onOpen={openTask} />}
         {page === 'ideas' && <Ideas snapshot={snapshot} />}
+        {page === 'prototypes' && <Prototypes snapshot={snapshot} />}
         {page === 'team' && <Team snapshot={snapshot} onOpen={openTask} />}
         {page === 'report' && <Report snapshot={snapshot} onOpen={openTask} />}
         {page === 'hand-in' && <HandInPage snapshot={snapshot} />}

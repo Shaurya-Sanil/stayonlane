@@ -192,8 +192,8 @@ describe('prototype list', () => {
         'Prototype rounds (as of last fetch: just now)',
         '',
         'First look (first-look): Your part, your style.',
-        '  Riya Sharma  T-006  on main  prototypes/first-look/riya/',
-        '  Arjun Mehta  T-007  building',
+        '  Riya Sharma  T-006  done  prototypes/first-look/riya/',
+        '  Arjun Mehta  T-007  in progress',
         '  Not picked yet. Open each index.html, then: npx stayonlane prototype pick first-look <member> --why "<what makes it the one>"',
       ].join('\n'),
     );
