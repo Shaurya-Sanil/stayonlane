@@ -550,7 +550,7 @@ One React app, built ahead of time with Vite into `dist/web/`. React and Vite ar
 
 ### 12.1 Snapshot
 
-Everything the page shows comes from one JSON object, built by `buildSnapshot` in core: `version`, `project`, `mode` (`local` or `site`), `me`, `branch`, `members` (id, name, role, github, lanes, and `joined`: whether they've run `join`, as true or false, never the email), `lanes`, `shared`, `tasks` (id, title, lane, owner, state, branch, file, goal, acceptance, dependsOn, contracts, lastCommitAt and lastCommitSubject: the time and first line of the newest commit on the task branch), `brief` (the same data as `brief --json`), `fetchedAt`, `warnings`, `command`, `invite` (§6.4: `message`, `cloneUrl`, `accessUrl`; null on the site, which is for people outside the team), `about` and `stack` (what `.team/PROJECT.md` says we're building, and its Stack lines; §14.4), `report` (§14.4: per member, out-of-lane commits, each task's start and finish times, and the first and last commit), and `lastUpdateAt` (§15.4; null on the site).
+Everything the page shows comes from one JSON object, built by `buildSnapshot` in core: `version`, `project`, `mode` (`local` or `site`), `me`, `branch`, `members` (id, name, role, github, lanes, and `joined`: whether they've run `join`, as true or false, never the email), `lanes`, `shared`, `tasks` (id, title, lane, owner, state, branch, file, goal, acceptance, dependsOn, contracts, lastCommitAt and lastCommitSubject: the time and first line of the newest commit on the task branch), `brief` (the same data as `brief --json`), `fetchedAt`, `warnings`, `command`, `invite` (§6.4: `message`, `cloneUrl`, `accessUrl`; null on the site, which is for people outside the team), `about` and `stack` (what `.team/PROJECT.md` says we're building, and its Stack lines; §14.4), `report` (§14.4: per member, out-of-lane commits, each task's start and finish times, and the first and last commit), `lastUpdateAt` (§15.4; null on the site), and `prototypes` (§16.7).
 
 - It never contains emails, because the site is public.
 - In `site` mode, `me` and `brief` are null and the page shows no buttons.
@@ -622,6 +622,7 @@ Everything the page shows comes from one JSON object, built by `buildSnapshot` i
 | Sync now | everyone | `sync` |
 | This is me, Add me | someone not joined yet | `join <id>`, `join --new --name "<name>"` (and the lane check, like `join`) |
 | Copy the invite | everyone on the team | `invite` (copies its message; nothing is committed) |
+| Start a round, Pick this direction | leaders, on Prototypes (§16.7) | `prototype new`, `prototype pick` |
 
 - Each button calls the same core function as its command. So it makes the same commit, gives the same errors, and the page shows the error's message and its fix.
 - Each action also shows the equivalent command, so the UI teaches the CLI.
@@ -1190,3 +1191,31 @@ Direction (First look): the team picked Riya Sharma's prototype. Follow prototyp
 - "your prototype" when it's your own. At most 2 lines: the picks of the newest rounds.
 - It's the last part cut when brief is over budget, and the shorter version drops the "Why".
 - `brief --json` has it as `directions` (round, title, member, name, folder, why).
+
+### 16.6 Showing a prototype
+
+The board shows a prototype from **main** once its `index.html` is there, else, in `ui` only, from its **task branch** while the task is in review (the pushed copy first: it's what the pull request shows), so the leader can look before merging. Prototypes are always read from git, never from the folder's files.
+
+- `ui` serves `/prototypes/<round>/<member>/<file>` from that commit. Ids are lowercase letters, digits and dashes; the file is plain path segments (no `..`, no backslashes) of a text type: html, htm, css, js, mjs, json, svg, md, txt. Anything else is a 404. It needs no token: it's a page for a frame.
+- It's sent with `Content-Security-Policy: sandbox allow-scripts; frame-ancestors 'self'`, and the board's frame has `sandbox="allow-scripts"` too. So a teammate's code runs, but in an opaque origin, even opened in its own tab: it can't read the board's page or its token, so it can't use the API. Only the board may frame it.
+- The snapshot's `prototypes` (§12.1): the rounds, newest first, each with `slug`, `title`, `brief`, `started`, `picked`, `why`, and one entry per member: `member`, `taskId`, `state`, `folder`, `shownFrom` (`main`, `branch` or null), `page` (the relative address of its index.html, or null) and `note` (its note.md, cut at 600 characters).
+
+### 16.7 The Prototypes page [refines §12.2]
+
+A tab after Ideas, on `ui` and the site.
+
+- One section per round, newest first: its title and brief, then a hint while nothing is picked ("Look at them side by side, then pick the one the team follows" for leaders, "a leader picks the direction" for others).
+- One card per person, in the round's order:
+  - the live preview: the page at half size in a 4:3 box, as on a screen twice as wide, in the sandboxed frame;
+  - or, without a page, why: not started, its AI is building it, or on the site "It shows here once it is merged";
+  - their name and lane chips, their task's state badge (the task's own shapes and words) and id;
+  - "Shown from its branch: it isn't merged yet" when it is;
+  - their note.md;
+  - Open full size, and for leaders, once it's on main, **Pick this direction** (or "Pick this one instead"), which asks why.
+- The picked card has the 2px ink border, a filled "The team's direction" label and "Why: ...", and says every teammate's brief follows its folder.
+- No rounds yet: what a round is and what happens after, with **Start a round** for leaders (title, what to try, and who: everyone with a lane, checked) and "Same as:" the command; others see the command a leader runs.
+
+### 16.8 The site and the hand-in report
+
+- **`site`** copies each merged prototype's text files, from main's commit, into `prototypes/<round>/<member>/` next to `index.html`, so the frames work on GitHub Pages and from disk. Prototypes still in review aren't on the site.
+- **The hand-in report** (§14.4) has a "Prototypes" section before the timeline when there are rounds, oldest first: the brief, one line per person ("made, in prototypes/first-look/riya/." plus their note on one line; "made, waiting to merge"; "still building"; "not started"), and the direction with its reason, or "not picked yet". It's evidence of everyone's ideas, not a contest.
