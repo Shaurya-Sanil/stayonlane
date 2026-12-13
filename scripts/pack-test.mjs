@@ -1,13 +1,13 @@
 // The package as people get it from npm: packs the tarball, installs it into
 // a throwaway folder (never your real global npm), and runs a real two-person
 // flow with the installed command: init, join, start, done, sync, status,
-// report, site and ui. CI runs it on Linux and Windows, so a package that's
-// missing a file can't reach npm.
+// report, a prototype round, site and ui. CI runs it on Linux and Windows,
+// so a package that's missing a file can't reach npm.
 //
 // Usage: npm run build && node scripts/pack-test.mjs
 
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -155,11 +155,48 @@ try {
   const report = cli(lead, 'report');
   check(report.includes('Friend (friend), lanes: web'), 'report credits the friend', report);
 
-  // 6. The web pages are in the package.
+  // 6. A prototype round: the friend's AI builds a page in its own folder,
+  // the leader merges and picks it, and the friend's brief says to follow it.
+  const round = cli(lead, 'prototype', 'new', 'First look', '--for', 'friend');
+  check(round.includes('T-002 Friend (web)'), 'the leader starts a prototype round', round);
+  cli(friend, 'start', 'T-002');
+  const folder = path.join(friend, 'prototypes', 'first-look', 'friend');
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(
+    path.join(folder, 'index.html'),
+    '<!doctype html><title>Home</title><h1>Home</h1>\n',
+  );
+  writeFileSync(path.join(folder, 'note.md'), 'I tried one big heading.\n');
+  run(friend, 'git', ['add', '-A']);
+  run(friend, 'git', ['commit', '-q', '-m', 'T-002: prototype']);
+  cli(friend, 'done', '--no-pr');
+  run(lead, 'git', ['fetch', '-q', 'origin']);
+  const branch = run(lead, 'git', [
+    'for-each-ref',
+    '--format=%(refname:short)',
+    'refs/remotes/origin/lanes/T-002-*',
+  ]).trim();
+  run(lead, 'git', ['merge', '-q', '--no-ff', branch, '-m', 'Merge T-002']);
+  run(lead, 'git', ['push', '-q']);
+  const picked = cli(lead, 'prototype', 'pick', 'first-look', 'friend', '--why', 'Clear');
+  check(picked.includes("Picked Friend's prototype"), 'the leader picks it once merged', picked);
+  cli(friend, 'sync');
+  const direction = cli(friend, 'brief');
+  check(
+    direction.includes('Direction (First look): the team picked your prototype'),
+    'brief gives the direction to follow',
+    direction,
+  );
+
+  // 7. The web pages are in the package.
   const site = path.join(dir, 'site');
   cli(lead, 'site', '--out', site);
   const page = readFileSync(path.join(site, 'index.html'), 'utf8');
   check(page.includes('stayonlane-snapshot'), 'site writes the board as one page');
+  check(
+    existsSync(path.join(site, 'prototypes', 'first-look', 'friend', 'index.html')),
+    'site includes the merged prototype',
+  );
   await checkUi(lead, main);
 
   say(`\nThe packed ${packed} installs and works.`);

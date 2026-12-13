@@ -11,7 +11,7 @@ import type { Snapshot, SnapshotPrototype, SnapshotRound } from '../../core/snap
 import { canPick, canStartRound } from '../lib/actions.js';
 import { emptyPreview, frameTitle, pickHint, taskStateOf } from '../lib/prototypes.js';
 import { useActions } from '../components/Actions.js';
-import { Command, LaneChip, Person, SameAs, StateBadge } from '../components/bits.js';
+import { Command, LaneChip, PathCode, Person, SameAs, StateBadge } from '../components/bits.js';
 import { PickDialog, StartRoundDialog } from '../components/PrototypeForms.js';
 
 type Open = { dialog: 'start' } | { dialog: 'pick'; round: SnapshotRound; member: string } | null;
@@ -204,7 +204,7 @@ function PrototypeCard({
         </div>
         {picked && (
           <p className="muted small">
-            Every teammate&apos;s brief says to follow <code>{prototype.folder}/</code>.
+            Every teammate&apos;s brief says to follow <PathCode path={`${prototype.folder}/`} />.
           </p>
         )}
       </div>
