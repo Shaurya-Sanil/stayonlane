@@ -80,7 +80,9 @@ describe('a prototype round', () => {
 
   it("Riya's AI sees only its folder, and builds there without a warning", async () => {
     await cli(world.riya, 'sync');
-    await cli(world.riya, 'start', 'T-002');
+    const started = await cli(world.riya, 'start', 'T-002');
+    // start says the same as brief: only the prototype's folder.
+    expect(started.stdout).toContain('Next: build it (your files: prototypes/first-look/riya/**).');
     const brief = await cli(world.riya, 'brief');
     expect(brief.stdout).toContain('Your files: prototypes/first-look/riya/**');
     expect(brief.stdout).toContain('Only in prototypes/first-look/riya/, as a page that opens');

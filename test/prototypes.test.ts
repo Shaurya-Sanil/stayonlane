@@ -154,9 +154,9 @@ describe('prototype folders', () => {
     );
     expect(acceptance).toEqual([
       'prototypes/first-look/riya/index.html opens with a double-click: plain HTML, CSS and JS, no build or packages, made-up data',
-      'It shows your part (a server part: what it returns, as a page)',
+      'It shows your part as a page (a part with no screen, like an API, shows what it returns)',
       'prototypes/first-look/riya/note.md says in 2-3 sentences what you tried and why',
-      'Nothing outside that folder changes',
+      'Nothing else in the repo changes (start and done updating the task file is fine)',
     ]);
   });
 });
@@ -241,6 +241,19 @@ describe('brief with prototypes', () => {
       'Your tasks: T-007 Prototype: First look [todo], T-004 Orders API [todo]',
     );
     expect(text.split('\n').at(-1)).toBe('Next: npx stayonlane start T-007');
+  });
+
+  it('says when your round has no pick yet, as Next suggests a real task', () => {
+    const real = entry('T-004', 'arjun', 'todo');
+    const built = entry('T-007', 'arjun', 'in-review', 'first-look');
+    const next = (rounds: Round[]) =>
+      buildBrief(input({ board: board([real, built], rounds) })).next;
+    expect(next([firstLook])).toBe(
+      'Next: npx stayonlane start T-004   (the "First look" round has no pick yet: its direction may change this task)',
+    );
+    // Picked, or a round you're not in: nothing to wait for.
+    expect(next([{ ...firstLook, picked: 'riya' }])).toBe('Next: npx stayonlane start T-004');
+    expect(next([{ ...firstLook, members: ['riya'] }])).toBe('Next: npx stayonlane start T-004');
   });
 
   it('tells every AI to follow the picks of the two newest rounds', () => {

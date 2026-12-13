@@ -122,7 +122,7 @@ export function buildBrief({
     inbox: inbox.filter((item) => canAccept(team, me, item)).length,
     // From main, like the board: a pick made after your task began still counts.
     directions: directions(team, me, board.rounds),
-    next: nextStep(team, me, current, yourTasks, freeTasks),
+    next: nextStep(team, me, current, yourTasks, freeTasks, pickNote(board, me)),
     command,
   };
 }
@@ -182,12 +182,31 @@ function describeCurrent(entry: BoardTask, board: Board, branch: string | null):
   };
 }
 
+/**
+ * What Next adds when it suggests a real task while a round you are in has no
+ * pick yet: the team's direction may still change that task. Prototype tasks
+ * get no note, since they are what the round waits for.
+ */
+function pickNote(board: Board, me: Member): (taskId: string) => string {
+  const open = newestFirst(board.rounds).find(
+    (round) => round.picked === undefined && round.members.includes(me.id),
+  );
+  const prototypeTasks = new Set(
+    board.tasks.filter((entry) => entry.task.prototype !== undefined).map((entry) => entry.task.id),
+  );
+  return (taskId) =>
+    open === undefined || prototypeTasks.has(taskId)
+      ? ''
+      : `   (the "${open.title}" round has no pick yet: its direction may change this task)`;
+}
+
 function nextStep(
   team: Team,
   me: Member,
   current: CurrentTask | null,
   yourTasks: TaskRef[],
   freeTasks: TaskRef[],
+  noteFor: (taskId: string) => string,
 ): string {
   const command = team.config.settings.command;
   // A leader who runs out of tasks makes the next one: telling them to
@@ -208,13 +227,13 @@ function nextStep(
       return 'Next: your PR is in review. Fix review comments on this branch, commit, and push.';
     }
     if (current.state === 'todo') {
-      return `Next: ${command} start ${current.id}`;
+      return `Next: ${command} start ${current.id}${noteFor(current.id)}`;
     }
     return `Next: commit as "${current.id}: <what>"; when finished run \`${command} done\`.`;
   }
   const todo = yourTasks.find((task) => task.state !== 'in-review') ?? freeTasks[0];
   if (todo) {
-    return `Next: ${command} start ${todo.id}`;
+    return `Next: ${command} start ${todo.id}${noteFor(todo.id)}`;
   }
   return yourTasks.length > 0 ? `Next: wait for review, or ${getMore}` : `Next: ${getMore}`;
 }

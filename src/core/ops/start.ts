@@ -9,6 +9,7 @@ import { LanesError, UsageError } from '../errors.js';
 import { firstLine, git } from '../git.js';
 import { requireCommitIdentity, resolveMe } from '../identity.js';
 import { TASKS_DIR, toDiskPath } from '../paths.js';
+import { prototypeFolder } from '../prototypes.js';
 import { listRefs, remoteUrl, workingTree, type Repo } from '../repo.js';
 import { parsePushResult } from '../team-commit.js';
 import { displayName, lanesOf, type Member, type Settings, type Team } from '../team.js';
@@ -29,7 +30,7 @@ export interface StartResult {
   push: { ok: true } | { ok: false; reason: string } | null;
   /** True if uncommitted changes came along to the task branch. */
   carriedChanges: boolean;
-  /** The folders this person owns, for the "what next" hint. */
+  /** The folders this task may change, for the "what next" hint: the person's lanes, or a prototype's own folder. */
   lanePaths: string[];
   settings: Settings;
   warnings: string[];
@@ -85,7 +86,11 @@ export async function startTask(repo: Repo, input: string): Promise<StartResult>
     branch,
     push,
     carriedChanges,
-    lanePaths: lanesOf(team, me.id).flatMap((lane) => lane.paths),
+    // A prototype task is only about its own folder, as brief says.
+    lanePaths:
+      task.prototype === undefined
+        ? lanesOf(team, me.id).flatMap((lane) => lane.paths)
+        : [`${prototypeFolder(task.prototype, me.id)}/**`],
     settings,
     warnings,
   };

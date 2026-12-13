@@ -1167,12 +1167,16 @@ Brief only shows a task's Goal and Acceptance, so they say everything:
 Goal: Prototype your part (web) in your own style, for "First look". Your part, your style. Only in prototypes/first-look/riya/, as a page that opens in a browser.
 Acceptance:
 - prototypes/first-look/riya/index.html opens with a double-click: plain HTML, CSS and JS, no build or packages, made-up data
-- It shows your part (a server part: what it returns, as a page)
+- It shows your part as a page (a part with no screen, like an API, shows what it returns)
 - prototypes/first-look/riya/note.md says in 2-3 sentences what you tried and why
-- Nothing outside that folder changes
+- Nothing else in the repo changes (start and done updating the task file is fine)
 ```
 
-It's an ordinary task otherwise: `start`, commits, `done`, `update`.
+It's an ordinary task otherwise: `start`, commits, `done`, `update`. Because a round comes before building:
+
+- brief lists your open prototype tasks first, so Next suggests one;
+- on a prototype task, `start` and brief give only its folder as your files;
+- while a round you're in has no pick, Next adds a note when it suggests a real task: `Next: npx stayonlane start T-004   (the "First look" round has no pick yet: its direction may change this task)`.
 
 ### 16.4 Whose folder it is
 
