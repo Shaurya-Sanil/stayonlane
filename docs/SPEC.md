@@ -1167,12 +1167,16 @@ Brief only shows a task's Goal and Acceptance, so they say everything:
 Goal: Prototype your part (web) in your own style, for "First look". Your part, your style. Only in prototypes/first-look/riya/, as a page that opens in a browser.
 Acceptance:
 - prototypes/first-look/riya/index.html opens with a double-click: plain HTML, CSS and JS, no build or packages, made-up data
-- It shows your part (a server part: what it returns, as a page)
+- It shows your part as a page (a part with no screen, like an API, shows what it returns)
 - prototypes/first-look/riya/note.md says in 2-3 sentences what you tried and why
-- Nothing outside that folder changes
+- Nothing else in the repo changes (start and done updating the task file is fine)
 ```
 
-It's an ordinary task otherwise: `start`, commits, `done`, `update`.
+It's an ordinary task otherwise: `start`, commits, `done`, `update`. Because a round comes before building:
+
+- brief lists your open prototype tasks first, so Next suggests one;
+- on a prototype task, `start` and brief give only its folder as your files;
+- while a round you're in has no pick, Next adds a note when it suggests a real task: `Next: npx stayonlane start T-004   (the "First look" round has no pick yet: its direction may change this task)`.
 
 ### 16.4 Whose folder it is
 
@@ -1185,12 +1189,13 @@ It's an ordinary task otherwise: `start`, commits, `done`, `update`.
 Once a round is picked, every member's brief gains a line before "Next:":
 
 ```
-Direction (First look): the team picked Riya Sharma's prototype. Follow prototypes/first-look/riya/ and its note.md. Why: Clear, and it works on a phone
+Direction (First look): the team picked Riya Sharma's prototype, and every part follows it. Before you build, read prototypes/first-look/riya/ and its note.md and match its feel (in a part with no screen, its wording); tell your person how. Why: Clear, and it works on a phone
 ```
 
 - "your prototype" when it's your own. At most 2 lines: the picks of the newest rounds.
 - It's the last part cut when brief is over budget, and the shorter version drops the "Why".
 - `brief --json` has it as `directions` (round, title, member, name, folder, why).
+- `sync`'s "What changed" says so, before any task changes: `Direction (First look): the team picked Riya Sharma's prototype`, or `Direction (First look) changed: ...` when the leader picks again.
 
 ### 16.6 Showing a prototype
 
@@ -1210,7 +1215,7 @@ A tab after Ideas, on `ui` and the site.
   - or, without a page, why: not started, its AI is building it, or on the site "It shows here once it is merged";
   - their name and lane chips, their task's state badge (the task's own shapes and words) and id;
   - "Shown from its branch: it isn't merged yet" when it is;
-  - their note.md;
+  - their note.md, as plain text (a heading on its first line is dropped: the card already says whose it is);
   - Open full size, and for leaders, once it's on main, **Pick this direction** (or "Pick this one instead"), which asks why.
 - The picked card has the 2px ink border, a filled "The team's direction" label and "Why: ...", and says every teammate's brief follows its folder.
 - No rounds yet: what a round is and what happens after, with **Start a round** for leaders (title, what to try, and who: everyone with a lane, checked) and "Same as:" the command; others see the command a leader runs.

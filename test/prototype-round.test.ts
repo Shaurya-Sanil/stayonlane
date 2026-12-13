@@ -80,7 +80,9 @@ describe('a prototype round', () => {
 
   it("Riya's AI sees only its folder, and builds there without a warning", async () => {
     await cli(world.riya, 'sync');
-    await cli(world.riya, 'start', 'T-002');
+    const started = await cli(world.riya, 'start', 'T-002');
+    // start says the same as brief: only the prototype's folder.
+    expect(started.stdout).toContain('Next: build it (your files: prototypes/first-look/riya/**).');
     const brief = await cli(world.riya, 'brief');
     expect(brief.stdout).toContain('Your files: prototypes/first-look/riya/**');
     expect(brief.stdout).toContain('Only in prototypes/first-look/riya/, as a page that opens');
@@ -157,11 +159,11 @@ describe('a prototype round', () => {
     // sync is enough.
     await cli(world.arjun, 'sync');
     expect((await cli(world.arjun, 'brief')).stdout).toContain(
-      "Direction (First look): the team picked Riya's prototype. Follow prototypes/first-look/riya/ and its note.md. Why: Clear, and it works on a phone",
+      "Direction (First look): the team picked Riya's prototype, and every part follows it. Before you build, read prototypes/first-look/riya/ and its note.md and match its feel (in a part with no screen, its wording); tell your person how. Why: Clear, and it works on a phone",
     );
     await cli(world.riya, 'sync');
     expect((await cli(world.riya, 'brief')).stdout).toContain(
-      'Direction (First look): the team picked your prototype.',
+      'Direction (First look): the team picked your prototype, and every part follows it.',
     );
     await cli(world.leader, 'sync');
     await cli(world.leader, 'check');

@@ -16,7 +16,7 @@ import { startTask, type StartResult } from '../core/ops/start.js';
 import { syncRepo, type SyncResult } from '../core/ops/sync.js';
 import { workingTree, type Repo } from '../core/repo.js';
 import type { TeamChangeOutcome } from '../core/team-commit.js';
-import { loadTeam } from '../core/team.js';
+import { displayName, loadTeam } from '../core/team.js';
 import type { ActionNote, ActionResult } from './api-types.js';
 
 /** Which action a POST asks for, read from its path. */
@@ -198,7 +198,9 @@ export async function runAction(
         ...(brief !== undefined && { brief }),
         ...(members.length > 0 && { members }),
       });
-      const tasks = started.tasks.map((task) => `${task.id} ${task.member}`).join(', ');
+      const tasks = started.tasks
+        .map((task) => `${task.id} ${displayName(started.team, task.member)}`)
+        .join(', ');
       const described = teamChange(
         `Started the prototype round "${started.round.title}": ${tasks}.`,
         started,
@@ -217,7 +219,7 @@ export async function runAction(
         why: input.text('why'),
       });
       const described = teamChange(
-        `Picked ${member}'s prototype as the team's direction.`,
+        `Picked ${displayName(picked.team, member)}'s prototype as the team's direction.`,
         picked,
         command,
       );

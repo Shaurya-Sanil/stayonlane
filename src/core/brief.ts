@@ -55,7 +55,13 @@ export function buildBrief({
 }: BriefInput): BriefData {
   const command = team.config.settings.command;
   const myLanes = lanesOf(team, me.id);
-  const mine = board.tasks.filter((entry) => entry.task.owner === me.id && entry.state !== 'done');
+  // A prototype round comes before building: try your part's direction
+  // first, so your open prototype tasks are listed (and suggested) first.
+  const mine = board.tasks
+    .filter((entry) => entry.task.owner === me.id && entry.state !== 'done')
+    .sort(
+      (a, b) => Number(b.task.prototype !== undefined) - Number(a.task.prototype !== undefined),
+    );
   const currentEntry = pickCurrent(board, mine, branch);
   const current = currentEntry ? describeCurrent(currentEntry, board, branch) : null;
 
@@ -116,7 +122,7 @@ export function buildBrief({
     inbox: inbox.filter((item) => canAccept(team, me, item)).length,
     // From main, like the board: a pick made after your task began still counts.
     directions: directions(team, me, board.rounds),
-    next: nextStep(team, me, current, yourTasks, freeTasks),
+    next: nextStep(team, me, current, yourTasks, freeTasks, pickNote(board, me)),
     command,
   };
 }
@@ -176,12 +182,31 @@ function describeCurrent(entry: BoardTask, board: Board, branch: string | null):
   };
 }
 
+/**
+ * What Next adds when it suggests a real task while a round you are in has no
+ * pick yet: the team's direction may still change that task. Prototype tasks
+ * get no note, since they are what the round waits for.
+ */
+function pickNote(board: Board, me: Member): (taskId: string) => string {
+  const open = newestFirst(board.rounds).find(
+    (round) => round.picked === undefined && round.members.includes(me.id),
+  );
+  const prototypeTasks = new Set(
+    board.tasks.filter((entry) => entry.task.prototype !== undefined).map((entry) => entry.task.id),
+  );
+  return (taskId) =>
+    open === undefined || prototypeTasks.has(taskId)
+      ? ''
+      : `   (the "${open.title}" round has no pick yet: its direction may change this task)`;
+}
+
 function nextStep(
   team: Team,
   me: Member,
   current: CurrentTask | null,
   yourTasks: TaskRef[],
   freeTasks: TaskRef[],
+  noteFor: (taskId: string) => string,
 ): string {
   const command = team.config.settings.command;
   // A leader who runs out of tasks makes the next one: telling them to
@@ -202,13 +227,13 @@ function nextStep(
       return 'Next: your PR is in review. Fix review comments on this branch, commit, and push.';
     }
     if (current.state === 'todo') {
-      return `Next: ${command} start ${current.id}`;
+      return `Next: ${command} start ${current.id}${noteFor(current.id)}`;
     }
     return `Next: commit as "${current.id}: <what>"; when finished run \`${command} done\`.`;
   }
   const todo = yourTasks.find((task) => task.state !== 'in-review') ?? freeTasks[0];
   if (todo) {
-    return `Next: ${command} start ${todo.id}`;
+    return `Next: ${command} start ${todo.id}${noteFor(todo.id)}`;
   }
   return yourTasks.length > 0 ? `Next: wait for review, or ${getMore}` : `Next: ${getMore}`;
 }
@@ -383,9 +408,15 @@ function taskPart(data: BriefData): Part {
   };
 }
 
-/** What every AI follows once the team picks a prototype; the last thing cut. */
+/**
+ * What every AI follows once the team picks a prototype; the last thing cut.
+ * "Every part" and "no screen" are there because an AI on a server task read
+ * a plain "Follow <folder>" as being for the web lane only (T-059 real run).
+ */
 function directionPart(direction: Direction): Part {
-  const line = `Direction (${direction.title}): the team picked ${direction.name} prototype. Follow ${direction.folder} and its note.md.`;
+  const line =
+    `Direction (${direction.title}): the team picked ${direction.name} prototype, and every part follows it. ` +
+    `Before you build, read ${direction.folder} and its note.md and match its feel (in a part with no screen, its wording); tell your person how.`;
   return {
     lines: [direction.why === null ? line : `${line} Why: ${direction.why}`],
     shorter: [line],

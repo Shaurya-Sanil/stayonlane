@@ -152,9 +152,9 @@ export function prototypeTaskBody(round: Round, memberId: string, lane: string):
     `Goal: Prototype your part (${lane}) in your own style, for "${round.title}".${brief} Only in ${folder}/, as a page that opens in a browser.`,
     'Acceptance:',
     `- ${folder}/${PROTOTYPE_PAGE} opens with a double-click: plain HTML, CSS and JS, no build or packages, made-up data`,
-    '- It shows your part (a server part: what it returns, as a page)',
+    '- It shows your part as a page (a part with no screen, like an API, shows what it returns)',
     `- ${folder}/${PROTOTYPE_NOTE} says in 2-3 sentences what you tried and why`,
-    '- Nothing outside that folder changes',
+    '- Nothing else in the repo changes (start and done updating the task file is fine)',
   ].join('\n');
 }
 

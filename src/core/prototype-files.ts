@@ -104,7 +104,7 @@ export async function findPrototypeSources(
     if (found === undefined) {
       continue;
     }
-    const note = blobs.get(`${found.rev}:${entry.folder}/${PROTOTYPE_NOTE}`)?.trim() ?? '';
+    const note = noteText(blobs.get(`${found.rev}:${entry.folder}/${PROTOTYPE_NOTE}`) ?? '');
     sources.set(sourceKey(entry.slug, entry.member), {
       slug: entry.slug,
       member: entry.member,
@@ -114,6 +114,22 @@ export async function findPrototypeSources(
     });
   }
   return sources;
+}
+
+/**
+ * note.md as plain text, for the card and the hand-in report. AIs tend to
+ * start it with a heading like "# First look: Riya (web)", which the card
+ * already says, so a heading on the first line is dropped; any other
+ * heading just loses its "#"s.
+ */
+export function noteText(markdown: string): string {
+  const lines = markdown.trim().split(/\r?\n/);
+  const heading = /^#{1,6}\s+/;
+  const body = heading.test(lines[0] ?? '') ? lines.slice(1) : lines;
+  return body
+    .map((line) => line.replace(heading, ''))
+    .join('\n')
+    .trim();
 }
 
 function cut(text: string): string {

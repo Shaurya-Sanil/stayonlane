@@ -4,7 +4,12 @@
 // changed in at most 10 lines. The summary is saved for `brief`.
 
 import { loadBoard, type Board } from '../board.js';
-import { capLines, changedSections, describeTaskChanges } from '../changes.js';
+import {
+  capLines,
+  changedSections,
+  describeRoundChanges,
+  describeTaskChanges,
+} from '../changes.js';
 import { firstLine, git, gitValue, readBlobs } from '../git.js';
 import { gitEmail } from '../identity.js';
 import { CONTRACTS_DIR, RULES_FILE, TEAM_DIR, TEAM_FILE } from '../paths.js';
@@ -70,6 +75,7 @@ export async function syncRepo(repo: Repo): Promise<SyncResult> {
   const changes = capLines(
     [
       ...(await describeFileChanges(repo, changedFiles, before.mainRev, after.mainRev)),
+      ...describeRoundChanges(before, after, me, team),
       ...describeTaskChanges(before, after, me, team),
     ],
     `${settings.command} status`,

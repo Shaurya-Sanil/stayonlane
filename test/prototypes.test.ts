@@ -7,6 +7,7 @@ import type { Board, BoardTask, TaskState } from '../src/core/board.js';
 import { buildBrief, readTaskBody, renderBrief, type BriefInput } from '../src/core/brief.js';
 import { askOwnerFix, laneViolations } from '../src/core/commit-check.js';
 import { lanesForPath } from '../src/core/lanes.js';
+import { noteText } from '../src/core/prototype-files.js';
 import {
   parseRound,
   prototypeOf,
@@ -154,9 +155,9 @@ describe('prototype folders', () => {
     );
     expect(acceptance).toEqual([
       'prototypes/first-look/riya/index.html opens with a double-click: plain HTML, CSS and JS, no build or packages, made-up data',
-      'It shows your part (a server part: what it returns, as a page)',
+      'It shows your part as a page (a part with no screen, like an API, shows what it returns)',
       'prototypes/first-look/riya/note.md says in 2-3 sentences what you tried and why',
-      'Nothing outside that folder changes',
+      'Nothing else in the repo changes (start and done updating the task file is fine)',
     ]);
   });
 });
@@ -230,6 +231,32 @@ describe('brief with prototypes', () => {
     expect(renderBrief(data, 500)).toContain('Your files: prototypes/first-look/arjun/**');
   });
 
+  it('suggests your prototype task first: a round comes before building', () => {
+    const real = {
+      ...entry('T-004', 'arjun', 'todo'),
+      task: { ...entry('T-004', 'arjun', 'todo').task, title: 'Orders API' },
+    };
+    const prototype = entry('T-007', 'arjun', 'todo', 'first-look');
+    const text = renderBrief(buildBrief(input({ board: board([real, prototype]) })), 500);
+    expect(text).toContain(
+      'Your tasks: T-007 Prototype: First look [todo], T-004 Orders API [todo]',
+    );
+    expect(text.split('\n').at(-1)).toBe('Next: npx stayonlane start T-007');
+  });
+
+  it('says when your round has no pick yet, as Next suggests a real task', () => {
+    const real = entry('T-004', 'arjun', 'todo');
+    const built = entry('T-007', 'arjun', 'in-review', 'first-look');
+    const next = (rounds: Round[]) =>
+      buildBrief(input({ board: board([real, built], rounds) })).next;
+    expect(next([firstLook])).toBe(
+      'Next: npx stayonlane start T-004   (the "First look" round has no pick yet: its direction may change this task)',
+    );
+    // Picked, or a round you're not in: nothing to wait for.
+    expect(next([{ ...firstLook, picked: 'riya' }])).toBe('Next: npx stayonlane start T-004');
+    expect(next([{ ...firstLook, members: ['riya'] }])).toBe('Next: npx stayonlane start T-004');
+  });
+
   it('tells every AI to follow the picks of the two newest rounds', () => {
     const rounds: Round[] = [
       { ...firstLook, picked: 'riya', why: 'Clear, and it works on a phone' },
@@ -253,10 +280,10 @@ describe('brief with prototypes', () => {
     ];
     const text = renderBrief(buildBrief(input({ board: board([], rounds) })), 500);
     expect(text).toContain(
-      'Direction (Menus): the team picked your prototype. Follow prototypes/menus/arjun/ and its note.md.',
+      'Direction (Menus): the team picked your prototype, and every part follows it. Before you build, read prototypes/menus/arjun/ and its note.md and match its feel (in a part with no screen, its wording); tell your person how.',
     );
     expect(text).toContain(
-      "Direction (First look): the team picked Riya Sharma's prototype. Follow prototypes/first-look/riya/ and its note.md. Why: Clear, and it works on a phone",
+      "Direction (First look): the team picked Riya Sharma's prototype, and every part follows it. Before you build, read prototypes/first-look/riya/ and its note.md and match its feel (in a part with no screen, its wording); tell your person how. Why: Clear, and it works on a phone",
     );
     expect(text).not.toContain('Zero');
     expect(text).not.toContain('Later');
@@ -276,8 +303,19 @@ describe('brief with prototypes', () => {
     const roomy = renderBrief(data, 2000);
     expect(roomy).toContain('Why: Clear');
     const tight = renderBrief(data, 120);
-    expect(tight).toContain('Follow prototypes/first-look/riya/ and its note.md.');
+    expect(tight).toContain('read prototypes/first-look/riya/ and its note.md');
     expect(tight).not.toContain('Why: Clear');
     expect(estimateTokens(renderBrief(data, 500))).toBeLessThanOrEqual(500);
+  });
+});
+
+describe('the note on the card', () => {
+  it('drops a heading on the first line, which the card already says', () => {
+    // As both fresh AIs wrote it in the real run (T-059).
+    expect(noteText('# First look: Riya (web)\n\nI tried "tap, name, done".\n')).toBe(
+      'I tried "tap, name, done".',
+    );
+    expect(noteText('I tried a tray.\r\n## Why\r\nPhones.')).toBe('I tried a tray.\nWhy\nPhones.');
+    expect(noteText('#hashtag is not a heading')).toBe('#hashtag is not a heading');
   });
 });

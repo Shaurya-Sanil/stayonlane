@@ -170,5 +170,16 @@ Shaurya's idea 2 (2026-12-12), started 2026-12-13. Each person's AI builds a qui
 1. [x] **T-056 Remove Abhi, and `member remove`:** Abhi was a test entry (added from the board on 2026-12-06). `member remove` takes someone off the team without losing work; Abhi, the `examples` lane and T-042, T-049 and T-050 are gone.
 2. [x] **T-057 prototype rounds:** `prototype new` (a round file and one task per person, in their own lane), each person's own `prototypes/<round>/<id>/` folder in the lane check, `prototype pick`, a "Direction:" line in everyone's brief, and `prototype` to list them. The board reads rounds from main, so a pick reaches someone mid-task at their next sync.
 3. [x] **T-058 on the board:** a Prototypes tab with live, boxed previews (from main, or the branch while in review), Pick this direction and Start a round for leaders, in `site` too; and a "Prototypes" section in the hand-in report.
-4. [ ] **T-059 a real run:** fresh AIs build Riya's and Arjun's prototypes, the leader picks one, and a third AI follows the direction in a real task. Fix what it finds.
+4. [x] **T-059 a real run:** fresh AIs build Riya's and Arjun's prototypes, the leader picks one, and a third AI follows the direction in a real task. Fix what it finds.
+    - The run (2026-12-13, built CLI, the demo Campus Eats team): the leader started "First look". Riya's AI and Arjun's AI, each told only "work on my part", started their prototype task and built a page in their own folder only. Riya's was "tap, name, done" ordering on a phone; Arjun's was a pretend API page with ready times and helpful errors. Each wrote its note.md, then ran done and update. The leader looked at both on the board from their branches, merged them, and picked Riya's there. A third AI then built Arjun's real task, T-005 Order emails.
+    - Fixed from it:
+      - brief suggested a real task before the prototype task;
+      - `start` listed the lane's real files on a prototype task;
+      - two acceptance lines read oddly;
+      - Next now says when your round has no pick yet;
+      - `sync` didn't mention the pick;
+      - note.md headings showed raw on the card;
+      - the board's messages used ids instead of names;
+      - the third AI read the Direction line as being for the web lane only. It now says every part follows it, what that means for a part with no screen (its wording), and to tell your person how.
+    - Left for later: `done` doesn't warn when a task depends on one that isn't finished (`start` does). The demo team's TODO acceptance and empty contracts left the AIs guessing again: a plan issue, not a tool one.
 5. [ ] **T-060 finish:** README, CHANGELOG, DESIGN.md, screenshots, the package test.
