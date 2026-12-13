@@ -5,6 +5,7 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import {
+  builtWithLine,
   dayOf,
   formatDay,
   handIn,
@@ -139,6 +140,15 @@ describe('PROJECT.md', () => {
       about: 'A food ordering app for our campus.\nStudents order ahead and skip the line.',
       stack: ['React, Express', 'Postgres'],
     });
+  });
+
+  it('ends "Built with" with one full stop, even when the stack has its own', () => {
+    expect(builtWithLine(['React, Express', 'Postgres'])).toBe(
+      'Built with: React, Express, Postgres.',
+    );
+    expect(builtWithLine(['React, Node, plain JSON files for data.'])).toBe(
+      'Built with: React, Node, plain JSON files for data.',
+    );
   });
 });
 

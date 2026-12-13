@@ -87,7 +87,7 @@ describe('board view', () => {
     expect(initials('Meera Devi Iyer')).toBe('MI');
     expect(memberName(snapshot, 'riya')).toBe('Riya Sharma');
     expect(memberName(snapshot, 'gone')).toBe('gone');
-    expect(memberName(snapshot, null)).toBe('Unassigned');
+    expect(memberName(snapshot, null)).toBe('No owner yet');
     expect(count(1, 'task')).toBe('1 task');
     expect(count(3, 'member')).toBe('3 members');
     expect(capitalize('commit as "T-006: <what>"')).toBe('Commit as "T-006: <what>"');

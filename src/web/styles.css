@@ -620,8 +620,9 @@ select:hover {
   min-width: 0;
 }
 
+/* "No owner yet": muted, like other things that aren't there yet. */
 .person-none {
-  font-style: italic;
+  color: var(--text-muted);
 }
 
 .avatar {
@@ -783,6 +784,11 @@ select:hover {
   margin-top: 0.35rem;
 }
 
+/* A word of a command: it wraps between words, never after a "-" in "--lane". */
+.code-word {
+  white-space: nowrap;
+}
+
 @keyframes fade-in {
   from {
     opacity: 0;
@@ -813,20 +819,45 @@ select:hover {
     padding: 0.55rem 0.75rem;
   }
 
+  /* Three rows: the project and who you are, the tabs, then how fresh the
+     data is with Sync now. (Visual order only: none of these move in the
+     tab order, since "You" isn't focusable.) */
   .freshness {
+    order: 3;
     width: 100%;
     margin: 0;
   }
 
   .you {
-    margin: 0;
+    order: 1;
+    margin: 0 0 0 auto;
   }
 
-  /* Five tabs don't fit a phone: they scroll sideways instead of wrapping. */
+  /* Seven tabs don't fit a phone: they scroll sideways instead of wrapping. */
   .tabs {
+    order: 2;
     width: 100%;
     overflow-x: auto;
     scrollbar-width: none;
+  }
+
+  /* The strip fades out where more tabs are hidden (see useTabScroll). */
+  .tabs.more-after {
+    mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+  }
+
+  .tabs.more-before {
+    mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent);
+  }
+
+  .tabs.more-before.more-after {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 2.5rem,
+      #000 calc(100% - 2.5rem),
+      transparent
+    );
   }
 
   .tab {
@@ -870,6 +901,33 @@ a {
   flex-wrap: wrap;
   gap: 0.35rem;
   margin: 0;
+}
+
+/* A title with a button (Ideas, Prototypes, Team): the words take the room and
+   the button sits at the far right, as on Lanes. On a phone it goes under the
+   words instead of squeezing them into a narrow column. */
+.page-header.section-head {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.page-header.section-head > div {
+  flex: 1 1 30rem;
+  min-width: 0;
+}
+
+.page-header.section-head > .button {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* The board's title, with how far along the team is under it. */
+.board-header {
+  margin-bottom: 0;
+}
+
+.board-header h1 {
+  margin-bottom: 0.6rem;
 }
 
 .section-title {
@@ -2101,6 +2159,13 @@ textarea.prose-input {
 
 /* ---- Lanes as lines ---- */
 
+/* The label column (who and how it's going), shared by the lanes and the
+   shared files' line so their tracks start at the same spot. */
+.lines,
+.shared-line {
+  --label-width: clamp(15rem, 22vw, 19rem);
+}
+
 .lines {
   list-style: none;
   margin: 0;
@@ -2119,8 +2184,9 @@ textarea.prose-input {
 
 .line-row {
   display: grid;
-  /* Who and how it's going | the line. */
-  grid-template-columns: 15rem minmax(0, 1fr);
+  /* Who and how it's going | the line. The label grows with a wide window,
+     so a lane's status doesn't wrap to four lines. */
+  grid-template-columns: var(--label-width) minmax(0, 1fr);
   row-gap: 1rem;
   padding: var(--row-pad) 0;
   border-top: 1px solid var(--border);
@@ -2544,7 +2610,7 @@ textarea.prose-input {
 
 .shared-line {
   display: grid;
-  grid-template-columns: 15rem minmax(0, 1fr);
+  grid-template-columns: var(--label-width) minmax(0, 1fr);
   gap: 0.75rem 2rem;
   padding: 1.25rem 0;
   border-top: 1px solid var(--border);

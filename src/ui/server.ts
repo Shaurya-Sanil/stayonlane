@@ -127,7 +127,11 @@ async function handle(
       sendText(response, 403, 'This server only answers to 127.0.0.1 and localhost.');
       return;
     }
-    const url = new URL(request.url ?? '/', 'http://127.0.0.1');
+    // "//" at the start would read as another host's address ("//x" is
+    // "http://x/"), and "//" alone isn't an address at all, which used to give
+    // "Invalid URL". One "/" means the same page.
+    const target = (request.url ?? '/').replace(/^\/{2,}/, '/');
+    const url = new URL(target, 'http://127.0.0.1');
     if (url.pathname.startsWith('/api/')) {
       await handleApi(request, response, url, context);
       return;

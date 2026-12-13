@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import {
   builtNotes,
+  builtWithLine,
   connectionWords,
   dateRange,
   directionLine,
@@ -104,7 +105,7 @@ function Sheet({ snapshot, report }: { snapshot: Snapshot; report: HandIn }) {
             ' Write 2-3 sentences under the title in .team/PROJECT.md, then reload this page.'}
         </p>
       )}
-      {report.stack.length > 0 && <p>Built with: {report.stack.join(', ')}.</p>}
+      {report.stack.length > 0 && <p>{builtWithLine(report.stack)}</p>}
 
       <h2>Who owned what</h2>
       {report.parts.length === 0 ? (

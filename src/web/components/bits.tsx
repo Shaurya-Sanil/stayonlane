@@ -40,7 +40,7 @@ export function StateBadge({ state }: { state: TaskState }) {
 /** A member's initials in a circle, plus their name; "(you)" for you. */
 export function Person({ snapshot, id }: { snapshot: Snapshot; id: string | null }) {
   if (id === null) {
-    return <span className="person person-none">Unassigned</span>;
+    return <span className="person person-none">No owner yet</span>;
   }
   const name = memberName(snapshot, id);
   return (
@@ -56,7 +56,35 @@ export function Person({ snapshot, id }: { snapshot: Snapshot; id: string | null
 
 /** A command to type in the terminal. */
 export function Command({ children }: { children: string }) {
-  return <code className="command">{children}</code>;
+  return (
+    <code className="command">
+      <CodeWords text={children} />
+    </code>
+  );
+}
+
+/**
+ * Command text that wraps only between words, or after a "/" in a long path.
+ * A browser would also break after a "-", so "--lane" could come out as "-"
+ * on one line and "-lane" on the next, which reads like a different command.
+ */
+export function CodeWords({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(' ').map((word, index) => (
+        <Fragment key={index}>
+          {index > 0 && ' '}
+          {/* Split after each "/", keeping the "/" on the piece before it. */}
+          {word.split(/(?<=\/)/).map((piece, at) => (
+            <Fragment key={at}>
+              {at > 0 && <wbr />}
+              <span className="code-word">{piece}</span>
+            </Fragment>
+          ))}
+        </Fragment>
+      ))}
+    </>
+  );
 }
 
 /**
@@ -86,7 +114,13 @@ export function CliText({ text }: { text: string }) {
   return (
     <>
       {splitCode(text).map((part, index) =>
-        part.code ? <code key={index}>{part.text}</code> : <span key={index}>{part.text}</span>,
+        part.code ? (
+          <code key={index}>
+            <CodeWords text={part.text} />
+          </code>
+        ) : (
+          <span key={index}>{part.text}</span>
+        ),
       )}
     </>
   );
@@ -167,7 +201,10 @@ export function CopyButton({
 export function SameAs({ command }: { command: string }) {
   return (
     <p className="same-as">
-      <span className="muted">Same as:</span> <code>{command}</code>
+      <span className="muted">Same as:</span>{' '}
+      <code>
+        <CodeWords text={command} />
+      </code>
     </p>
   );
 }

@@ -85,6 +85,14 @@ describe('ui server', () => {
     }
   });
 
+  it('serves the page for an address that starts with "//"', async () => {
+    for (const path of ['//', '//index.html']) {
+      const page = await get(server.port, path);
+      expect(page.status).toBe(200);
+      expect(page.body).toContain('stayonlane-token');
+    }
+  });
+
   it('refuses other host names (a website pointing its name at this computer)', async () => {
     const reply = await get(server.port, '/', { Host: `evil.example:${server.port}` });
     expect(reply.status).toBe(403);

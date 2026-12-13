@@ -159,11 +159,12 @@ function CommitCell({ member }: { member: MemberReport }) {
     commits.shared > 0 ? `${commits.shared} in shared files` : '',
     commits.otherLanes > 0 ? `${commits.otherLanes} in other lanes` : '',
   ].filter((part) => part !== '');
-  // One element: on a phone the cell is a grid of its label and this.
+  // One element: on a phone the cell is a grid of its label and this. The
+  // brackets match the terminal's report, and keep "4" from running into "3 in own lanes".
   return (
     <div>
       <span className="stat">{commits.total}</span>{' '}
-      <span className="muted small">{where.join(', ')}</span>
+      <span className="muted small">({where.join(', ')})</span>
       <span className="muted small row-note">
         +{commits.added} / -{commits.deleted} lines
       </span>
@@ -189,7 +190,7 @@ function ideasLine({ ideas }: MemberReport): string {
       : '',
     ideas.waiting > 0 ? `${ideas.waiting} waiting` : '',
   ].filter((part) => part !== '');
-  return parts.length > 0 ? parts.join(', ') : '-';
+  return parts.length > 0 ? parts.join(', ') : 'None yet';
 }
 
 // ---------------------------------------------------------------------------

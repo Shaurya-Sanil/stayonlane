@@ -354,7 +354,7 @@ export function renderHandIn(handIn: HandIn, command: string): string {
     );
   }
   if (handIn.stack.length > 0) {
-    lines.push(`Built with: ${handIn.stack.join(', ')}.`, '');
+    lines.push(builtWithLine(handIn.stack), '');
   }
 
   lines.push('## Who owned what', '');
@@ -428,6 +428,15 @@ const PROTOTYPE_WORDS: Record<PrototypeState, string> = {
 };
 
 /** "made, in prototypes/first-look/riya/. Big photos and one tap to order." */
+/**
+ * "Built with: React, Express." The stack is written by people, so a line in
+ * PROJECT.md may already end with a full stop: don't add a second one.
+ */
+export function builtWithLine(stack: string[]): string {
+  const list = stack.join(', ');
+  return `Built with: ${list}${/[.!?]$/.test(list) ? '' : '.'}`;
+}
+
 export function prototypeLine(made: HandInRound['made'][number]): string {
   const where = made.state === 'merged' || made.state === 'in-review' ? `, in ${made.folder}/` : '';
   return `${PROTOTYPE_WORDS[made.state]}${where}.${made.note ? ` ${made.note}` : ''}`;

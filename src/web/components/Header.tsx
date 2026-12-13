@@ -1,6 +1,7 @@
 // The bar at the top: the project, the pages, and how fresh the data is,
 // with the Sync button.
 
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { formatAge } from '../../core/staleness.js';
 import type { Snapshot } from '../../core/snapshot-types.js';
 import { isRunning, itemsForMe, sameAs, type ActionRequest } from '../lib/actions.js';
@@ -30,6 +31,8 @@ export function pagesFor(snapshot: Snapshot): { page: Page; label: string }[] {
 
 export function Header({ snapshot, page }: Props & { page: Page }) {
   const waiting = itemsForMe(snapshot);
+  const tabsRef = useRef<HTMLElement>(null);
+  const edges = useTabScroll(tabsRef, page);
   return (
     <header className="topbar">
       <div className="brand">
@@ -37,7 +40,7 @@ export function Header({ snapshot, page }: Props & { page: Page }) {
         <span className="project">{snapshot.project}</span>
         {snapshot.mode === 'site' && <span className="read-only">Read-only</span>}
       </div>
-      <nav className="tabs" aria-label="Pages">
+      <nav ref={tabsRef} className={`tabs${edges}`} aria-label="Pages">
         {pagesFor(snapshot).map((tab) => (
           <a
             key={tab.page}
@@ -64,6 +67,44 @@ export function Header({ snapshot, page }: Props & { page: Page }) {
       <Freshness snapshot={snapshot} />
     </header>
   );
+}
+
+/**
+ * On a phone the tabs scroll sideways (styles.css), so the current page's tab
+ * could sit out of sight, and nothing would show there are more tabs. This
+ * scrolls the current tab into view, and returns which ends have more tabs
+ * (" more-before", " more-after") so the strip can fade out there.
+ */
+function useTabScroll(ref: RefObject<HTMLElement | null>, page: Page): string {
+  const [edges, setEdges] = useState('');
+  useEffect(() => {
+    const nav = ref.current;
+    if (nav === null) {
+      return;
+    }
+    const current = nav.querySelector<HTMLElement>('[aria-current="page"]');
+    if (current !== null) {
+      const navBox = nav.getBoundingClientRect();
+      const tabBox = current.getBoundingClientRect();
+      // Only when it's cut off: centre it, so its neighbours show too.
+      if (tabBox.left < navBox.left || tabBox.right > navBox.right) {
+        nav.scrollLeft += tabBox.left - navBox.left - (navBox.width - tabBox.width) / 2;
+      }
+    }
+    const update = () => {
+      const before = nav.scrollLeft > 1;
+      const after = nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 1;
+      setEdges(`${before ? ' more-before' : ''}${after ? ' more-after' : ''}`);
+    };
+    update();
+    nav.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => {
+      nav.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, [ref, page]);
+  return edges;
 }
 
 /**

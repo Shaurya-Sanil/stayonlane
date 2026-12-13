@@ -81,7 +81,7 @@ export function initials(name: string): string {
 /** A member's name from their id (falls back to the id if they're not on the team). */
 export function memberName(snapshot: Snapshot, id: string | null): string {
   if (id === null) {
-    return 'Unassigned';
+    return 'No owner yet';
   }
   return snapshot.members.find((member) => member.id === id)?.name ?? id;
 }
