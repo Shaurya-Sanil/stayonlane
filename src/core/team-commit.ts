@@ -14,6 +14,7 @@
 
 import { mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
+import { fetchRefs } from './download.js';
 import { LanesError } from './errors.js';
 import { firstLine, git, gitValue } from './git.js';
 import { compareUrl } from './github.js';
@@ -162,9 +163,7 @@ export async function fetchMain(
   repo: Repo,
   target: MainTarget,
 ): Promise<{ ok: boolean; reason: string }> {
-  const result = await git(repo.root, ['fetch', '--quiet', target.remote, target.branch], {
-    allowFailure: true,
-  });
+  const result = await fetchRefs(repo, [target.remote, target.branch]);
   if (result.code === 0) {
     return { ok: true, reason: '' };
   }

@@ -7,8 +7,9 @@
 // stat, and commits in someone else's lane are "for the owner to look at".
 
 import { readTaskBody, stateLabel } from './brief.js';
-import type { Board } from './board.js';
+import { clashesOf } from './clashes.js';
 import { isShared } from './commit-check.js';
+import type { Board } from './board.js';
 import { git } from './git.js';
 import type { InboxItem } from './inbox.js';
 import { lanesForPath } from './lanes.js';
@@ -154,43 +155,6 @@ function taskDatesOf(commits: RawCommit[]): TaskDates[] {
     dates.set(id, entry);
   }
   return [...dates.values()].sort((a, b) => (taskNumber(a.id) ?? 0) - (taskNumber(b.id) ?? 0));
-}
-
-/**
- * Files that two people are changing at the same time: the commits of their
- * unmerged tasks ("T-012: ...") touch the same path. Said early, it's a chat
- * message; found at the merge, it's a conflict. Shared files are left out:
- * everyone changes those, and they have their own rule (small edits, append).
- */
-export function clashesOf(
-  commits: Pick<RawCommit, 'subject' | 'files'>[],
-  team: Team,
-  board: Board,
-): FileClash[] {
-  const unmerged = new Map(
-    board.tasks
-      .filter((entry) => entry.state === 'in-progress' || entry.state === 'in-review')
-      .map((entry) => [entry.task.id, entry.task.owner]),
-  );
-  const tasksByFile = new Map<string, Set<string>>();
-  for (const commit of commits) {
-    const id = /^(T-\d{3,}): /.exec(commit.subject)?.[1];
-    if (id === undefined || !unmerged.has(id)) {
-      continue;
-    }
-    for (const { path } of commit.files) {
-      if (!path.startsWith('.team/') && !isShared(team, path)) {
-        tasksByFile.set(path, (tasksByFile.get(path) ?? new Set()).add(id));
-      }
-    }
-  }
-  return [...tasksByFile]
-    .filter(([, ids]) => new Set([...ids].map((id) => unmerged.get(id))).size > 1)
-    .map(([file, ids]) => ({
-      file,
-      tasks: [...ids].sort((a, b) => (taskNumber(a) ?? 0) - (taskNumber(b) ?? 0)),
-    }))
-    .sort((a, b) => a.file.localeCompare(b.file));
 }
 
 /** The first and the last commit. Compared as times: each ISO string has its own time zone. */

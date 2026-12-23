@@ -3,6 +3,8 @@
 import { parseArgs } from 'node:util';
 import { buildBrief, renderBrief } from '../../core/brief.js';
 import { budgetFor } from '../../core/budgets.js';
+import { yourClashes } from '../../core/clashes.js';
+import { recentNews } from '../../core/news.js';
 import { loadView, requireMe } from '../../core/ops/view.js';
 import { openRepo } from '../../core/repo.js';
 import { parseOrExplain } from '../args.js';
@@ -20,13 +22,16 @@ export async function run(args: string[], cwd: string): Promise<void> {
   );
   const repo = await openRepo(cwd);
   const view = await loadView(repo);
+  const me = requireMe(view);
+  const now = new Date();
   const data = buildBrief({
     team: view.team,
-    me: requireMe(view),
+    me,
     board: view.board,
     branch: repo.branch,
-    state: view.state,
-    now: new Date(),
+    now,
+    news: recentNews(view.news, now),
+    clashes: await yourClashes(repo, view.team, view.board, me.id),
     inbox: view.inbox,
   });
 

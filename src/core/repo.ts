@@ -1,10 +1,10 @@
 // The repository we're working in, and ways to read files from it:
 // from the disk (your working copy) or from any commit or branch.
 
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { LanesError } from './errors.js';
-import { git, gitValue } from './git.js';
+import { git, gitValue, readBlobs } from './git.js';
 import { toDiskPath } from './paths.js';
 import type { FileSource } from './team.js';
 
@@ -66,6 +66,32 @@ export async function openRepo(cwd: string): Promise<Repo> {
   };
 }
 
+/**
+ * The shared .git folder for `cwd`, found by looking at the disk instead of
+ * asking git, or null outside a repo. The AI hooks run after every edit
+ * (docs/SPEC.md section 17.2), and starting git takes ~40 ms on Windows.
+ */
+export async function findCommonDir(cwd: string): Promise<string | null> {
+  for (let dir = path.resolve(cwd); ; dir = path.dirname(dir)) {
+    const dotGit = path.join(dir, '.git');
+    const found = await stat(dotGit).catch(() => null);
+    if (found?.isDirectory()) {
+      return dotGit;
+    }
+    if (found?.isFile()) {
+      // A worktree: .git is a file saying "gitdir: <folder>", and that folder's
+      // "commondir" file leads to the .git folder all worktrees share.
+      const link = /^gitdir: (.+)$/m.exec(await readFile(dotGit, 'utf8'))?.[1]?.trim() ?? '';
+      const gitDir = path.resolve(dir, link);
+      const common = await readFile(path.join(gitDir, 'commondir'), 'utf8').catch(() => '.');
+      return path.resolve(gitDir, common.trim());
+    }
+    if (path.dirname(dir) === dir) {
+      return null;
+    }
+  }
+}
+
 /** Reads files from your working copy (what's on disk right now). */
 export function workingTree(repo: Repo): FileSource {
   return {
@@ -125,6 +151,36 @@ export function atCommit(repo: Repo, rev: string | null): FileSource {
         .filter((name) => name !== '')
         .map((name) => name.slice(repoDir.length + 1));
     },
+  };
+}
+
+/**
+ * Like atCommit, but reads everything under `folders` at once: two git
+ * processes however many files there are, instead of one per file.
+ */
+export async function preload(repo: Repo, rev: string, folders: string[]): Promise<FileSource> {
+  const { stdout } = await git(repo.root, [
+    'ls-tree',
+    '-r',
+    '-z',
+    '--name-only',
+    rev,
+    '--',
+    ...folders,
+  ]);
+  const files = stdout.split('\0').filter((file) => file !== '');
+  const blobs = await readBlobs(
+    repo.root,
+    files.map((file) => `${rev}:${file}`),
+  );
+  return {
+    read: (repoPath) => Promise.resolve(blobs.get(`${rev}:${repoPath}`) ?? null),
+    list: (repoDir) =>
+      Promise.resolve(
+        files
+          .filter((file) => path.posix.dirname(file) === repoDir)
+          .map((file) => path.posix.basename(file)),
+      ),
   };
 }
 

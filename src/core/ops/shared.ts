@@ -2,7 +2,8 @@
 
 import { findMarkedFiles, generateFiles } from '../generate.js';
 import { LanesError } from '../errors.js';
-import { firstLine, git, gitValue } from '../git.js';
+import { fetchRefs } from '../download.js';
+import { firstLine, gitValue } from '../git.js';
 import { gitEmail, missingEmailError, resolveMe } from '../identity.js';
 import { TEAM_FILE } from '../paths.js';
 import { atCommit, listRefs, remoteUrl, workingTree, type Repo } from '../repo.js';
@@ -130,9 +131,7 @@ export async function fetchEverything(
   repo: Repo,
   remote: string,
 ): Promise<{ ok: boolean; reason: string }> {
-  const result = await git(repo.root, ['fetch', '--quiet', '--prune', remote], {
-    allowFailure: true,
-  });
+  const result = await fetchRefs(repo, ['--prune', remote]);
   return result.code === 0
     ? { ok: true, reason: '' }
     : { ok: false, reason: `couldn't reach ${remote} (${firstLine(result.stderr)})` };

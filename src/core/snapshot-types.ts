@@ -56,7 +56,10 @@ export interface BriefData {
   laneNotes: string[];
   teammates: { name: string; task: TaskRef }[];
   fetchNote: string;
+  /** The team news of the last day, at most 10 lines (docs/SPEC.md section 17). */
   changes: string[];
+  /** "you (T-014) and Riya (T-012 Login page) both changed src/api.ts" */
+  sameFiles: string[];
   /** Inbox items you can accept (you lead, or own their lane). */
   inbox: number;
   /** Prototypes the team picked to follow, newest round first, at most 2 (SPEC section 16). */
@@ -272,6 +275,10 @@ export interface Snapshot {
    * update starts from there. Null if never, and always on the site.
    */
   lastUpdateAt: string | null;
+  /** What teammates did, newest first (docs/SPEC.md section 17). Empty on the site. */
+  news: { at: string; text: string }[];
+  /** The last automatic download failed, so teammates' work may be older than it looks. */
+  offline: boolean;
   /** Prototype rounds, newest first (docs/SPEC.md section 16). */
   prototypes: SnapshotRound[];
 }

@@ -2,6 +2,12 @@
 
 import path from 'node:path';
 import { LanesError, UsageError } from '../../core/errors.js';
+import {
+  AI_HOOKS_APPROVE,
+  describeAiHooks,
+  installAiHooks,
+  uninstallAiHooks,
+} from '../../core/ops/ai-hooks.js';
 import { hookLine, installHook, uninstallHook, type InstallResult } from '../../core/ops/hooks.js';
 import { openRepo, workingTree, type Repo } from '../../core/repo.js';
 import { DEFAULT_SETTINGS, loadTeam } from '../../core/team.js';
@@ -12,11 +18,19 @@ import { parseArgs } from 'node:util';
 export const usage = `Usage: stayonlane hooks install
        stayonlane hooks uninstall
 
-Adds (or removes) a commit-msg hook in this clone. Before each commit it checks
-the files against the lanes: a commit that changes someone else's lane gets a
-warning, and with strict: true it's refused. It also reminds you about the task
-id and "shared:" notes. join installs it for you. It never blocks a commit if
-stayonlane is missing, and it never touches a hook you wrote yourself.`;
+Sets up (or removes) two things in this clone. join does it for you.
+
+The lane check, a commit-msg hook. Before each commit it checks the files
+against the lanes: a commit that changes someone else's lane gets a warning,
+and with strict: true it's refused. It also reminds you about the task id and
+"shared:" notes. It never blocks a commit if stayonlane is missing.
+
+Team news for your AI. Claude Code, Codex and Antigravity check for news when
+you send a prompt and while they work, so your AI knows what teammates did.
+The settings are yours only: git ignores them (.claude/settings.local.json,
+.codex/hooks.json, .agents/hooks.json).
+
+It never touches a hook you wrote yourself.`;
 
 export async function run(args: string[], cwd: string): Promise<void> {
   const { positionals } = parseOrExplain(usage, () =>
@@ -30,6 +44,7 @@ export async function run(args: string[], cwd: string): Promise<void> {
   const command = await commandFor(repo);
 
   if (action === 'install') {
+    await installAiNews(repo, command);
     const { file, result } = await installHook(repo, thisCli(), command);
     if (result === 'foreign') {
       // You asked for it explicitly, so not getting it is an error (exit 1).
@@ -40,6 +55,10 @@ export async function run(args: string[], cwd: string): Promise<void> {
     }
     reportInstall(repo, file, result, command);
     return;
+  }
+  const removed = await uninstallAiHooks(repo);
+  if (removed.length > 0) {
+    sayDone(`Removed the team news for your AI (from ${removed.join(', ')}).`);
   }
   const { file, result } = await uninstallHook(repo);
   switch (result) {
@@ -55,11 +74,29 @@ export async function run(args: string[], cwd: string): Promise<void> {
   }
 }
 
+/** Sets up the AI tools to get the team news by themselves, and says so. */
+async function installAiNews(repo: Repo, command: string): Promise<void> {
+  const { ready, problems } = describeAiHooks(await installAiHooks(repo, thisCli()), command);
+  if (ready !== null) {
+    sayDone(`Your AI gets team news by itself now, in ${ready}.`);
+    say(`(${AI_HOOKS_APPROVE})`);
+  }
+  problems.forEach(({ message, fix }) => warn(message, fix));
+}
+
 /**
- * join and init install the hook for you (skip it with --no-hooks). A
- * problem here never fails them: the hook is a helper, not a requirement.
+ * join and init install the hooks for you (skip it with --no-hooks). A
+ * problem here never fails them: hooks are helpers, not a requirement.
  */
-export async function installLaneCheck(repo: Repo, command: string): Promise<void> {
+export async function installHooks(repo: Repo, command: string): Promise<void> {
+  try {
+    await installAiNews(repo, command);
+  } catch (error) {
+    warn(
+      `couldn't set up the team news for your AI: ${error instanceof Error ? error.message : String(error)}`,
+      `${command} hooks install`,
+    );
+  }
   try {
     const { file, result } = await installHook(repo, thisCli(), command);
     reportInstall(repo, file, result, command);

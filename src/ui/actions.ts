@@ -7,6 +7,7 @@ import { LanesError } from '../core/errors.js';
 import { describeMainCheck } from '../core/git-help.js';
 import { describeAccepted } from '../core/inbox.js';
 import { finishTask, type DoneResult } from '../core/ops/done.js';
+import { AI_HOOKS_APPROVE, describeAiHooks, installAiHooks } from '../core/ops/ai-hooks.js';
 import { hookLine, installHook } from '../core/ops/hooks.js';
 import { acceptItem, declineItem, propose, request } from '../core/ops/inbox.js';
 import { joinTeam, type JoinResult } from '../core/ops/join.js';
@@ -264,6 +265,7 @@ async function joinFromPage(
       : teamChange(headlines[joined.kind], { outcome: joined.outcome, warnings: [] }, command);
   described.warnings.push(...joined.warnings.map((warning) => note(warning)));
   await installCheck(repo, env, command, described);
+  await installAiNews(repo, env, command, described);
   return described;
 }
 
@@ -298,6 +300,35 @@ async function installCheck(
       note(
         `couldn't install the lane check: ${error instanceof Error ? error.message : String(error)}`,
         later,
+      ),
+    );
+  }
+}
+
+/** Sets up the AI tools to get the team news by themselves, like the CLI's join. */
+async function installAiNews(
+  repo: Repo,
+  env: ActionEnv,
+  command: string,
+  described: ActionResult,
+): Promise<void> {
+  if (env.cliPath === null) {
+    return; // installCheck already said how to install both.
+  }
+  try {
+    const { ready, problems } = describeAiHooks(await installAiHooks(repo, env.cliPath), command);
+    if (ready !== null) {
+      described.details.push(
+        `Your AI gets team news by itself now, in ${ready}.`,
+        AI_HOOKS_APPROVE,
+      );
+    }
+    described.warnings.push(...problems.map(({ message, fix }) => note(message, fix)));
+  } catch (error) {
+    described.warnings.push(
+      note(
+        `couldn't set up the team news for your AI: ${error instanceof Error ? error.message : String(error)}`,
+        `${command} hooks install`,
       ),
     );
   }

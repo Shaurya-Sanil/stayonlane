@@ -104,10 +104,7 @@ function input(overrides: Partial<BriefInput> = {}): BriefInput {
     me: team.members[1] as Member,
     board: exampleBoard,
     branch: 'lanes/T-012-login-page',
-    state: {
-      lastSyncChanges: ['RULES.md (Naming)', 'new task T-015 for you'],
-      lastUpdateAt: null,
-    },
+    news: ['RULES.md (Naming)', 'new task T-015 for you'],
     now: twoHoursLater,
     ...overrides,
   };
@@ -129,7 +126,7 @@ describe('brief', () => {
         'Rules: .team/RULES.md sections Frontend, Naming. Lane notes: src/components/auth/AGENTS.md',
         'Teammates (as of last fetch: 2h ago; refresh: npx stayonlane sync):',
         '  Arjun T-010 Navbar [in-progress] | Meera T-014 Dashboard [in review]',
-        'Changed at your last sync: RULES.md (Naming); new task T-015 for you',
+        'News from your team: RULES.md (Naming); new task T-015 for you',
         'Next: commit as "T-012: <what>"; when finished run `npx stayonlane done`.',
       ].join('\n'),
     );
@@ -192,7 +189,7 @@ describe('brief', () => {
     expect(estimateTokens(tight)).toBeLessThanOrEqual(300);
     expect(tight).toContain('+27 more: see status');
     expect(tight).toContain('  Full task: .team/tasks/T-012-login-page.md');
-    expect(tight).not.toContain('Changed at your last sync');
+    expect(tight).not.toContain('News from your team');
     // The parts that tell you what to do are never cut.
     expect(tight).toContain('Next: commit as "T-012: <what>"');
   });

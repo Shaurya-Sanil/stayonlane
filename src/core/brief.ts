@@ -5,13 +5,14 @@
 // that has the rest.
 
 import type { Board, BoardTask } from './board.js';
+import { capLines } from './changes.js';
+import { describeClash, type YourClash } from './clashes.js';
 import { laneHome } from './generate.js';
 import { canAccept, type InboxItem } from './inbox.js';
 import { ARCHIVE_DIR, CONTRACTS_DIR, RULES_FILE, TASKS_DIR } from './paths.js';
 import { newestFirst, prototypeFolder, type Round } from './prototypes.js';
 import type { BriefData, CurrentTask, Direction, TaskRef, TaskState } from './snapshot-types.js';
 import { fetchNote } from './staleness.js';
-import type { LocalState } from './state.js';
 import {
   displayName,
   findLane,
@@ -32,8 +33,11 @@ export interface BriefInput {
   board: Board;
   /** The branch you're on, or null. */
   branch: string | null;
-  state: LocalState;
   now: Date;
+  /** The team news of the last day (./news.ts, recentNews). */
+  news?: string[];
+  /** Files your task and a teammate's both change (./clashes.ts). */
+  clashes?: YourClash[];
   /** The ideas inbox; only the items you can accept are counted. */
   inbox?: InboxItem[];
 }
@@ -49,8 +53,9 @@ export function buildBrief({
   me,
   board,
   branch,
-  state,
   now,
+  news = [],
+  clashes = [],
   inbox = [],
 }: BriefInput): BriefData {
   const command = team.config.settings.command;
@@ -118,7 +123,8 @@ export function buildBrief({
       )
       .map((entry) => ({ name: displayName(team, entry.task.owner ?? ''), task: ref(entry) })),
     fetchNote: fetchNote(board.fetchedAt, now, command),
-    changes: state.lastSyncChanges,
+    changes: capLines(news, `${command} status`),
+    sameFiles: clashes.map(describeClash),
     inbox: inbox.filter((item) => canAccept(team, me, item)).length,
     // From main, like the board: a pick made after your task began still counts.
     directions: directions(team, me, board.rounds),
@@ -296,7 +302,7 @@ interface Part {
 
 /**
  * Renders the brief within `budget` tokens. If the full text is too long,
- * parts are shortened in a fixed order (teammates, then the sync summary,
+ * parts are shortened in a fixed order (teammates, then the team news,
  * contracts, task details, shared files, your files) until it fits.
  */
 export function renderBrief(data: BriefData, budget: number): string {
@@ -351,9 +357,17 @@ function briefParts(data: BriefData): Part[] {
     parts.push(directionPart(direction));
   }
   parts.push(teammatesPart(data));
+  if (data.sameFiles.length > 0) {
+    // Never cut: two people in one file is what this tool is there to prevent.
+    parts.push({
+      lines: data.sameFiles.map(
+        (clash) => `SAME FILE: ${clash}. Agree who changes it before you edit it more.`,
+      ),
+    });
+  }
   if (data.changes.length > 0) {
     parts.push({
-      lines: [`Changed at your last sync: ${data.changes.join('; ')}`],
+      lines: [`News from your team: ${data.changes.join('; ')}`],
       shorter: [],
       cutOrder: 2,
     });

@@ -218,7 +218,6 @@ describe('brief with prototypes', () => {
       me: arjun,
       board: board([]),
       branch: null,
-      state: { lastSyncChanges: [], lastUpdateAt: null },
       now: new Date('2026-12-13T11:00:00Z'),
       ...overrides,
     };

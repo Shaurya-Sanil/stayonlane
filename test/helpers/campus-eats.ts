@@ -50,6 +50,7 @@ export function brief(fields: Partial<BriefData> = {}): BriefData {
     teammates: [],
     fetchNote: '',
     changes: [],
+    sameFiles: [],
     inbox: 0,
     directions: [],
     next: '',
@@ -137,6 +138,8 @@ export function campusEats(tasks: SnapshotTask[]): Snapshot {
     about: null,
     stack: [],
     lastUpdateAt: null,
+    news: [],
+    offline: false,
     prototypes: [],
   };
 }

@@ -113,6 +113,14 @@ const COMMANDS = new Map<string, CommandEntry>([
     },
   ],
   [
+    'news',
+    {
+      summary:
+        'what teammates did since you last heard (your AI and the board check by themselves)',
+      load: () => import('./commands/news.js'),
+    },
+  ],
+  [
     'done',
     {
       summary: 'finish your task: archive it, push, open the pull request',

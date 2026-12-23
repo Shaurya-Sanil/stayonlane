@@ -421,7 +421,7 @@ describe('team simulation', () => {
     const riya = await cli(world.riya, 'brief');
     expect(riya.stdout).toContain('Your tasks: T-003 Footer [todo]');
     expect(riya.stdout).toContain(
-      'Changed at your last sync: T-001 Login page is done (Riya); T-002 Navbar is done (Arjun)',
+      'News from your team: T-001 Login page is done (Riya); T-002 Navbar is done (Arjun)',
     );
     expect(riya.stdout).toContain('Next: npx stayonlane start T-003');
     expect(estimateTokens(riya.stdout)).toBeLessThanOrEqual(DEFAULT_BUDGETS.brief);

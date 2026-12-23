@@ -17,7 +17,7 @@ import { parseOrExplain, requireArg } from '../args.js';
 import { offerBoard } from '../board-offer.js';
 import { reportTeamChange, say, sayDone, warn } from '../output.js';
 import { ask, canAsk } from '../prompt.js';
-import { installLaneCheck } from './hooks.js';
+import { installHooks } from './hooks.js';
 
 export const usage = `Usage: stayonlane join [<your id>] [--no-hooks]
        stayonlane join --new --name "<your name>" [<your id>] [--github <user>]
@@ -25,7 +25,7 @@ export const usage = `Usage: stayonlane join [<your id>] [--no-hooks]
 Links your git email to your member file, so every command knows who you are.
 Without an id it asks which member you are. With --new it adds you to the team
 (when the leader hasn't). It also installs the lane check that runs before each
-commit (--no-hooks skips that). Safe to run again: it just shows your lanes and tasks.`;
+commit, and team news for your AI (--no-hooks skips both; see hooks --help). Safe to run again: it just shows your lanes and tasks.`;
 
 /** How many tasks to list per group before saying "and N more". */
 const LIST_LIMIT = 5;
@@ -78,7 +78,7 @@ export async function run(args: string[], cwd: string): Promise<void> {
     reportTeamChange(result.outcome, result.welcome.command);
   }
   if (values['no-hooks'] !== true) {
-    await installLaneCheck(repo, result.welcome.command);
+    await installHooks(repo, result.welcome.command);
   }
   say();
   printWelcome(result.welcome);

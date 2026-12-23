@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { Board } from '../src/core/board.js';
-import { clashesOf } from '../src/core/report.js';
+import { clashesOf } from '../src/core/clashes.js';
 import type { Team } from '../src/core/team.js';
 import { attention } from '../src/web/lib/attention.js';
 import { NOW, campusEats, task } from './helpers/campus-eats.js';
