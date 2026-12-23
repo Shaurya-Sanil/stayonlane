@@ -78,6 +78,12 @@ export interface PickBody {
   why: string;
 }
 
+/** POST /api/refresh: the page asks this by itself, every few seconds while you look at it. */
+export interface RefreshBody {
+  /** The `key` of the last answer: what the page is showing now. */
+  key?: string;
+}
+
 /** Something that needs attention, with how to sort it out (like the CLI's Fix:). */
 export interface ActionNote {
   message: string;

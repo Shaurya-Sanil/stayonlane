@@ -124,9 +124,9 @@ async function loadTeamNow(repo: Repo): Promise<TeamNow> {
 // ---------------------------------------------------------------------------
 // What changed since the last check
 
-type Line = Pick<NewsEntry, 'text' | 'minor'>;
+type Line = Pick<NewsEntry, 'text' | 'kind'>;
 
-const major = (text: string): Line => ({ text, minor: false });
+const change = (text: string): Line => ({ text, kind: 'change' });
 
 async function describeChanges(
   repo: Repo,
@@ -153,12 +153,12 @@ async function describeChanges(
         seen.mainRev,
         board.mainRev,
       )
-    ).map(major),
-    ...describeRoundChanges(before, { ...board, rounds }, me, team).map(major),
+    ).map(change),
+    ...describeRoundChanges(before, { ...board, rounds }, me, team).map(change),
     ...describeTaskChanges(before, board, me, team, (entry) =>
       isYourDoing(entry, seen, byOthers, me),
-    ).map(major),
-    ...describeInbox(team, me, inbox, seen).map(major),
+    ).map(change),
+    ...describeInbox(team, me, inbox, seen).map(change),
     ...describeProgress(team, me, board, seen),
   ];
 }
@@ -256,7 +256,10 @@ function describeProgress(team: Team, me: Member | null, board: Board, seen: See
     }
     const name = team.members.find((member) => member.id === task.owner)?.name ?? task.owner;
     const what = subject.replace(/^T-\d{3,}: /, '');
-    lines.push({ text: `${name} pushed work on ${task.id} ${task.title}: "${what}"`, minor: true });
+    lines.push({
+      text: `${name} pushed work on ${task.id} ${task.title}: "${what}"`,
+      kind: 'work',
+    });
   }
   return lines;
 }
@@ -268,11 +271,10 @@ function describeNewClashes(clashes: YourClash[], told: string[]): Line[] {
       files: clash.files.filter((file) => !told.includes(clashKey(clash, file))),
     }))
     .filter((clash) => clash.files.length > 0)
-    .map((clash) =>
-      major(
-        `SAME FILE: ${describeClash(clash)}. Tell your person now, and agree with ${clash.name} who changes it before you edit it more`,
-      ),
-    );
+    .map((clash) => ({
+      text: `SAME FILE: ${describeClash(clash)}. Agree who changes it before you edit it more`,
+      kind: 'clash',
+    }));
 }
 
 const clashKey = (clash: YourClash, file: string) => `${clash.yourTask} ${clash.theirTask} ${file}`;

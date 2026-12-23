@@ -19,12 +19,16 @@ export interface NewsEntry {
   /** When this clone found out (ISO time). */
   at: string;
   text: string;
-  /**
-   * A teammate just moved on with their task (new commits). Nice to know, but
-   * not worth interrupting an AI for: it waits for the next prompt.
-   */
-  minor: boolean;
+  kind: NewsKind;
 }
+
+/**
+ * clash: you and a teammate changed the same file.
+ * change: something started, finished, was added or decided.
+ * work: a teammate pushed more commits on their task. Nice to know, but not
+ * worth interrupting an AI for: it waits for the next prompt.
+ */
+export type NewsKind = 'clash' | 'change' | 'work';
 
 /** The board as it was at the last check: what the next check compares with. */
 export interface Seen {
@@ -133,7 +137,7 @@ async function takeLock(lock: string, waitMs: number): Promise<boolean> {
 }
 
 /** Adds lines to the log (inside changeNews), and drops the oldest ones. */
-export function addEntries(news: News, lines: { text: string; minor: boolean }[], now: Date): void {
+export function addEntries(news: News, lines: Pick<NewsEntry, 'text' | 'kind'>[], now: Date): void {
   let n = news.entries.at(-1)?.n ?? 0;
   for (const line of lines) {
     n++;
@@ -146,11 +150,12 @@ const DAY_MS = 24 * 60 * 60_000;
 
 /**
  * What came in during the last day, for `brief`: it's read at the start of a
- * session, when nobody knows what the last one heard. Without the minor lines.
+ * session, when nobody knows what the last one heard. Only the changes: brief
+ * says itself who is working on what, and which files clash right now.
  */
 export function recentNews(news: News, now: Date): string[] {
   return news.entries
-    .filter((entry) => !entry.minor && now.getTime() - Date.parse(entry.at) < DAY_MS)
+    .filter((entry) => entry.kind === 'change' && now.getTime() - Date.parse(entry.at) < DAY_MS)
     .map((entry) => entry.text);
 }
 

@@ -150,7 +150,9 @@ describe('capLines', () => {
     const lines = Array.from({ length: 14 }, (_, i) => `line ${i}`);
     const capped = capLines(lines, 'npx stayonlane status');
     expect(capped).toHaveLength(10);
-    expect(capped[9]).toBe('...and 5 more (npx stayonlane status)');
+    // The newest lines stay: those are the ones nobody has heard yet.
+    expect(capped[0]).toBe('...5 older (npx stayonlane status)');
+    expect(capped[9]).toBe(lines.at(-1));
     expect(capLines(['a'], 'x')).toEqual(['a']);
   });
 });

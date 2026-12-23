@@ -129,16 +129,17 @@ function Freshness({ snapshot }: Props) {
   const sync: ActionRequest = { kind: 'sync' };
   // "Synced" is the word the button and the command use too.
   const age =
-    snapshot.fetchedAt === null
+    (snapshot.offline ? "Can't reach the team's repo. " : '') +
+    (snapshot.fetchedAt === null
       ? 'Not synced with the team yet'
-      : `Synced with the team ${formatAge(new Date(snapshot.fetchedAt), now)}`;
+      : `Synced with the team ${formatAge(new Date(snapshot.fetchedAt), now)}`);
   return (
     <div className="freshness">
       <span>{age}</span>
       <button
         type="button"
         className="button"
-        title={`Download your team's latest work. Same as: ${sameAs(snapshot.command, sync)}`}
+        title={`The board updates by itself. This also updates your own copy of main. Same as: ${sameAs(snapshot.command, sync)}`}
         disabled={running !== null}
         onClick={() => void run(sync)}
       >
