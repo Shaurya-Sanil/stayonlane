@@ -31,6 +31,7 @@ interface Handlers {
 }
 
 const ICONS: Record<AttentionKind, () => ReactNode> = {
+  clash: CrossingIcon,
   crossing: CrossingIcon,
   quiet: QuietIcon,
   decide: RequestIcon,
