@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+**Everyone stays in sync by itself**
+
+Teammates' work now reaches the board and each person's AI without anyone pressing "Sync now".
+
+- **The board updates itself** while it's open: a teammate's push shows up within about half a minute. The page never says "just now" when a download failed.
+- **Your AI hears it too, with or without the board.** `join` sets up Claude Code, Codex and Antigravity to check for team news when you send a prompt and while they work. The settings are yours only and git ignores them. Already joined? Run `hooks install` once. Codex asks you to approve the hook: type `/hooks`.
+- **Same-file warning for the AIs:** when you and a teammate change the same file, both AIs are told, even before you commit, and brief says so.
+- `news` prints what's new since you last heard. AIs in other tools run it after each push (run `generate` to update AGENTS.md).
+- `sync` no longer forgets news you haven't seen when you run it twice.
+
 **Prototypes: try directions, pick one, and every AI follows it**
 
 Each person's AI tries out their own part in their own style, in its own folder. The group looks at the prototypes side by side and picks a direction, and from then on every AI builds that way.

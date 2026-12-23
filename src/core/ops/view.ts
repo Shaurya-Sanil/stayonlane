@@ -4,7 +4,7 @@
 // just to start.
 
 import { loadBoard, type Board } from '../board.js';
-import { git } from '../git.js';
+import { WITHOUT_LOCKS, git } from '../git.js';
 import { gitEmail, resolveMe } from '../identity.js';
 import { readInbox, type InboxItem } from '../inbox.js';
 import { readNews, type News } from '../news.js';
@@ -70,7 +70,9 @@ export async function teamOnMain(
 export async function withTeamOnMain(repo: Repo, view: View): Promise<View> {
   const [main, edits] = await Promise.all([
     teamOnMain(repo, view.board, view.team),
-    git(repo.root, ['status', '--porcelain', '--', TEAM_FILE, MEMBERS_DIR, CONTRACTS_DIR]),
+    git(repo.root, ['status', '--porcelain', '--', TEAM_FILE, MEMBERS_DIR, CONTRACTS_DIR], {
+      env: WITHOUT_LOCKS,
+    }),
   ]);
   const team = edits.stdout.trim() === '' ? main.team : view.team;
   const me = team.members.find((m) => view.email !== null && m.emails.includes(view.email)) ?? null;

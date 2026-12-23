@@ -204,4 +204,5 @@ Started 2026-12-13. npm still has 0.1.0 from 2026-12-06, from before the map, in
 2. [x] **T-062 the tool's name in the top bar** (Shaurya's idea): "on stayonlane", small, under the project's name.
 3. [x] **T-063 a link to the repo in the hand-in report** (Shaurya's idea): "Code:" under the title, on the page, in the file and in `site`, for repos on GitHub.
 4. [ ] **T-064 0.2.0 and the trial kit:** the version, fresh screenshots, docs/TRIAL.md and an "I tried it" form.
+    - **Automatic team news** (Shaurya, 2026-12-24; no task id yet): the board and each person's AI hear about teammates' work by themselves, with a same-file warning (SPEC §17). Built and tested on a local branch, not merged. Checked with the real Claude Code and Codex against a fake model; not yet inside Antigravity, and not yet with four real people.
 5. [ ] **T-065 publish 0.2.0:** Shaurya turns on trusted publishing on npmjs.com, then a v0.2.0 tag publishes it from GitHub.

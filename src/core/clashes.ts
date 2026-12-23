@@ -4,7 +4,7 @@
 
 import type { Board } from './board.js';
 import { isShared } from './commit-check.js';
-import { git } from './git.js';
+import { WITHOUT_LOCKS, git } from './git.js';
 import type { Repo } from './repo.js';
 import type { FileClash } from './snapshot-types.js';
 import { taskNumber } from './tasks.js';
@@ -161,7 +161,7 @@ async function uncommittedFiles(repo: Repo): Promise<string[]> {
   const { stdout } = await git(
     repo.root,
     ['status', '--porcelain', '-z', '--no-renames', '--untracked-files=all'],
-    { allowFailure: true },
+    { allowFailure: true, env: WITHOUT_LOCKS },
   );
   // Each entry is "XY path"; without renames there's never a second path.
   return stdout

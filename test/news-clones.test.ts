@@ -103,6 +103,14 @@ describe('news between clones', () => {
     expect(await hook(world.arjun, 'codex', 'arjun-1')).not.toContain('Send the user id');
   });
 
+  it('already tells what the very first check downloaded', async () => {
+    const late = path.join(world.dir, 'late');
+    await gitIn(world.dir, 'clone', '-q', world.remote, late);
+    await gitIn(late, 'config', 'user.email', 'arjun@example.com');
+    await cli(world.leader, 'task', 'new', 'Theme', '--lane', 'ui', '--owner', 'arjun');
+    expect(await hook(late, 'codex', 'first')).toContain('new task T-004 Theme for you');
+  });
+
   it('a second sync no longer wipes what the first one found', async () => {
     const first = await cli(world.riya, 'sync');
     expect(first.stdout).toContain('T-002 Signup page is in review (Arjun)');
@@ -113,6 +121,7 @@ describe('news between clones', () => {
   });
 
   it("offline, it says nothing wrong and doesn't pretend the board is fresh", async () => {
+    await hook(world.riya, 'claude', 'riya-1'); // Hears what's left from the tests above.
     await gitIn(world.riya, 'remote', 'set-url', 'origin', `${world.remote}-unreachable`);
     try {
       const fetched = path.join(world.riya, '.git', 'FETCH_HEAD');

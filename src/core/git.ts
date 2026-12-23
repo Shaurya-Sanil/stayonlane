@@ -69,6 +69,13 @@ export interface GitOptions {
   allowFailure?: boolean;
 }
 
+/**
+ * For `git status` in a check nobody asked for (docs/SPEC.md section 17).
+ * Status normally takes a lock for a moment to save what it learned. Someone
+ * committing at that very moment would get an error, so ours goes without.
+ */
+export const WITHOUT_LOCKS = { GIT_OPTIONAL_LOCKS: '0' };
+
 /** A git command failed in a way we didn't expect. */
 export class GitError extends LanesError {
   readonly stderr: string;

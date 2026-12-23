@@ -54,6 +54,11 @@ export async function checkForNews(repo: Repo, options: CheckOptions): Promise<N
   const checked = await changeNews(repo.commonDir, options.lockWaitMs ?? 0, async (news) => {
     // Someone else may have checked while we waited for the lock.
     if (!checkedRecently(news, options.maxAgeMs, new Date())) {
+      if (news.seen === null) {
+        // The first check in this clone: remember how things are before the
+        // download, so it can already say what the download brought.
+        await recordChanges(repo, news);
+      }
       await download(repo, news, options);
       await recordChanges(repo, news);
     }
@@ -78,7 +83,7 @@ async function download(repo: Repo, news: News, options: CheckOptions): Promise<
 
 /**
  * Compares the board with the last check and adds what changed to the log
- * (inside changeNews). The first check in a clone has nothing to compare
+ * (inside changeNews). The first time in a clone there's nothing to compare
  * with: it only remembers how things are now.
  */
 export async function recordChanges(repo: Repo, news: News): Promise<void> {

@@ -40,7 +40,7 @@ prototypes/<round>/<id>/      one person's prototype; only they edit it (§16)
 .agents/rules/stayonlane-lane-<id>.md   generated for Antigravity (§3.6)
 ```
 
-Per-clone state lives in `<git common dir>/stayonlane/state.json` and is never committed **[refines brief: replaces `.team/state/`]**. It holds `lastSyncChanges` (written by `sync`, read by `brief`) and `lastUpdateAt` (written by `update`, §15.1).
+Per-clone state lives in `<git common dir>/stayonlane/state.json` and is never committed **[refines brief: replaces `.team/state/`]**. It holds `lastUpdateAt` (written by `update`, §15.1). Next to it, `news.json` holds the team news (§17).
 
 ### 2.2 `team.yml`
 
@@ -153,7 +153,7 @@ The tool was called `stayinlane` until 0.1.0. Repos set up then have that name i
 
 ### 3.1 Root `AGENTS.md` block (max 600 tokens)
 
-The block only mentions commands that exist in the installed version. This is the Phase 7 version (§15.3), at about 480 tokens:
+The block only mentions commands that exist in the installed version. This is the Phase 7 version (§15.3) with the team news (§17), at about 560 tokens:
 
 ```markdown
 <!-- stayonlane:start (generated: edit .team/ instead) -->
@@ -179,10 +179,13 @@ While you work:
    and add "shared: <file>" to the commit message.
 6. Commit as you go and push (`git push`), so the team sees your progress.
    Start every commit message with the task ID, e.g. `T-012: add login form`.
+7. "Team news from stayonlane" may show up by itself: tell your person what matters
+   to them. If it never does, run `npx stayonlane news` after each push. SAME FILE means
+   a teammate changed that file too: stop editing it, and tell your person first.
 
 When the task is finished (it does what its goal and acceptance say, and the repo's
 checks pass, if it has any):
-7. Run `npx stayonlane done` (it pushes and opens the pull request, or says how),
+8. Run `npx stayonlane done` (it pushes and opens the pull request, or says how),
    then `npx stayonlane update`. Show your person the update as it is, so they can
    paste it into the group chat.
    Stopping before that (blocked, or the session ends)? Commit, push, run
@@ -338,7 +341,7 @@ Reads take three rounds of git processes: `rev-parse`; then `config`, `for-each-
 
 ### 5.4 Staleness
 
-Teammate data is only as fresh as the last fetch. `brief` and `status` always print its age, for example `as of last fetch: 2h ago; refresh: npx stayonlane sync`, or `never fetched`. The age is the modification time of `FETCH_HEAD` in the git common dir. That's one `fs.stat` with no git process, and it also counts fetches done by your IDE.
+Teammate data is only as fresh as the last fetch. `brief` and `status` always print its age, for example `as of last fetch: 2h ago; refresh: npx stayonlane sync`, or `never fetched`. The age is the modification time of `FETCH_HEAD` in the git common dir. That's one `fs.stat` with no git process, and it also counts fetches done by your IDE. Git touches that file even when a fetch fails, so ours run with `--no-write-fetch-head`, and we set the time only after a download that worked: offline, the board never says "just now".
 
 ### 5.5 Safety rules
 
@@ -365,7 +368,7 @@ The general form is `stayonlane <command> [args] [--dry-run] [--json] [-h|--help
 | `start <task>` | all | Fetches (`--prune`). Checks the task is yours or unassigned and isn't claimed by anyone else. Creates the task branch from the newest main, sets `in-progress` and `owner`, then commits `T-012: start` (only the task file) and pushes with `-u`. If the branch is already yours, it switches to it. If someone else claimed it but the leader has since assigned it to you (`assign --force`), it continues their branch with `T-012: start (taking over from <id>)`. Uncommitted changes come along when git allows it, and it says so. Warns about unfinished `depends_on`, a lane that isn't yours, and an offline start. Accepts `T-012`, `t-12` or `12`. | task branch |
 | `brief [--json]` | all, mainly AIs | Prints this person's context in at most 500 tokens (§6.2). Read-only, no network. | none |
 | `status [--all] [--json]` | all | Prints the board grouped as todo / in progress / in review, plus a done count, the staleness line, and warnings. | none |
-| `sync` | all | Runs `git fetch --prune`. On main it fast-forwards. On a task branch it only fast-forwards your local main, and tells you if main changed something your task depends on (`Fix: git merge origin/main`). Prints at most 10 lines of what changed, pushes any pending team commits, and saves state. If main changed on both sides, it changes nothing and prints the merge fix (`git pull --no-rebase && git push`). Being offline is an error (exit 1), since nothing was synced. | maybe pushes |
+| `sync` | all | Runs `git fetch --prune`. On main it fast-forwards. On a task branch it only fast-forwards your local main, and tells you if main changed something your task depends on (`Fix: git merge origin/main`). Prints what's new since you last heard, at most 10 lines (§17), and pushes any pending team commits. If main changed on both sides, it changes nothing and prints the merge fix (`git pull --no-rebase && git push`). Being offline is an error (exit 1), since nothing was synced. | maybe pushes |
 | `done [<task>] [--no-pr]` | task owner | Requires a clean working tree. Sets `status: done`, moves the file to `archive/`, commits `T-012: done` and pushes. Opens the PR with `gh` if it's installed and logged in (only tried for GitHub remotes); otherwise prints the compare URL, or for other hosts says to open a PR by hand. Untracked files count as uncommitted. Warns if the branch has no commits besides the claim. Running it again re-pushes and re-checks the PR. Lists the tasks that waited on this one, and ends with the `update` hint (§15.2). | task branch |
 | `generate [--check]` | all | Rewrites the generated files from `.team/` and lists what changed. Doesn't commit. With `--check` it writes nothing and exits 1 if anything is out of date. **[refines brief: new command]** | none |
 
@@ -387,11 +390,11 @@ Contracts: api-auth (POST /api/login -> { token }) at .team/contracts/api-auth.m
 Rules: .team/RULES.md sections Frontend, Naming. Lane notes: src/components/auth/AGENTS.md
 Teammates (as of last fetch: 2h ago; refresh: npx stayonlane sync):
   Arjun T-010 Navbar [in-progress] | Meera T-014 Dashboard [in review]
-Changed at your last sync: RULES.md (Naming); new task T-015 for you
+News from your team: RULES.md (Naming); new task T-015 for you
 Next: commit as "T-012: <what>"; when finished run `npx stayonlane done`.
 ```
 
-How the current task is chosen: the task named by the current `lanes/<id>-*` branch; otherwise your only in-progress task; otherwise a list of your todo tasks with `Fix: npx stayonlane start T-013`. When you have no tasks, it lists the unassigned tasks in your lanes. The "Changed at your last sync" line is written into `state.json` by `sync`, so `brief` needs no `git diff`.
+How the current task is chosen: the task named by the current `lanes/<id>-*` branch; otherwise your only in-progress task; otherwise a list of your todo tasks with `Fix: npx stayonlane start T-013`. When you have no tasks, it lists the unassigned tasks in your lanes. "News from your team" is what changed in the last 24 hours, from the news log (§17), so `brief` needs no network. When your task and a teammate's both change a file, a `SAME FILE:` line says so, and it's never cut (§17.3).
 
 ### 6.3 Later phases (specified in detail when each phase starts)
 
@@ -537,6 +540,7 @@ Sources:
 - [Cursor forum: nested AGENTS.md](https://forum.cursor.com/t/nested-agents-md-files-not-being-loaded/138411)
 - [Antigravity CLI](https://docs.flutter.dev/ai/antigravity-cli)
 - [Antigravity rules](https://antigravity.google/docs/rules.md)
+- [Claude Code hooks](https://code.claude.com/docs/en/hooks), [Codex hooks](https://learn.chatgpt.com/docs/hooks), [Antigravity hooks](https://antigravity.google/docs/hooks) (all read 2026-12-24)
 - [Node path.matchesGlob](https://nodejs.org/api/path.html)
 
 ## 12. Web UI (Phase 2) [refines brief §8]
@@ -631,8 +635,8 @@ Everything the page shows comes from one JSON object, built by `buildSnapshot` i
 
 ### 12.4 Local server
 
-- `node:http`, bound to 127.0.0.1 only. There's no file watching (P4): the page reloads the snapshot when the window gets focus, after every action, and on Sync.
-- API: `GET /api/snapshot`, plus `POST` to `/api/tasks`, `/api/tasks/<id>/assign`, `/api/tasks/<id>/start`, `/api/tasks/<id>/done`, `/api/members`, `/api/lanes`, `/api/sync` and `/api/join` (`member` or `name`), and the inbox routes (§14.7). `ui` tells the server where its own script is, so joining from the page can install the lane check (the hook runs that script).
+- `node:http`, bound to 127.0.0.1 only. There's no file watching (P4): the page reloads the snapshot when the window gets focus, after every action, and on Sync. While you look at it, it also checks for teammates' work by itself (§17.1).
+- API: `GET /api/snapshot`, plus `POST` to `/api/tasks`, `/api/tasks/<id>/assign`, `/api/tasks/<id>/start`, `/api/tasks/<id>/done`, `/api/members`, `/api/lanes`, `/api/sync`, `/api/refresh` (§17.1) and `/api/join` (`member` or `name`), and the inbox routes (§14.7). `ui` tells the server where its own script is, so joining from the page can install the lane check (the hook runs that script).
   - JSON in and out.
   - Success returns `{ result, snapshot }`. `result` says what happened in the CLI's words: `message`, `details`, `warnings` (each with its fix) and a `link`, such as the pull request.
   - A `LanesError` returns 400 `{ error, fix }`, and anything else returns 500.
@@ -877,6 +881,8 @@ People
 
 ### 14.3 The commit hook
 
+`hooks install` also sets up the team news for your AI, and `hooks uninstall` removes it (§17.2). This section is about the lane check.
+
 `hooks install` writes a `commit-msg` hook into git's hooks folder (`git rev-parse --git-path hooks`). `hooks uninstall` removes it if it's ours.
 
 `join` and `init` install it by default and say so, with how to remove it. `--no-hooks` skips that.
@@ -1095,7 +1101,7 @@ Paste it into your group chat. Your next update starts from here.
   - "... waits on this and on T-004." when something else still holds it back.
 
   It always ends with `Share your update: <command> update   (paste it into your group chat)`.
-- **`sync`'s change lines** (and so brief's "Changed at your last sync") say who finished a task, "T-001 Signup API is done (Riya Sharma)", so an AI passing it on never has to guess. When one of *your* unfinished tasks waits on it, they add "your T-002 can start now", "your T-002 still waits on T-004", or "your T-002 was waiting on it" when it's already in progress: "T-001 Signup API is done (Riya Sharma; your T-002 can start now)". So the next AI session hears it and tells its person.
+- **The team news** (§17: `sync`, the AI hooks, brief and My work) say who finished a task, "T-001 Signup API is done (Riya Sharma)", so an AI passing it on never has to guess. When one of *your* unfinished tasks waits on it, they add "your T-002 can start now", "your T-002 still waits on T-004", or "your T-002 was waiting on it" when it's already in progress: "T-001 Signup API is done (Riya Sharma; your T-002 can start now)". So the next AI session hears it and tells its person.
 - Finished means done or in review, as on the board. A dependency the board doesn't know counts as unfinished.
 
 ### 15.3 The AI's workflow (the root `AGENTS.md` block, §3.1)
@@ -1103,7 +1109,7 @@ Paste it into your group chat. Your next update starts from here.
 The block every AI reads first now makes it the team's record keeper:
 
 - **It acts, then tells.** It runs the bookkeeping commands without asking first, and after each one tells its person in one or two plain sentences what it did and what's next. (Shaurya's choice, 2026-12-12. A setting to make AIs ask first can come later if a group wants it.)
-- **When a session starts:** `sync` (carrying on if offline), then `brief`, and it tells its person what changed for them. That's how news reaches a teammate without anything running in the background: their AI syncs at the start of every session, and brief's "Changed at your last sync" carries the "(your T-006 can start now)" notes (§15.2).
+- **When a session starts:** `sync` (carrying on if offline), then `brief`, and it tells its person what changed for them. After that, news reaches the AI by itself (§17.2), with the "(your T-006 can start now)" notes (§15.2).
 - **Picking up work:** it runs `start` itself for the task brief names, and says which and why. When nothing fits what its person asked for, it says so: adding tasks is a leader's decision.
 - **While working:** only its lane. It runs `request` and `propose` itself (they only add to the inbox, where people decide), and tells its person. Commits start with the task id, and it pushes as it goes, so teammates see the progress (and a task doesn't look quiet when it isn't).
 - **When finished** (it does what its goal and acceptance say, and the repo's checks pass, if it has any): `done`, which pushes and opens the pull request or says how, then `update`, and it shows the update as it is, for its person to paste into the group chat.
@@ -1224,3 +1230,57 @@ A tab after Ideas, on `ui` and the site.
 
 - **`site`** copies each merged prototype's text files, from main's commit, into `prototypes/<round>/<member>/` next to `index.html`, so the frames work on GitHub Pages and from disk. Prototypes still in review aren't on the site.
 - **The hand-in report** (§14.4) has a "Prototypes" section before the timeline when there are rounds, oldest first: the brief, one line per person ("made, in prototypes/first-look/riya/." plus their note on one line; "made, waiting to merge"; "still building"; "not started"), and the direction with its reason, or "not picked yet". It's evidence of everyone's ideas, not a contest.
+
+## 17. Team news: everyone stays in sync by itself
+
+Teammates' work reaches the board and each person's AI without anyone pressing "Sync now" or running `sync`. Many people never open the board, so the AIs have to hear it too. **[refines brief P4]** There's still no daemon and no file watcher: a check only runs when the open page, or an AI tool at work, asks for one.
+
+**A check** (`src/core/ops/news.ts`) downloads every branch, compares the board with how it was at the last check, and adds what changed to a log in `<git common dir>/stayonlane/news.json`.
+
+- **It only downloads.** Unlike `sync`, it never moves main, touches a file or pushes, so it's safe while someone is working.
+- **Each reader remembers how far it has read:** the terminal (`sync` and `news`), and every AI session. One reader never uses up news another hasn't heard. A new AI session goes on where the last reader stopped. The log keeps the last 50 lines and 20 readers.
+- **What it reports:**
+  - changed rules, contracts, lanes, members and settings, and prototype picks;
+  - tasks added, started, in review, done or given to someone else;
+  - ideas and requests that you can decide;
+  - more commits pushed on a teammate's task;
+  - same-file warnings (§17.3).
+- **Never your own doing:** a task you started, or a team change you committed, isn't news to you. Your task being merged is.
+- **A slow or missing network:** it waits a few seconds at most. A slow download goes on by itself, since stopping git halfway can leave a lock file behind. After a failed one it doesn't try again for 3 minutes. It never asks for a password.
+- **Only pushed work can be news.** That's why AGENTS.md tells AIs to push as they go.
+
+### 17.1 The board
+
+While the page is visible, it sends `POST /api/refresh` every 10 seconds. The server checks for news if the last check is over 25 seconds old, and sends a new snapshot only when a branch moved, so an idle board costs almost nothing. A teammate's push shows up within about 35 seconds. A hidden tab asks nothing, and catches up when you come back to it.
+
+- The team and the inbox come from main as last downloaded, so a new teammate or lane shows up without a sync. While you're editing `.team/` by hand, the page shows your files instead.
+- The header says "Can't reach the team's repo" while downloads fail, with the real age of the data.
+- **Sync now** stays: it also moves your own main forward and shares team changes you made offline.
+- My work lists the last 10 lines as "News from your team", with their age.
+
+### 17.2 The AIs
+
+`join`, `init` and `hooks install` add a hook to the personal project settings of each tool. Each one runs `node "<path>/main.js" news --hook <tool>`. They install all three, so nobody has to say which tool they use.
+
+| Tool | File | Runs on | What it adds to the AI's context |
+|---|---|---|---|
+| Claude Code | `.claude/settings.local.json` | `SessionStart`, `UserPromptSubmit`, `PostToolUse` (edits and commands) | `hookSpecificOutput.additionalContext` |
+| Codex | `.codex/hooks.json` | the same | the same |
+| Antigravity | `.agents/hooks.json` | `PreInvocation` (before each model call) | `injectSteps` with a `systemMessage` |
+
+- **The files are yours alone.** They hold a path on your computer, so git ignores them in this clone (`.git/info/exclude`). Everything else in them stays as it was. A file the team has committed is left alone, with a Fix that says what to add. `sync` re-points them when stayonlane has moved, like the commit hook.
+- **The tool may ask first.** Codex runs a new hook only once you approve it (`/hooks`). Antigravity needs the folder to be trusted.
+- **Quiet, quick, harmless:**
+  - no news, no output;
+  - a check at most once a minute, and other runs read one small file (about 35 ms on top of starting Node);
+  - in the middle of a task only what matters now goes through, and "Riya pushed more work" waits for the next prompt;
+  - whatever goes wrong, it exits 0 and the AI goes on.
+- **Helpers don't count.** A subagent gets nothing, because it would use up the news and tell nobody.
+- **It's information, not orders.** Task titles and commit messages are written by other people, so the text says so, and each line is one clipped line.
+- **Every other tool** (Cursor, Copilot...): AGENTS.md tells the AI to run `news` after each push when no news ever shows up by itself.
+
+`news` is also a command to type: it downloads, and prints what's new since the terminal last heard.
+
+### 17.3 Two people in one file
+
+When unfinished tasks of two people change the same file, both AIs hear it: `SAME FILE: you (T-014) and Riya (T-012 Login page) both changed src/api.ts`. It counts commits on task branches (by task id) and, for you, edits you haven't committed yet. Shared files and `.team/` don't count. It's said once per file, and `brief` repeats it while it's true. The AI is told to stop editing that file and tell its person.
