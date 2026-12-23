@@ -92,6 +92,15 @@ function Sheet({ snapshot, report }: { snapshot: Snapshot; report: HandIn }) {
         <dd>
           {report.progress.done} of {report.progress.total} tasks done
         </dd>
+        {report.repoUrl && (
+          <>
+            <dt>Code</dt>
+            <dd>
+              {/* The address itself, so it still works on paper. */}
+              <a href={report.repoUrl}>{report.repoUrl}</a>
+            </dd>
+          </>
+        )}
       </dl>
       <p className="hand-in-note">{FACTS_NOTE}</p>
 

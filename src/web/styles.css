@@ -262,6 +262,21 @@ a.button {
   font-size: 1.05rem;
 }
 
+/* The project's name, with the tool's name small under it: together they're
+   no taller than the bar's buttons, so the bar stays the same height. */
+.brand-names {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.tool-name {
+  color: var(--on-shell-muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
 .mark {
   flex: none;
 }
@@ -3220,7 +3235,10 @@ textarea.prose-input {
   font-weight: 650;
 }
 
+/* A long web address wraps on a phone instead of widening the page. */
 .hand-in-facts dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
   margin: 0;
 }
 

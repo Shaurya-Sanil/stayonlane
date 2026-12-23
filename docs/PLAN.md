@@ -201,7 +201,7 @@ Started 2026-12-13. npm still has 0.1.0 from 2026-12-06, from before the map, in
       - Report showed "4 3 in own lanes" and "-". It now matches the terminal: "4 (3 in own lanes, ...)" and "None yet".
       - The hand-in report's "Built with" line ended in ".." when PROJECT.md's stack had its own full stop.
       - `ui` answered a request for "//" with "Invalid URL".
-2. [ ] **T-062 the tool's name in the top bar** (Shaurya's idea).
-3. [ ] **T-063 a link to the repo in the hand-in report** (Shaurya's idea).
+2. [x] **T-062 the tool's name in the top bar** (Shaurya's idea): "on stayonlane", small, under the project's name.
+3. [x] **T-063 a link to the repo in the hand-in report** (Shaurya's idea): "Code:" under the title, on the page, in the file and in `site`, for repos on GitHub.
 4. [ ] **T-064 0.2.0 and the trial kit:** the version, fresh screenshots, docs/TRIAL.md and an "I tried it" form.
 5. [ ] **T-065 publish 0.2.0:** Shaurya turns on trusted publishing on npmjs.com, then a v0.2.0 tag publishes it from GitHub.

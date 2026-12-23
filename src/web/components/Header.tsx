@@ -37,7 +37,11 @@ export function Header({ snapshot, page }: Props & { page: Page }) {
     <header className="topbar">
       <div className="brand">
         <Mark />
-        <span className="project">{snapshot.project}</span>
+        {/* Two names: whose board this is, and which app a newcomer is looking at. */}
+        <span className="brand-names">
+          <span className="project">{snapshot.project}</span>
+          <span className="tool-name">on stayonlane</span>
+        </span>
         {snapshot.mode === 'site' && <span className="read-only">Read-only</span>}
       </div>
       <nav ref={tabsRef} className={`tabs${edges}`} aria-label="Pages">
@@ -69,6 +73,9 @@ export function Header({ snapshot, page }: Props & { page: Page }) {
   );
 }
 
+/** How wide the tab strip's fade is: 2.5rem in styles.css. */
+const FADE_PX = 40;
+
 /**
  * On a phone the tabs scroll sideways (styles.css), so the current page's tab
  * could sit out of sight, and nothing would show there are more tabs. This
@@ -86,8 +93,8 @@ function useTabScroll(ref: RefObject<HTMLElement | null>, page: Page): string {
     if (current !== null) {
       const navBox = nav.getBoundingClientRect();
       const tabBox = current.getBoundingClientRect();
-      // Only when it's cut off: centre it, so its neighbours show too.
-      if (tabBox.left < navBox.left || tabBox.right > navBox.right) {
+      // Only when it's cut off or under the fade: centre it, so its neighbours show too.
+      if (tabBox.left < navBox.left + FADE_PX || tabBox.right > navBox.right - FADE_PX) {
         nav.scrollLeft += tabBox.left - navBox.left - (navBox.width - tabBox.width) / 2;
       }
     }

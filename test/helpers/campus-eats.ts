@@ -107,6 +107,7 @@ export function campusEats(tasks: SnapshotTask[]): Snapshot {
     ],
     report: {
       members: [],
+      clashes: [],
       outOfLane: [
         {
           sha: 'd0cc830',
@@ -132,6 +133,7 @@ export function campusEats(tasks: SnapshotTask[]): Snapshot {
       cloneUrl: 'https://github.com/campus/campus-eats.git',
       accessUrl: 'https://github.com/campus/campus-eats/settings/access',
     },
+    repoUrl: null,
     about: null,
     stack: [],
     lastUpdateAt: null,

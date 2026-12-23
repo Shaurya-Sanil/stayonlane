@@ -183,11 +183,20 @@ export interface OutOfLaneCommit {
   owners: string[];
 }
 
+/** One file that two or more people's unfinished tasks change: a likely merge conflict. */
+export interface FileClash {
+  file: string;
+  /** The tasks that change it, by number. They have at least two different owners. */
+  tasks: string[];
+}
+
 export interface SnapshotReport {
   /** In team order: never ranked. */
   members: MemberReport[];
   /** Newest first. */
   outOfLane: OutOfLaneCommit[];
+  /** Files that unfinished work of different people changes, by path. */
+  clashes: FileClash[];
   /** Emails no member has, with their commit counts (empty on the public site). */
   unknownAuthors: { email: string; commits: number }[];
   /** By task number: when each task was started and finished. */
@@ -252,6 +261,8 @@ export interface Snapshot {
   command: string;
   /** The message to send the group so they can join (null on the site). */
   invite: SnapshotInvite | null;
+  /** The repo's page on GitHub, for the hand-in report, or null for other hosts. */
+  repoUrl: string | null;
   /** What we're building: the text under PROJECT.md's title, or null if it's still empty. */
   about: string | null;
   /** The lines under PROJECT.md's "## Stack" heading, e.g. ["React, Express"]. */

@@ -952,7 +952,7 @@ Fix: ask that person to run: npx stayonlane join   (already joined? run npx stay
   Facts only: nothing in it is written by a machine.
 - **`--md`** prints the same as markdown, to paste into slides or a README.
 - **`--hand-in`** (Phase 6) prints the report a group hands in at the end, as markdown. It's built by `handIn(snapshot)` in core from the site's snapshot (no emails), so the browser's hand-in page shows the same facts. Sections, in order:
-  1. the title block: the project, the team (team order), the dates (first to last commit since the team was set up), and "N of M tasks done", then "Facts from the project's git history. People are listed in team order, not ranked, and counts show activity, not effort or quality." (at the top, where it's read: a first-look test missed it at the bottom);
+  1. the title block: the project, the team (team order), the dates (first to last commit since the team was set up), "N of M tasks done", and "Code:" with the repo's page when the remote is on GitHub (built from the owner and name only, so never a token), then "Facts from the project's git history. People are listed in team order, not ranked, and counts show activity, not effort or quality." (at the top, where it's read: a first-look test missed it at the bottom);
   2. **What we built:** the text under PROJECT.md's title, and "Built with:" from its `## Stack` lines. Still the file `init` wrote? It says how to fill it;
   3. **Who owned what:** one table row per lane: part, owners, folders, "N of M" tasks done;
   4. **How the parts fit together:** each contract, e.g. "**menu-api**: api provides it to web. GET /api/menu returns today's menu";

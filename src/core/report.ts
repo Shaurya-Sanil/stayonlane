@@ -16,6 +16,7 @@ import { TEAM_FILE } from './paths.js';
 import { listRefs, type Repo } from './repo.js';
 import type {
   CommitCounts,
+  FileClash,
   MemberReport,
   OutOfLaneCommit,
   TaskCounts,
@@ -29,6 +30,7 @@ import { plainStyle, type TextStyle } from './text.js';
 // The data shapes live in snapshot-types.ts, so the web UI can use them too.
 export type {
   CommitCounts,
+  FileClash,
   MemberReport,
   OutOfLaneCommit,
   TaskCounts,
@@ -41,6 +43,8 @@ export interface Report {
   members: MemberReport[];
   /** Newest first. */
   outOfLane: OutOfLaneCommit[];
+  /** Files that unfinished work of different people changes. */
+  clashes: FileClash[];
   unknownAuthors: { email: string; commits: number }[];
   /** By task number: when each task was started and finished. */
   taskDates: TaskDates[];
@@ -116,6 +120,7 @@ export async function buildReport(
     fetchedAt: board.fetchedAt,
     members: [...members.values()],
     outOfLane,
+    clashes: clashesOf(commits, team, board),
     unknownAuthors: [...unknown]
       .map(([email, count]) => ({ email, commits: count }))
       .sort((a, b) => b.commits - a.commits || a.email.localeCompare(b.email)),
@@ -149,6 +154,43 @@ function taskDatesOf(commits: RawCommit[]): TaskDates[] {
     dates.set(id, entry);
   }
   return [...dates.values()].sort((a, b) => (taskNumber(a.id) ?? 0) - (taskNumber(b.id) ?? 0));
+}
+
+/**
+ * Files that two people are changing at the same time: the commits of their
+ * unmerged tasks ("T-012: ...") touch the same path. Said early, it's a chat
+ * message; found at the merge, it's a conflict. Shared files are left out:
+ * everyone changes those, and they have their own rule (small edits, append).
+ */
+export function clashesOf(
+  commits: Pick<RawCommit, 'subject' | 'files'>[],
+  team: Team,
+  board: Board,
+): FileClash[] {
+  const unmerged = new Map(
+    board.tasks
+      .filter((entry) => entry.state === 'in-progress' || entry.state === 'in-review')
+      .map((entry) => [entry.task.id, entry.task.owner]),
+  );
+  const tasksByFile = new Map<string, Set<string>>();
+  for (const commit of commits) {
+    const id = /^(T-\d{3,}): /.exec(commit.subject)?.[1];
+    if (id === undefined || !unmerged.has(id)) {
+      continue;
+    }
+    for (const { path } of commit.files) {
+      if (!path.startsWith('.team/') && !isShared(team, path)) {
+        tasksByFile.set(path, (tasksByFile.get(path) ?? new Set()).add(id));
+      }
+    }
+  }
+  return [...tasksByFile]
+    .filter(([, ids]) => new Set([...ids].map((id) => unmerged.get(id))).size > 1)
+    .map(([file, ids]) => ({
+      file,
+      tasks: [...ids].sort((a, b) => (taskNumber(a) ?? 0) - (taskNumber(b) ?? 0)),
+    }))
+    .sort((a, b) => a.file.localeCompare(b.file));
 }
 
 /** The first and the last commit. Compared as times: each ISO string has its own time zone. */
