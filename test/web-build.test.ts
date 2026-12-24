@@ -2,7 +2,7 @@
 // and the promise that makes React affordable: it's only needed to build,
 // so people who install stayonlane still download nothing but `yaml`.
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 function readJson(relativePath: string): unknown {
@@ -15,6 +15,18 @@ describe('web build', () => {
 
     expect(html).toMatch(/<script type="module" crossorigin src="\.\/assets\/[^"]+\.js">/);
     expect(html).not.toMatch(/(src|href)="\/assets\//);
+  });
+
+  // Seen in the 0.2.0 screenshots: rows had one fixed height, so a lane with a
+  // warning, a task and a next task ran out of its tile on every laptop.
+  it('lets a row of tiles grow, so no words are cut off', () => {
+    const assets = new URL('../dist/web/assets/', import.meta.url);
+    const css = readdirSync(assets)
+      .filter((file) => file.endsWith('.css'))
+      .map((file) => readFileSync(new URL(file, assets), 'utf8'))
+      .join('\n');
+
+    expect(css).toMatch(/grid-auto-rows:minmax\(max\([^;}]*,\s*auto\)/);
   });
 
   it('keeps yaml as the only runtime dependency', () => {

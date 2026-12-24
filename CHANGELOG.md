@@ -109,6 +109,8 @@ A fresh AI, shown the pages cold, couldn't read some symbols, didn't see who sho
 
 - The top bar says "on stayonlane" under the project's name.
 - The hand-in report links to the repo's code, for repos on GitHub.
+- Tiles fills the whole screen on a projector, and no longer cuts off text: a tile grows when its lane has more to say.
+- In a narrow window, like half a laptop screen, "Sync now" stays in sight.
 - On a phone: the current page's tab stays in sight, the top bar is shorter, and page buttons sit under the text.
 - Commands on the board wrap between words, so "--lane" never breaks in two.
 - A task without an owner says "No owner yet" on every page.

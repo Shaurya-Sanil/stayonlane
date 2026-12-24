@@ -236,8 +236,11 @@ a.button {
   top: 0;
   z-index: 10;
   display: flex;
+  /* In half a laptop screen the bar takes a second row, so Sync now is never
+     pushed out of sight. */
+  flex-wrap: wrap;
   align-items: center;
-  gap: 1.5rem;
+  gap: 0.5rem 1.5rem;
   padding: 0.55rem 1.25rem;
   background: var(--shell);
   color: var(--on-shell);
@@ -2691,6 +2694,11 @@ textarea.prose-input {
 
 /* ---- Lanes as tiles: one screen, for the projector ---- */
 
+/* The whole width, however big the screen is. */
+.lanes-page.is-tiles {
+  max-width: none;
+}
+
 /* The header becomes one large, light sentence, readable across a room. */
 .is-tiles .lanes-header {
   align-items: center;
@@ -2716,7 +2724,9 @@ textarea.prose-input {
   font-weight: 300;
 }
 
+/* No width limit here: with one, it would fit beside the switch on a projector. */
 .is-tiles .lanes-header .lanes-intro {
+  max-width: none;
   font-size: clamp(1rem, 1.2vw, 1.3rem);
 }
 
@@ -2731,14 +2741,18 @@ textarea.prose-input {
   grid-column: 1 / -1;
 }
 
-/* Sized from the number of lanes so they fill the screen below the header. */
+/* Sized from the number of lanes so they fill the screen below the header.
+   A row grows when a lane has more to say than fits: on a small screen the
+   page scrolls, and no words are ever cut off. "start" keeps a long rail from
+   stretching the tiles past the screen. */
 .tiles {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(var(--columns, 3), minmax(0, 1fr));
-  grid-auto-rows: max(15rem, calc((100vh - 15rem) / var(--rows, 1) - 0.75rem));
+  grid-auto-rows: minmax(max(15rem, calc((100vh - 15rem) / var(--rows, 1) - 0.75rem)), auto);
+  align-content: start;
   gap: 0.75rem;
 }
 
@@ -2813,10 +2827,7 @@ textarea.prose-input {
 }
 
 .tile-message {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
+  overflow-wrap: anywhere;
   font-size: clamp(1.15rem, 1.75vw, 1.85rem);
   font-weight: 600;
   line-height: 1.2;
@@ -2959,6 +2970,7 @@ textarea.prose-input {
 
 .tiles-rail .attention-item {
   grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.4rem 0.75rem;
 }
 
 .tiles-rail .attention-item .button {
