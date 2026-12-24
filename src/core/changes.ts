@@ -1,25 +1,35 @@
-// "What changed?" for `sync`: compares the board (and some .team/ files)
-// before and after a fetch, and describes the differences in short lines.
-// `brief` shows them later as "Changed at your last sync", so an AI
-// starting a session knows what's new without reading any diffs.
+// "What changed?" for the team news (docs/SPEC.md section 17): compares the
+// board with how it was at the last check, and describes the differences in
+// short lines, so an AI knows what's new without reading any diffs.
 
-import { tasksWaitingOn, type Board, type BoardTask } from './board.js';
+import { tasksWaitingOn, type Board, type BoardTask, type TaskState } from './board.js';
 import { displayName, type Member, type Team } from './team.js';
 import { splitSections } from './text.js';
 
 /** At most this many lines, so the summary stays cheap to read. */
 export const MAX_CHANGE_LINES = 10;
 
+/** What we need to know about the board as it was. A Board fits, and so does the saved one. */
+export interface BoardBefore {
+  tasks: { task: { id: string; owner?: string }; state: TaskState }[];
+  rounds: { slug: string; picked?: string }[];
+}
+
 /** Task changes between two boards: new tasks, claims, reviews, done, reassignments. */
 export function describeTaskChanges(
-  before: Board,
+  before: BoardBefore,
   after: Board,
   me: Member | null,
   team: Team,
+  /** Changes to leave out, such as the ones you made yourself. */
+  leaveOut: (entry: BoardTask) => boolean = () => false,
 ): string[] {
   const old = new Map(before.tasks.map((entry) => [entry.task.id, entry]));
   const lines: string[] = [];
   for (const entry of after.tasks) {
+    if (leaveOut(entry)) {
+      continue;
+    }
     const line = describeTask(old.get(entry.task.id), entry, me, team, after);
     if (line !== null) {
       lines.push(line);
@@ -34,7 +44,7 @@ export function describeTaskChanges(
  * the prototype tasks were done).
  */
 export function describeRoundChanges(
-  before: Board,
+  before: BoardBefore,
   after: Board,
   me: Member | null,
   team: Team,
@@ -55,7 +65,7 @@ export function describeRoundChanges(
 }
 
 function describeTask(
-  before: BoardTask | undefined,
+  before: BoardBefore['tasks'][number] | undefined,
   after: BoardTask,
   me: Member | null,
   team: Team,
@@ -67,7 +77,9 @@ function describeTask(
   const who = task.owner === undefined ? 'someone' : displayName(team, task.owner);
 
   if (before === undefined) {
-    return after.state === 'done' ? null : `new task ${name}${mine ? ' for you' : ''}`;
+    // Whose it is, so an AI passing it on doesn't have to guess.
+    const whose = task.owner === undefined ? '(no owner yet)' : `for ${mine ? 'you' : who}`;
+    return after.state === 'done' ? null : `new task ${name} ${whose}`;
   }
   if (before.state !== after.state) {
     switch (after.state) {
@@ -76,7 +88,7 @@ function describeTask(
       case 'in-review':
         return `${name} is in review (${who})`;
       case 'done': {
-        // Who finished it, so an AI passing it on doesn't have to guess.
+        // Who finished it, for the same reason.
         const notes = [
           ...(task.owner === undefined ? [] : [who]),
           ...unblocked(board, task.id, me),
@@ -122,11 +134,11 @@ export function changedSections(oldText: string, newText: string): string[] {
   return [...headings].filter((heading) => oldSections.get(heading) !== newSections.get(heading));
 }
 
-/** Keeps the summary to MAX_CHANGE_LINES, saying how many more there were. */
+/** Keeps the summary to MAX_CHANGE_LINES: the newest lines, saying how many older ones there were. */
 export function capLines(lines: string[], more: string): string[] {
   if (lines.length <= MAX_CHANGE_LINES) {
     return lines;
   }
-  const kept = lines.slice(0, MAX_CHANGE_LINES - 1);
-  return [...kept, `...and ${lines.length - kept.length} more (${more})`];
+  const kept = lines.slice(-(MAX_CHANGE_LINES - 1));
+  return [`...${lines.length - kept.length} older (${more})`, ...kept];
 }

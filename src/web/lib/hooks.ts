@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import type { Snapshot } from '../../core/snapshot-types.js';
-import { ApiError, fetchSnapshot } from './api.js';
+import { ApiError, fetchSnapshot, postRefresh } from './api.js';
 import { parseLaneView, type LaneViewName } from './lane-view.js';
 import { parseRoute, routeToHash, type Route } from './route.js';
 
@@ -14,8 +14,9 @@ export type Loading =
 /**
  * The team's data, loaded from the server. It loads again when you come
  * back to the window (say, after running a command in the terminal) and
- * when you call reload(). There's no polling: nothing runs in the background.
- * After an action, replace() shows the snapshot the server sent back.
+ * when you call reload(). While you look at it, it also checks by itself for
+ * teammates' work (useRefresh). After an action, replace() shows the snapshot
+ * the server sent back.
  */
 export function useSnapshot(): {
   loading: Loading;
@@ -53,7 +54,65 @@ export function useSnapshot(): {
     return () => window.removeEventListener('focus', reload);
   }, [reload]);
 
+  useRefresh(loading.status === 'ready' && loading.snapshot.mode === 'local', setLoading);
   return { loading, reload, replace };
+}
+
+/** How often the open page asks the server on this computer. That one downloads less often. */
+const REFRESH_EVERY_MS = 10_000;
+
+/**
+ * Keeps the open page up to date without anyone pressing "Sync now"
+ * (docs/SPEC.md section 17.1). A hidden tab asks nothing: it catches up when
+ * you come back to it. A check that fails is skipped without a word. The next
+ * one is seconds away, and the page still shows how old its data is.
+ */
+function useRefresh(
+  active: boolean,
+  setLoading: (update: (current: Loading) => Loading) => void,
+): void {
+  useEffect(() => {
+    if (!active) {
+      return;
+    }
+    let key: string | null = null;
+    let busy = false;
+    let stopped = false;
+    const check = async () => {
+      if (busy || document.visibilityState !== 'visible') {
+        return;
+      }
+      busy = true;
+      try {
+        const reply = await postRefresh(key);
+        if (stopped) {
+          return;
+        }
+        key = reply.key;
+        setLoading((current) => {
+          if (reply.snapshot !== null) {
+            return { status: 'ready', snapshot: reply.snapshot };
+          }
+          // Nothing new, but it was checked just now: say so in the header.
+          return current.status === 'ready'
+            ? { ...current, snapshot: { ...current.snapshot, fetchedAt: reply.fetchedAt } }
+            : current;
+        });
+      } catch {
+        // Offline, or `ui` was stopped: the next click says which.
+      } finally {
+        busy = false;
+      }
+    };
+    void check();
+    const timer = window.setInterval(() => void check(), REFRESH_EVERY_MS);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [active, setLoading]);
 }
 
 function failure(error: unknown): Loading {

@@ -98,7 +98,7 @@ The one gap left is that nobody but Shaurya can install it. So this phase does o
 4. [x] **T-030 package test runs npm on GitHub's Windows:** start `npm.cmd` by its bare name. Quoted, cmd gives it the wrong folder and the npm that ships with Node can't find its own files.
 5. [x] **T-031 done knows the claim commit exactly:** a work commit named "T-012: start screen" no longer gets the "no commits besides the claim" warning (found while dogfooding T-030).
 6. [x] **T-032 release workflow and the trial kit:** later versions publish from GitHub when a version tag is pushed (trusted publishing, provenance; CONTRIBUTING says how), `prepublishOnly` runs every check and the package test before any publish, and an "I got stuck" issue form linked from the README.
-7. [ ] **Publish 0.1.0** (Shaurya runs `npm publish --access public`), then `npx stayonlane@latest --version` from an empty folder prints 0.1.0.
+7. [x] **Publish 0.1.0** (Shaurya ran `npm publish --access public` on 2026-12-06), then `npx stayonlane@latest --version` from an empty folder prints 0.1.0.
 
 ### After the trial (only if friends need them)
 
@@ -185,3 +185,25 @@ Shaurya's idea 2 (2026-12-12), started 2026-12-13. Each person's AI builds a qui
 5. [x] **T-060 finish:** README, CHANGELOG, DESIGN.md, screenshots, the package test.
     - The README's Prototypes screenshot comes from the real run: Riya's board on the demo team after the pick, with the pages the fresh AIs made. It was also checked at 390 px and in dark mode, where the followed folder broke mid-word: it now breaks after a "/".
     - The package test now runs a round with the installed package: start one, build a prototype, merge, pick, the Direction line in brief, and `site` copying the page.
+
+## Phase 9: ready for people (polish, 0.2.0 on npm, a trial with friends) [new]
+
+Started 2026-12-13. npm still has 0.1.0 from 2026-12-06, from before the map, invites, the hand-in report, updates and prototypes. So: a polish pass on the board, Shaurya's two picked ideas, 0.2.0, and a small kit for a trial with their friends.
+
+1. [x] **T-061 polish the board, keeping its look:** every page at 1280 and 390 px, light and dark, on the full demo team, before and after.
+    - Fixed:
+      - On a phone the current page's tab could be out of sight. It now scrolls into view, and the tab strip fades where more tabs are hidden. "You" moved up beside the project, so the top bar is three rows, not four.
+      - Commands broke inside words ("--lane" became "-" and "-lane"). They now wrap between words, or after a "/".
+      - The Board had no title. It has one, with the progress under it.
+      - "Unassigned" on the Board and "no owner yet" on Lanes were one idea with two names. It's "No owner yet" everywhere.
+      - Lane labels were so narrow that a quiet lane's status took four lines. They now grow with the window.
+      - On a phone, Ideas squeezed its text beside "Propose an idea". Page buttons now go under the text, the same on every page.
+      - Report showed "4 3 in own lanes" and "-". It now matches the terminal: "4 (3 in own lanes, ...)" and "None yet".
+      - The hand-in report's "Built with" line ended in ".." when PROJECT.md's stack had its own full stop.
+      - `ui` answered a request for "//" with "Invalid URL".
+2. [x] **T-062 the tool's name in the top bar** (Shaurya's idea): "on stayonlane", small, under the project's name.
+3. [x] **T-063 a link to the repo in the hand-in report** (Shaurya's idea): "Code:" under the title, on the page, in the file and in `site`, for repos on GitHub.
+4. [ ] **T-064 0.2.0 and the trial kit:** the version, fresh screenshots, docs/TRIAL.md and an "I tried it" form.
+    - **Automatic team news** (Shaurya, 2026-12-24; no task id yet): the board and each person's AI hear about teammates' work by themselves, with a same-file warning (SPEC §17). Built and tested on a local branch, not merged. Checked with the real Claude Code and Codex against a fake model; not yet inside Antigravity, and not yet with four real people.
+    - **First trial with four AIs** (2026-12-24, Claude Code on Sonnet, one computer): all 8 tasks of a small app built and merged, and every AI passed the news on. Three weak spots, fixed on the same branch: the same-file warning came after the push (it now comes right at the edit when the teammate's change is known here), the leader wasn't told before merging, and new-task news didn't say whose task it was.
+5. [ ] **T-065 publish 0.2.0:** Shaurya turns on trusted publishing on npmjs.com, then a v0.2.0 tag publishes it from GitHub.

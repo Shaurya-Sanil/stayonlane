@@ -17,6 +17,16 @@ export function githubRepoPath(remoteUrl: string): string | null {
   return null;
 }
 
+/**
+ * The page where people read the code, or null if the remote isn't GitHub (we
+ * can't know another host's page). It's built from the owner and name only, so
+ * a password or token in the remote URL never gets into a report.
+ */
+export function repoPageUrl(remoteUrl: string | null): string | null {
+  const repoPath = remoteUrl === null ? null : githubRepoPath(remoteUrl);
+  return repoPath === null ? null : `https://github.com/${repoPath}`;
+}
+
 /** The "open a pull request" page for `head` into `base`, or null if the remote isn't GitHub. */
 export function compareUrl(remoteUrl: string | null, base: string, head: string): string | null {
   const repoPath = remoteUrl === null ? null : githubRepoPath(remoteUrl);

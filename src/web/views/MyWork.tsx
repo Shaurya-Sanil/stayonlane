@@ -4,6 +4,7 @@
 
 import { useState } from 'react';
 import type { BriefData, Snapshot } from '../../core/snapshot-types.js';
+import { formatAge } from '../../core/staleness.js';
 import { isLeader } from '../lib/actions.js';
 import { attention } from '../lib/attention.js';
 import { nextStep } from '../lib/next-step.js';
@@ -88,17 +89,19 @@ export function MyWork({ snapshot, onOpen }: Props) {
         <YourUpdate snapshot={snapshot} />
 
         <section className="card-section">
-          <h2>Changed at your last sync</h2>
-          {brief.changes.length > 0 ? (
+          <h2>News from your team</h2>
+          {snapshot.news.length > 0 ? (
             <ul className="plain-list">
-              {brief.changes.map((change) => (
-                <li key={change}>{change}</li>
+              {snapshot.news.map(({ at, text }) => (
+                <li key={`${at} ${text}`}>
+                  {text} <span className="muted small">{formatAge(new Date(at), new Date())}</span>
+                </li>
               ))}
             </ul>
           ) : (
             <p className="muted">
-              Nothing recorded. <Command>{`${snapshot.command} sync`}</Command> downloads your
-              team's work and notes what changed.
+              Nothing yet. When a teammate starts, finishes or pushes something, it shows up here by
+              itself.
             </p>
           )}
         </section>

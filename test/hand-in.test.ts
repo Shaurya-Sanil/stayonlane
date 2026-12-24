@@ -5,6 +5,7 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import {
+  builtWithLine,
   dayOf,
   formatDay,
   handIn,
@@ -68,6 +69,7 @@ function finishedProject(): Snapshot {
         ['api'],
       ),
     ],
+    clashes: [],
     outOfLane: [
       {
         sha: 'd0cc830',
@@ -139,6 +141,15 @@ describe('PROJECT.md', () => {
       about: 'A food ordering app for our campus.\nStudents order ahead and skip the line.',
       stack: ['React, Express', 'Postgres'],
     });
+  });
+
+  it('ends "Built with" with one full stop, even when the stack has its own', () => {
+    expect(builtWithLine(['React, Express', 'Postgres'])).toBe(
+      'Built with: React, Express, Postgres.',
+    );
+    expect(builtWithLine(['React, Node, plain JSON files for data.'])).toBe(
+      'Built with: React, Node, plain JSON files for data.',
+    );
   });
 });
 
@@ -217,6 +228,16 @@ describe('handIn', () => {
 });
 
 describe('renderHandIn', () => {
+  it("links the code under the title when the repo's page is known", () => {
+    const snapshot = finishedProject();
+    expect(renderHandIn(handIn(snapshot), 'npx stayonlane')).not.toContain('**Code:**');
+
+    snapshot.repoUrl = 'https://github.com/campus/campus-eats';
+    expect(renderHandIn(handIn(snapshot), 'npx stayonlane')).toContain(
+      '- **Progress:** 2 of 5 tasks done\n- **Code:** <https://github.com/campus/campus-eats>\n\n_Facts',
+    );
+  });
+
   it('writes the sections in order, as markdown', () => {
     const text = renderHandIn(handIn(finishedProject()), 'npx stayonlane');
     const headings = text.split('\n').filter((line) => /^#{1,3} /.test(line));

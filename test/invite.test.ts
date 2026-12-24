@@ -2,6 +2,7 @@
 // It gets pasted into group chats, so it must never carry a password or token.
 
 import { describe, expect, it } from 'vitest';
+import { repoPageUrl } from '../src/core/github.js';
 import { buildInvite, cloneFolder, cloneLink } from '../src/core/invite.js';
 
 describe('cloneLink', () => {
@@ -80,5 +81,15 @@ describe('buildInvite', () => {
     });
     expect(invite.accessUrl).toBeNull();
     expect(invite.message).toContain('git clone git@gitlab.com:campus/menu.git');
+  });
+});
+
+describe('repoPageUrl', () => {
+  it('is the page on GitHub, and never carries a token from the remote', () => {
+    const page = 'https://github.com/campus/campus-eats';
+    expect(repoPageUrl('https://riya:secret@github.com/campus/campus-eats.git')).toBe(page);
+    expect(repoPageUrl('git@github.com:campus/campus-eats.git')).toBe(page);
+    expect(repoPageUrl('git@gitlab.com:campus/menu.git')).toBeNull();
+    expect(repoPageUrl(null)).toBeNull();
   });
 });

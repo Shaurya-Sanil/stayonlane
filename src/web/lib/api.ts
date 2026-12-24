@@ -38,6 +38,21 @@ export async function fetchSnapshot(): Promise<Snapshot> {
   return request<Snapshot>('./api/snapshot');
 }
 
+/** What the page gets when it checks by itself: the board only if it changed. */
+export interface RefreshReply {
+  key: string;
+  fetchedAt: string | null;
+  snapshot: Snapshot | null;
+}
+
+export async function postRefresh(key: string | null): Promise<RefreshReply> {
+  return request<RefreshReply>('./api/refresh', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(key === null ? {} : { key }),
+  });
+}
+
 export async function postAction(action: ActionRequest): Promise<ActionReply> {
   return request<ActionReply>(endpoint(action), {
     method: 'POST',

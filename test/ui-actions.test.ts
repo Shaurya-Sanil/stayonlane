@@ -304,7 +304,7 @@ describe('what the action API refuses', () => {
 });
 
 describe('joining from the page', () => {
-  it('links your git email, installs the lane check, and the page knows you', async () => {
+  it('links your git email, installs the lane check and team news, and the page knows you', async () => {
     // Arjun cloned the repo after the leader set it up, and opens `ui` before joining.
     await gitIn(world.arjun, 'pull', '-q');
     const arjun = await startUiServer({ cwd: world.arjun, port: 0, cliPath: CLI_PATH });
@@ -322,6 +322,8 @@ describe('joining from the page', () => {
       expect(join.result.details).toEqual([
         'Shared with the team (pushed to main).',
         "Installed the lane check: before each commit, it warns if you change someone else's lane.",
+        'Your AI gets team news by itself now, in Claude Code, Codex and Antigravity.',
+        'Your AI tool may ask once if you trust this folder or this hook: say yes. In Codex, type /hooks to approve it.',
       ]);
       expect(join.result.warnings).toEqual([]);
       expect(join.snapshot.me).toMatchObject({ id: 'arjun' });
@@ -334,6 +336,15 @@ describe('joining from the page', () => {
         await gitIn(world.arjun, 'rev-parse', '--git-path', 'hooks/commit-msg'),
       );
       expect(await readFile(hook, 'utf8')).toContain('stayonlane:hook');
+      for (const file of [
+        '.claude/settings.local.json',
+        '.codex/hooks.json',
+        '.agents/hooks.json',
+      ]) {
+        expect(await readFile(path.join(world.arjun, file), 'utf8')).toContain('news --hook');
+      }
+      // Personal files: they never show up as something to commit.
+      expect(await gitIn(world.arjun, 'status', '--porcelain')).toBe('');
     } finally {
       await arjun.close();
     }

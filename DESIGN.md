@@ -341,7 +341,7 @@ Each lane gets one colour from its place in `team.yml`: `line-blue`, `line-green
 - **Tile display** (300, `clamp(2.5rem, 4.5vw, 4.75rem)`, line-height 1): the lane name on a tile. `clamp()` means "grow with the window, but stay between these two sizes".
 - **Tiles heading** (300, `clamp(2.25rem, 4.5vw, 4.5rem)`, sentence case): the page title in Tiles view, with its summary beside it in light weight (`clamp(1.1rem, 1.9vw, 1.9rem)`). Rail headings use the same light style at `clamp(1.3rem, 1.7vw, 1.8rem)`.
 - **Headline** (750, 1.75rem, tight letter-spacing): the Lanes page title in Lines view.
-- **Page title** (700, 1.4rem): titles on Board, My work, Team and Report.
+- **Page title** (700, 1.4rem): titles on Board, My work, Ideas, Prototypes, Team and Report. A page's button (Invite your group, Propose an idea, Start a round) sits at the far right of its title block, and goes under the words on a phone rather than squeezing them.
 - **Line name** (700, 1.2rem): a lane's name beside its bullet.
 - **Station title** (650, 0.95rem, line-height 1.3, max 3 lines): a task on the map. The task in progress is the boldest (700, 1.02rem); to-do stations drop to 550 in the muted colour, so current work reads first.
 - **Lane status** (650, 0.95rem): the lane's state in words under its owners, such as "Working on Menu page · 4h ago". Amber with the clock icon when quiet; 550 and muted when nothing is happening. Notes and folders under it are smaller (0.8rem) and muted.
@@ -363,8 +363,8 @@ Weights in use: 300 (tiles only), 400, 500, 550, 600, 650, 700, 750.
 ## Layout
 
 - **Page.** A sticky shell band on top, then the page with 1rem / 1.25rem padding. Lanes is capped at 96rem wide; My work and Team at 72rem.
-- **Lines view.** First the now band: Needs attention and Your next step side by side (2:1), stacked below 900px. Then the key on one line. Then each lane as a row in two columns: a 15rem label (bullet, name, owners, status, notes, paths) and the line. Rows are split by a 1px hairline. Every station dot sits centred in a 2.25rem box, so the 10px track runs straight through dots of different sizes. Stations stretch to use the width (in-progress and in-review stations get more room). The line ends at its last stop, or at "Add task" for leaders.
-- **The phone switch (720px and below).** Each line turns and runs *down* the page. Dots sit at the left, the track runs vertically through them, and the labels sit to the right. The contract flags under each line say who gives what to whom. The top bar wraps, and the tabs scroll sideways instead of wrapping.
+- **Lines view.** First the now band: Needs attention and Your next step side by side (2:1), stacked below 900px. Then the key on one line. Then each lane as a row in two columns: a label (`clamp(15rem, 22vw, 19rem)`, so a lane's status takes two lines on a laptop, not four) (bullet, name, owners, status, notes, paths) and the line. Rows are split by a 1px hairline. Every station dot sits centred in a 2.25rem box, so the 10px track runs straight through dots of different sizes. Stations stretch to use the width (in-progress and in-review stations get more room). The line ends at its last stop, or at "Add task" for leaders.
+- **The phone switch (720px and below).** Each line turns and runs *down* the page. Dots sit at the left, the track runs vertically through them, and the labels sit to the right. The contract flags under each line say who gives what to whom. The top bar becomes three rows: the project with "You" at the right, the tabs, then how fresh the data is with Sync now. The tabs scroll sideways instead of wrapping; the current page's tab is scrolled into view, and the strip fades out at an end with more tabs.
 - **Tiles view.** A grid of tiles plus a rail (15-20rem) on the right. The page sets the number of columns and rows from the number of lanes, so the tiles fill the screen below the header (each row at least 15rem). Below 1100px the rail moves under the tiles. Below 900px the tiles become an auto-fill grid of 17rem-minimum columns.
 - **Board.** Four columns, at least 15rem each. On a phone they are 16rem wide, scroll sideways, and snap so a swipe lands on a column.
 - **Rhythm.** Spacing steps are 0.25, 0.5, 0.75, 1, 1.25 and 1.5rem. Lists and grids use `gap`, not margins.
@@ -528,5 +528,6 @@ Short and quiet: 120ms fades and border changes, a 160ms panel slide. Anyone who
 - **Don't** load web fonts; use the system stack.
 - **Don't** add shadows to the map, the tiles or cards. Only overlays you can close are lifted.
 - **Don't** use light 300 weight outside the Tiles view, or lowercase headings anywhere.
-- **Don't** give one idea two names: "No commits for 4 days" is the same words on every page.
+- **Don't** give one idea two names: "No commits for 4 days" is the same words on every page, and a task nobody owns is "No owner yet" everywhere (muted, not italic).
+- **Don't** let a command break inside a word: commands wrap between words, or after a "/" in a long path, so "--lane" never splits into "-" and "-lane".
 - **Don't** dress the hand-in report as the map: it's a document that gets printed and pasted, so it stays ink on white with the lane bullets as its only colour.

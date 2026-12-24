@@ -66,7 +66,11 @@ export function Board({ snapshot, onOpen }: Props) {
 
   return (
     <>
-      <ProgressBar snapshot={snapshot} />
+      {/* Every page has its title; the board's summary is how far along the team is. */}
+      <header className="page-header board-header">
+        <h1>Board</h1>
+        <ProgressBar snapshot={snapshot} />
+      </header>
       <div className="toolbar" role="search">
         <label>
           Lane
@@ -95,7 +99,7 @@ export function Board({ snapshot, onOpen }: Props) {
                 {member.name}
               </option>
             ))}
-            <option value={UNASSIGNED}>Unassigned</option>
+            <option value={UNASSIGNED}>No owner yet</option>
           </select>
         </label>
         {filtered && (

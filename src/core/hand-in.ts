@@ -24,6 +24,8 @@ export interface HandIn {
   /** The first and the last commit's days ("2026-11-02"), or null without commits. */
   dates: { from: string; to: string } | null;
   progress: { done: number; total: number };
+  /** The repo's page on GitHub, so a teacher can open the code, or null. */
+  repoUrl: string | null;
   /** One per lane, in team.yml's order. */
   parts: HandInPart[];
   connections: HandInConnection[];
@@ -127,6 +129,7 @@ export function handIn(snapshot: Snapshot): HandIn {
         ? { from: dayOf(report.firstAt), to: dayOf(report.lastAt) }
         : null,
     progress: { done: snapshot.progress.done, total: snapshot.progress.total },
+    repoUrl: snapshot.repoUrl,
     parts: snapshot.lanes.map((lane) => {
       const tasks = snapshot.tasks.filter((task) => task.lane === lane.id);
       return {
@@ -341,7 +344,11 @@ export function renderHandIn(handIn: HandIn, command: string): string {
   if (handIn.dates) {
     lines.push(`- **Dates:** ${dateRange(handIn.dates)}`);
   }
-  lines.push(`- **Progress:** ${handIn.progress.done} of ${handIn.progress.total} tasks done`, '');
+  lines.push(`- **Progress:** ${handIn.progress.done} of ${handIn.progress.total} tasks done`);
+  if (handIn.repoUrl) {
+    lines.push(`- **Code:** <${handIn.repoUrl}>`);
+  }
+  lines.push('');
   lines.push(`_${FACTS_NOTE}_`, '');
 
   lines.push('## What we built', '');
@@ -354,7 +361,7 @@ export function renderHandIn(handIn: HandIn, command: string): string {
     );
   }
   if (handIn.stack.length > 0) {
-    lines.push(`Built with: ${handIn.stack.join(', ')}.`, '');
+    lines.push(builtWithLine(handIn.stack), '');
   }
 
   lines.push('## Who owned what', '');
@@ -428,6 +435,15 @@ const PROTOTYPE_WORDS: Record<PrototypeState, string> = {
 };
 
 /** "made, in prototypes/first-look/riya/. Big photos and one tap to order." */
+/**
+ * "Built with: React, Express." The stack is written by people, so a line in
+ * PROJECT.md may already end with a full stop: don't add a second one.
+ */
+export function builtWithLine(stack: string[]): string {
+  const list = stack.join(', ');
+  return `Built with: ${list}${/[.!?]$/.test(list) ? '' : '.'}`;
+}
+
 export function prototypeLine(made: HandInRound['made'][number]): string {
   const where = made.state === 'merged' || made.state === 'in-review' ? `, in ${made.folder}/` : '';
   return `${PROTOTYPE_WORDS[made.state]}${where}.${made.note ? ` ${made.note}` : ''}`;

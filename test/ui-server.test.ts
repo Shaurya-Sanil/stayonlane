@@ -6,8 +6,9 @@ import { spawn } from 'node:child_process';
 import http from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startUiServer, type UiServer } from '../src/ui/server.js';
-import { CLI_PATH, runCli } from './helpers/sandbox.js';
-import { createWorld, type World } from './helpers/team-world.js';
+import type { Snapshot } from '../src/core/snapshot-types.js';
+import { CLI_PATH, gitIn, runCli } from './helpers/sandbox.js';
+import { createWorld, lastCheckLongAgo, type World } from './helpers/team-world.js';
 
 let world: World;
 let server: UiServer;
@@ -73,6 +74,37 @@ describe('ui server', () => {
     });
   });
 
+  it("brings teammates' work to the open page by itself, and only when there is some", async () => {
+    // The page asks this every few seconds; nobody presses anything.
+    const refresh = async (key?: string) => {
+      const reply = await fetch(`${server.url}api/refresh`, {
+        method: 'POST',
+        headers: { ...withToken(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key }),
+      });
+      expect(reply.status).toBe(200);
+      return (await reply.json()) as { key: string; snapshot: Snapshot | null };
+    };
+    const first = await refresh();
+    expect(first.snapshot?.members.map((member) => member.name)).toEqual(['Shaurya']);
+    expect((await refresh(first.key)).snapshot).toBeNull();
+
+    // Arjun joins on his own computer and sends an idea.
+    await gitIn(world.arjun, 'pull', '-q');
+    await runCli(world.arjun, 'join', '--new', '--name', 'Arjun');
+    await runCli(world.arjun, 'propose', 'Dark mode');
+    await lastCheckLongAgo(world.leader);
+    const next = await refresh(first.key);
+    expect(next.snapshot?.members.map((member) => member.name)).toContain('Arjun');
+    expect(next.snapshot?.inbox.map((item) => item.title)).toEqual(['Dark mode']);
+    expect(next.snapshot?.news.map((line) => line.text)).toEqual([
+      'Arjun sent a new idea: "Dark mode" (see it: npx stayonlane inbox)',
+      'new member arjun',
+    ]);
+    // It only looked: the leader's own files are still as old as before.
+    expect(await gitIn(world.leader, 'ls-files', '.team/inbox')).toBe('');
+  });
+
   it('refuses API requests without the right token', async () => {
     const attempts: Record<string, string>[] = [{}, { 'X-Stayonlane-Token': 'guess' }];
     for (const headers of attempts) {
@@ -82,6 +114,14 @@ describe('ui server', () => {
         error: 'this request did not come from the stayonlane page.',
         fix: 'reload the page that `stayonlane ui` opened',
       });
+    }
+  });
+
+  it('serves the page for an address that starts with "//"', async () => {
+    for (const path of ['//', '//index.html']) {
+      const page = await get(server.port, path);
+      expect(page.status).toBe(200);
+      expect(page.body).toContain('stayonlane-token');
     }
   });
 

@@ -1,0 +1,69 @@
+name: I tried it
+description: You used stayonlane with a group, or on your own. Tell us how it went, good or bad.
+title: 'Tried it: '
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for trying stayonlane! Short answers are fine. This page is public, so leave out anything private.
+  - type: textarea
+    id: built
+    attributes:
+      label: What did you build, and how many of you were there?
+      placeholder: A lunch ordering page, 3 people, one evening
+    validations:
+      required: true
+  - type: dropdown
+    id: reached
+    attributes:
+      label: How far did you get?
+      options:
+        - Installed it
+        - The leader set up the team
+        - Everyone joined
+        - Everyone finished at least one task
+        - We finished the project with it
+    validations:
+      required: true
+  - type: textarea
+    id: confused
+    attributes:
+      label: Where did you get confused or stuck, even for a moment?
+      description: The command or page, and what you thought it would do.
+    validations:
+      required: true
+  - type: textarea
+    id: liked
+    attributes:
+      label: What helped?
+  - type: dropdown
+    id: again
+    attributes:
+      label: Would you use it for your next group project?
+      options:
+        - 'Yes'
+        - Maybe
+        - 'No'
+  - type: textarea
+    id: why
+    attributes:
+      label: Why, or why not?
+  - type: input
+    id: ai
+    attributes:
+      label: Which AIs did your group use?
+      placeholder: Claude Code, Codex, Gemini CLI, Cursor...
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: What `stayonlane --version` prints.
+      placeholder: 0.2.0
+  - type: dropdown
+    id: computer
+    attributes:
+      label: Your group's computers
+      multiple: true
+      options:
+        - Windows
+        - macOS
+        - Linux

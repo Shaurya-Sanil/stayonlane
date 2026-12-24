@@ -16,7 +16,7 @@ import { inSetup } from './setup.js';
 export const ATTENTION_SHOWN = 5;
 
 export type AttentionKind =
-  'crossing' | 'quiet' | 'decide' | 'review' | 'not-joined' | 'empty-lane' | 'stray';
+  'clash' | 'crossing' | 'quiet' | 'decide' | 'review' | 'not-joined' | 'empty-lane' | 'stray';
 
 export type AttentionAction =
   | { kind: 'open-task'; taskId: string; label: string }
@@ -44,6 +44,7 @@ export function attention(snapshot: Snapshot, now = new Date()): AttentionItem[]
   const { lanes } = lanesView(snapshot, now);
   const open = snapshot.tasks.filter((task) => task.state !== 'done');
   return [
+    ...clash(snapshot),
     ...lanes.flatMap((lane) => crossing(snapshot, lane)),
     ...open.filter((task) => task.quiet).map((task) => quiet(snapshot, task, now)),
     ...decide(snapshot),
@@ -53,6 +54,31 @@ export function attention(snapshot: Snapshot, now = new Date()): AttentionItem[]
     ...open
       .filter((task) => !snapshot.lanes.some((lane) => lane.id === task.lane))
       .map((task) => stray(snapshot, task)),
+  ];
+}
+
+/** Two people's unfinished tasks change the same file: they should talk before it's a conflict. */
+function clash(snapshot: Snapshot): AttentionItem[] {
+  const [first, ...more] = snapshot.report?.clashes ?? [];
+  if (first === undefined) {
+    return [];
+  }
+  const tasks = snapshot.tasks.filter((task) => first.tasks.includes(task.id));
+  const owners = [...new Set(tasks.flatMap((task) => (task.owner === null ? [] : [task.owner])))];
+  const names = nameList(
+    owners.map((owner) => personName(snapshot, owner)),
+    'and',
+  );
+  const others = more.length > 0 ? ` (and ${count(more.length, 'more file')})` : '';
+  return [
+    {
+      kind: 'clash',
+      tone: 'danger',
+      text: `${first.tasks.join(' and ')} both change \`${first.file}\`${others}.`,
+      who: `${capitalize(names)} should agree who changes it before either one merges.`,
+      action: { kind: 'open-task', taskId: first.tasks[0] ?? '', label: 'Open task' },
+      mine: snapshot.me !== null && owners.includes(snapshot.me.id),
+    },
   ];
 }
 

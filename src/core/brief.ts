@@ -5,13 +5,14 @@
 // that has the rest.
 
 import type { Board, BoardTask } from './board.js';
+import { capLines } from './changes.js';
+import { describeClash, describeOthersClash, type OthersClash, type YourClash } from './clashes.js';
 import { laneHome } from './generate.js';
 import { canAccept, type InboxItem } from './inbox.js';
 import { ARCHIVE_DIR, CONTRACTS_DIR, RULES_FILE, TASKS_DIR } from './paths.js';
 import { newestFirst, prototypeFolder, type Round } from './prototypes.js';
 import type { BriefData, CurrentTask, Direction, TaskRef, TaskState } from './snapshot-types.js';
 import { fetchNote } from './staleness.js';
-import type { LocalState } from './state.js';
 import {
   displayName,
   findLane,
@@ -32,11 +33,19 @@ export interface BriefInput {
   board: Board;
   /** The branch you're on, or null. */
   branch: string | null;
-  state: LocalState;
   now: Date;
+  /** The team news of the last day (./news.ts, recentNews). */
+  news?: string[];
+  /** Files your task and a teammate's both change (./clashes.ts). */
+  clashes?: YourClash[];
+  /** Files two teammates both change; only a leader is told, since they merge. */
+  othersClashes?: OthersClash[];
   /** The ideas inbox; only the items you can accept are counted. */
   inbox?: InboxItem[];
 }
+
+/** How many pairs of teammates in one file brief shows a leader. */
+const MAX_OTHERS_CLASHES = 3;
 
 /** How many picked directions brief shows: the newest rounds' picks. */
 const MAX_DIRECTIONS = 2;
@@ -49,8 +58,10 @@ export function buildBrief({
   me,
   board,
   branch,
-  state,
   now,
+  news = [],
+  clashes = [],
+  othersClashes = [],
   inbox = [],
 }: BriefInput): BriefData {
   const command = team.config.settings.command;
@@ -118,7 +129,12 @@ export function buildBrief({
       )
       .map((entry) => ({ name: displayName(team, entry.task.owner ?? ''), task: ref(entry) })),
     fetchNote: fetchNote(board.fetchedAt, now, command),
-    changes: state.lastSyncChanges,
+    changes: capLines(news, `${command} status`),
+    sameFiles: clashes.map(describeClash),
+    beforeMerging:
+      me.role === 'leader'
+        ? othersClashes.slice(0, MAX_OTHERS_CLASHES).map(describeOthersClash)
+        : [],
     inbox: inbox.filter((item) => canAccept(team, me, item)).length,
     // From main, like the board: a pick made after your task began still counts.
     directions: directions(team, me, board.rounds),
@@ -296,7 +312,7 @@ interface Part {
 
 /**
  * Renders the brief within `budget` tokens. If the full text is too long,
- * parts are shortened in a fixed order (teammates, then the sync summary,
+ * parts are shortened in a fixed order (teammates, then the team news,
  * contracts, task details, shared files, your files) until it fits.
  */
 export function renderBrief(data: BriefData, budget: number): string {
@@ -351,9 +367,24 @@ function briefParts(data: BriefData): Part[] {
     parts.push(directionPart(direction));
   }
   parts.push(teammatesPart(data));
+  if (data.sameFiles.length > 0) {
+    // Never cut: two people in one file is what this tool is there to prevent.
+    parts.push({
+      lines: data.sameFiles.map(
+        (clash) => `SAME FILE: ${clash}. Agree who changes it before you edit it more.`,
+      ),
+    });
+  }
+  if (data.beforeMerging.length > 0) {
+    parts.push({
+      lines: data.beforeMerging.map(
+        (clash) => `BEFORE YOU MERGE: ${clash}. Let them agree first how it fits together.`,
+      ),
+    });
+  }
   if (data.changes.length > 0) {
     parts.push({
-      lines: [`Changed at your last sync: ${data.changes.join('; ')}`],
+      lines: [`News from your team: ${data.changes.join('; ')}`],
       shorter: [],
       cutOrder: 2,
     });

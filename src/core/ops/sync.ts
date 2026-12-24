@@ -1,22 +1,17 @@
 // `stayonlane sync`: catch up with the team (docs/SPEC.md section 6.1).
 // Downloads everything, moves your main forward (only ever a fast-forward,
-// never a rebase), shares team changes you made offline, and sums up what
-// changed in at most 10 lines. The summary is saved for `brief`.
+// never a rebase), shares team changes you made offline, and says what's new
+// since you last heard, in at most 10 lines (the team news, section 17).
 
-import { loadBoard, type Board } from '../board.js';
-import {
-  capLines,
-  changedSections,
-  describeRoundChanges,
-  describeTaskChanges,
-} from '../changes.js';
-import { firstLine, git, gitValue, readBlobs } from '../git.js';
-import { gitEmail } from '../identity.js';
-import { CONTRACTS_DIR, RULES_FILE, TEAM_DIR, TEAM_FILE } from '../paths.js';
+import { loadBoard } from '../board.js';
+import { capLines } from '../changes.js';
+import { firstLine, git, gitValue } from '../git.js';
+import { TERMINAL, changeNews, markRead, readNews, unreadBy } from '../news.js';
+import { ARCHIVE_DIR, CONTRACTS_DIR, TEAM_DIR } from '../paths.js';
 import { isAncestor, listRefs, remoteUrl, workingTree, type Repo } from '../repo.js';
-import { writeState } from '../state.js';
 import { openPullRequestBranch, pushCommit } from '../team-commit.js';
-import { loadTeam, parseTeamConfig, type Member, type Settings } from '../team.js';
+import { loadTeam, type Settings } from '../team.js';
+import { recordChanges } from './news.js';
 import { fetchEverything, mainTarget } from './shared.js';
 import {
   compareWithMain,
@@ -46,13 +41,13 @@ export interface SyncResult {
   yourBranch: MainCheck | null;
 }
 
+/** How long `sync` waits when an automatic check is running at the same moment. */
+const LOCK_WAIT_MS = 15_000;
+
 export async function syncRepo(repo: Repo): Promise<SyncResult> {
   const team = await loadTeam(workingTree(repo));
   const { settings } = team.config;
   await requireNothingUnfinished(repo, `${settings.command} sync`);
-  const email = await gitEmail(repo);
-  const me = email === null ? null : (team.members.find((m) => m.emails.includes(email)) ?? null);
-  const before = await loadBoard(repo, settings);
   const nothing = {
     main: { kind: 'up-to-date' } as const,
     changes: [],
@@ -64,29 +59,30 @@ export async function syncRepo(repo: Repo): Promise<SyncResult> {
   if (url === null) {
     return { settings, offlineReason: 'no remote', ...nothing };
   }
+  if ((await readNews(repo.commonDir)).seen === null) {
+    // The first check in this clone: remember how things are before the
+    // download, so this sync can already say what it brought.
+    await changeNews(repo.commonDir, LOCK_WAIT_MS, (news) => recordChanges(repo, news));
+  }
   const fetched = await fetchEverything(repo, settings.remote);
   if (!fetched.ok) {
     return { settings, offlineReason: fetched.reason, ...nothing };
   }
 
   const main = await updateMain(repo, settings, url);
-  const after = await loadBoard(repo, settings);
-  const changedFiles = await mainFileChanges(repo, before.mainRev, after.mainRev);
-  const changes = capLines(
-    [
-      ...(await describeFileChanges(repo, changedFiles, before.mainRev, after.mainRev)),
-      ...describeRoundChanges(before, after, me, team),
-      ...describeTaskChanges(before, after, me, team),
-    ],
-    `${settings.command} status`,
-  );
-  await writeState(repo, { lastSyncChanges: changes });
+  const changes = await changeNews(repo.commonDir, LOCK_WAIT_MS, async (news) => {
+    news.offlineUntil = null;
+    await recordChanges(repo, news);
+    const unread = unreadBy(news, TERMINAL);
+    markRead(news, TERMINAL, new Date());
+    return unread.map((entry) => entry.text);
+  });
   return {
     settings,
     offlineReason: null,
     main,
-    changes,
-    taskHints: hintsForYourTask(repo, me, before, after, changedFiles),
+    changes: capLines(changes ?? [], `${settings.command} status`),
+    taskHints: await hintsForYourTask(repo, settings),
     yourBranch: isTaskBranch(repo.branch) ? await compareWithMain(repo, settings) : null,
   };
 }
@@ -177,142 +173,39 @@ async function countCommits(repo: Repo, from: string, to: string): Promise<numbe
   return Number(await gitValue(repo.root, ['rev-list', '--count', `${from}..${to}`]));
 }
 
-// ---------------------------------------------------------------------------
-// What changed
-
-interface FileChange {
-  status: string;
-  path: string;
-}
-
-/** Files under .team/ that changed on main between two commits. */
-async function mainFileChanges(
-  repo: Repo,
-  oldRev: string | null,
-  newRev: string | null,
-): Promise<FileChange[]> {
-  if (oldRev === null || newRev === null || oldRev === newRev) {
+/**
+ * On your task branch: things on main that your task depends on and your
+ * branch doesn't have yet. It looks at the branch, not at what this sync
+ * brought: an automatic check may have downloaded it an hour ago.
+ */
+async function hintsForYourTask(repo: Repo, settings: Settings): Promise<string[]> {
+  if (!isTaskBranch(repo.branch)) {
     return [];
   }
-  const { stdout } = await git(repo.root, [
-    'diff',
-    '--name-status',
-    '--no-renames',
-    '-z',
-    oldRev,
-    newRev,
-    '--',
-    `${TEAM_DIR}/`,
-  ]);
-  // -z output is "status NUL path NUL status NUL path NUL ...".
-  const fields = stdout.split('\0').filter((field) => field !== '');
-  const changes: FileChange[] = [];
-  for (let i = 0; i + 1 < fields.length; i += 2) {
-    changes.push({ status: fields[i] ?? '', path: fields[i + 1] ?? '' });
-  }
-  return changes;
-}
-
-/** Lines about the shared files: rules, contracts, lanes, members, project docs. */
-async function describeFileChanges(
-  repo: Repo,
-  files: FileChange[],
-  oldRev: string | null,
-  newRev: string | null,
-): Promise<string[]> {
-  if (files.length === 0 || oldRev === null || newRev === null) {
+  const board = await loadBoard(repo, settings);
+  const current = board.tasks.find((entry) => entry.branch === repo.branch);
+  const watched = current?.task.dependsOn.length || current?.task.contracts.length;
+  if (!current || !watched || board.mainRev === null) {
     return [];
   }
-  const specs = [RULES_FILE, TEAM_FILE].flatMap((file) => [
-    `${oldRev}:${file}`,
-    `${newRev}:${file}`,
-  ]);
-  const blobs = await readBlobs(repo.root, specs);
-  const text = (rev: string, file: string) => blobs.get(`${rev}:${file}`) ?? '';
-
-  const lines: string[] = [];
-  for (const { status, path } of files) {
-    const name = path.slice(`${TEAM_DIR}/`.length);
-    if (path === RULES_FILE) {
-      const sections = changedSections(text(oldRev, path), text(newRev, path));
-      lines.push(sections.length > 0 ? `RULES.md (${sections.join(', ')})` : 'RULES.md');
-    } else if (path === TEAM_FILE) {
-      lines.push(...describeTeamFile(text(oldRev, path), text(newRev, path)));
-    } else if (path.startsWith(`${CONTRACTS_DIR}/`) && path.endsWith('.md')) {
-      const contract = path.slice(`${CONTRACTS_DIR}/`.length, -'.md'.length);
-      lines.push(
-        status === 'A'
-          ? `new contract ${contract}`
-          : status === 'D'
-            ? `contract ${contract} removed`
-            : `contract ${contract} changed`,
-      );
-    } else if (name.startsWith('members/') && status === 'A') {
-      lines.push(`new member ${name.slice('members/'.length).replace(/\.yml$/, '')}`);
-    } else if (name === 'PROJECT.md' || name === 'ARCHITECTURE.md') {
-      lines.push(`${name} changed`);
-    }
-    // Task files are described from the board instead.
-  }
-  return lines;
-}
-
-/** New, removed or changed lanes; anything else in team.yml is "team settings". */
-function describeTeamFile(oldText: string, newText: string): string[] {
-  try {
-    const before = parseTeamConfig(oldText);
-    const after = parseTeamConfig(newText);
-    const oldLanes = new Map(before.lanes.map((lane) => [lane.id, JSON.stringify(lane)]));
-    const lines: string[] = [];
-    for (const lane of after.lanes) {
-      const old = oldLanes.get(lane.id);
-      if (old === undefined) {
-        lines.push(`new lane ${lane.id}`);
-      } else if (old !== JSON.stringify(lane)) {
-        lines.push(`lane ${lane.id} changed`);
-      }
-    }
-    const newIds = new Set(after.lanes.map((lane) => lane.id));
-    lines.push(
-      ...[...oldLanes.keys()].filter((id) => !newIds.has(id)).map((id) => `lane ${id} removed`),
-    );
-    // Everything but the lanes (those were described above).
-    const rest = (config: typeof before) => JSON.stringify({ ...config, lanes: [] });
-    if (rest(before) !== rest(after)) {
-      lines.push('team settings changed (team.yml)');
-    }
-    return lines;
-  } catch {
-    return ['team.yml changed'];
-  }
-}
-
-/** On your task branch: did main just get something your task depends on? */
-function hintsForYourTask(
-  repo: Repo,
-  me: Member | null,
-  before: Board,
-  after: Board,
-  files: FileChange[],
-): string[] {
-  const current = after.tasks.find(
-    (entry) => entry.branch !== null && entry.branch === repo.branch && entry.task.owner === me?.id,
+  // Three dots: what main changed since your branch left it.
+  const { stdout } = await git(
+    repo.root,
+    ['diff', '--name-only', '-z', `HEAD...${board.mainRev}`, '--', `${TEAM_DIR}/`],
+    { allowFailure: true },
   );
-  if (!current) {
-    return [];
-  }
-  const stateBefore = (id: string) => before.tasks.find((entry) => entry.task.id === id)?.state;
+  const missing = new Set(stdout.split('\0'));
   const hints: string[] = [];
   for (const id of current.task.dependsOn) {
-    const dependency = after.tasks.find((entry) => entry.task.id === id);
-    if (dependency?.state === 'done' && stateBefore(id) !== 'done') {
+    const dependency = board.tasks.find((entry) => entry.task.id === id);
+    if (dependency?.state === 'done' && missing.has(`${ARCHIVE_DIR}/${dependency.fileName}`)) {
       hints.push(
         `${id} ${dependency.task.title} is done on main, and ${current.task.id} depends on it.`,
       );
     }
   }
   for (const contract of current.task.contracts) {
-    if (files.some((file) => file.path === `${CONTRACTS_DIR}/${contract}.md`)) {
+    if (missing.has(`${CONTRACTS_DIR}/${contract}.md`)) {
       hints.push(`contract ${contract} changed on main, and ${current.task.id} uses it.`);
     }
   }

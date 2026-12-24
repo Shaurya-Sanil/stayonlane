@@ -3,7 +3,9 @@
 // their own git email. Arjun's clone uses autocrlf=true, like a default
 // Windows install, so line-ending bugs show up even when tests run on Linux.
 
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import type { News } from '../../src/core/news.js';
 import { gitIn, makeRepo, makeTempDir, removeDir, setIdentity, type Person } from './sandbox.js';
 
 export const PEOPLE = {
@@ -45,4 +47,15 @@ async function cloneAs(dir: string, remote: string, folder: string, person: Pers
   await gitIn(dir, 'clone', '-q', remote, clone);
   await setIdentity(clone, person);
   return clone;
+}
+
+/**
+ * The automatic check for news runs at most once in a while. Tests don't
+ * wait for that: they move the last check back.
+ */
+export async function lastCheckLongAgo(clone: string): Promise<void> {
+  const file = path.join(clone, '.git', 'stayonlane', 'news.json');
+  const news = JSON.parse(await readFile(file, 'utf8')) as News;
+  news.checkedAt = '2020-01-01T00:00:00.000Z';
+  await writeFile(file, JSON.stringify(news));
 }

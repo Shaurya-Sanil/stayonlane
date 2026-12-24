@@ -8,9 +8,10 @@ import type { BoardTask } from './board.js';
 import { buildBrief, readTaskBody } from './brief.js';
 import { readProjectFile } from './hand-in.js';
 import { canAccept, canDecline, type InboxItem } from './inbox.js';
+import { repoPageUrl } from './github.js';
 import { buildInvite } from './invite.js';
-import { loadInbox } from './ops/inbox.js';
-import { loadView, type View } from './ops/view.js';
+import { recentNews } from './news.js';
+import { loadView, withTeamOnMain, type View } from './ops/view.js';
 import { findPrototypeSources, sourceKey, type PrototypeSource } from './prototype-files.js';
 import { PROTOTYPE_PAGE, newestFirst, roundEntries } from './prototypes.js';
 import { ARCHIVE_DIR, PROJECT_FILE, TASKS_DIR } from './paths.js';
@@ -18,6 +19,9 @@ import { remoteUrl, workingTree, type Repo } from './repo.js';
 import { buildReport, type Report } from './report.js';
 import type { Snapshot, SnapshotTask } from './snapshot-types.js';
 import { lanesOf } from './team.js';
+
+/** How many news lines My work lists. */
+const NEWS_SHOWN = 10;
 
 export interface SnapshotInput {
   view: View;
@@ -29,7 +33,7 @@ export interface SnapshotInput {
   inbox?: InboxItem[];
   /** Who built what (it needs a git log, so loadSnapshot reads it). */
   report?: Report | null;
-  /** The remote's URL, for the invite (local mode only). */
+  /** The remote's URL, for the invite (local mode only) and the repo's page. */
   remoteUrl?: string | null;
   /** .team/PROJECT.md as written, or null if it's missing. */
   projectText?: string | null;
@@ -47,13 +51,12 @@ export async function loadSnapshot(
   now = new Date(),
   loaded?: View,
 ): Promise<Snapshot> {
-  const view = loaded ?? (await loadView(repo));
-  // The inbox from main, not from disk: an idea proposed from the page must
-  // show up even when this folder is on a task branch.
-  const { items: inbox } = await loadInbox(repo);
+  // The team and the inbox from main, not from disk: an idea proposed from the
+  // page must show up even when this folder is on a task branch.
+  const view = await withTeamOnMain(repo, loaded ?? (await loadView(repo)));
+  const { inbox } = view;
   const report = await buildReport(repo, view.team, view.board, inbox);
-  // The invite is only for the people on the team, so the public site skips it.
-  const remote = mode === 'local' ? await remoteUrl(repo, view.team.config.settings.remote) : null;
+  const remote = await remoteUrl(repo, view.team.config.settings.remote);
   const projectText = await workingTree(repo).read(PROJECT_FILE);
   // The site only has what's merged: it copies those folders (src/site/export.ts).
   const prototypeSources = await findPrototypeSources(
@@ -139,6 +142,7 @@ export function buildSnapshot({
         : {
             members: report.members,
             outOfLane: report.outOfLane,
+            clashes: report.clashes,
             // Emails stay off the public site.
             unknownAuthors: mode === 'local' ? report.unknownAuthors : [],
             taskDates: report.taskDates,
@@ -151,8 +155,8 @@ export function buildSnapshot({
           me,
           board,
           branch,
-          state: view.state,
           now,
+          news: recentNews(view.news, now),
           inbox: view.inbox,
         })
       : null,
@@ -160,6 +164,7 @@ export function buildSnapshot({
     generatedAt: now.toISOString(),
     warnings: board.warnings,
     command: team.config.settings.command,
+    // The invite is only for the people on the team, so the public site skips it.
     invite:
       mode === 'local'
         ? buildInvite({
@@ -168,9 +173,22 @@ export function buildSnapshot({
             remoteUrl,
           })
         : null,
+    repoUrl: repoPageUrl(remoteUrl),
     about,
     stack,
     lastUpdateAt: mode === 'local' ? view.state.lastUpdateAt : null,
+    // News is about what's new to you, so the public site has none.
+    news:
+      mode === 'local'
+        ? view.news.entries
+            .slice(-NEWS_SHOWN)
+            .reverse()
+            .map(({ at, text }) => ({ at, text }))
+        : [],
+    offline:
+      mode === 'local' &&
+      view.news.offlineUntil !== null &&
+      now.getTime() < Date.parse(view.news.offlineUntil),
     prototypes: newestFirst(board.rounds).map((round) => ({
       slug: round.slug,
       title: round.title,

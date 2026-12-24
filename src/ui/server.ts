@@ -11,14 +11,16 @@
 //     and a custom header makes the browser ask us for permission first,
 //     which we never give.
 
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadBoard } from '../core/board.js';
+import { lastFetch, loadBoard } from '../core/board.js';
 import { LanesError } from '../core/errors.js';
+import { gitValue } from '../core/git.js';
+import { checkForNews } from '../core/ops/news.js';
 import {
   contentTypeOf,
   findPrototypeSources,
@@ -30,6 +32,7 @@ import { atCommit, openRepo, workingTree } from '../core/repo.js';
 import { loadSnapshot } from '../core/snapshot.js';
 import { loadTeam } from '../core/team.js';
 import { matchAction, runAction } from './actions.js';
+import type { RefreshBody } from './api-types.js';
 import { WriteQueue } from './write-queue.js';
 
 /** Where `npm run build` puts the pages. This file runs from dist/ui/ or src/ui/: both are two folders below the root. */
@@ -38,6 +41,11 @@ export const DEFAULT_PORT = 4848;
 export const TOKEN_HEADER = 'x-stayonlane-token';
 /** The biggest request body we read: forms are tiny, so 64 KB is plenty. */
 export const MAX_BODY_BYTES = 64 * 1024;
+
+/** While someone looks at the board, teammates' work is at most about this old. */
+const REFRESH_MAX_AGE_MS = 25_000;
+/** Nobody waits for this download, so a slow network gets time. */
+const REFRESH_FETCH_WAIT_MS = 20_000;
 
 export interface UiServerOptions {
   /** A folder inside the repo to show. */
@@ -127,7 +135,11 @@ async function handle(
       sendText(response, 403, 'This server only answers to 127.0.0.1 and localhost.');
       return;
     }
-    const url = new URL(request.url ?? '/', 'http://127.0.0.1');
+    // "//" at the start would read as another host's address ("//x" is
+    // "http://x/"), and "//" alone isn't an address at all, which used to give
+    // "Invalid URL". One "/" means the same page.
+    const target = (request.url ?? '/').replace(/^\/{2,}/, '/');
+    const url = new URL(target, 'http://127.0.0.1');
     if (url.pathname.startsWith('/api/')) {
       await handleApi(request, response, url, context);
       return;
@@ -166,6 +178,11 @@ async function handleApi(
     sendJson(response, 200, await snapshotOf(context));
     return;
   }
+  if (request.method === 'POST' && url.pathname === '/api/refresh') {
+    const { key } = (await readJson(request)) as RefreshBody;
+    sendJson(response, 200, await refresh(context, key));
+    return;
+  }
   const action = request.method === 'POST' ? matchAction(url.pathname) : null;
   if (action === null) {
     sendJson(response, 404, {
@@ -183,6 +200,34 @@ async function handleApi(
     return { result, snapshot: await snapshotOf(context) };
   });
   sendJson(response, 200, reply);
+}
+
+/**
+ * The page keeps itself up to date with this (docs/SPEC.md section 17.1). It
+ * downloads teammates' work if that hasn't happened for a moment, and sends
+ * the board only when something changed: building one takes far longer than
+ * looking whether any branch moved. The download runs next to the page's
+ * buttons, not in their queue, so a slow network never holds up a click.
+ */
+async function refresh(context: Context, shown: string | undefined) {
+  const repo = await openRepo(context.cwd);
+  const news = await checkForNews(repo, {
+    maxAgeMs: REFRESH_MAX_AGE_MS,
+    fetchWaitMs: REFRESH_FETCH_WAIT_MS,
+  });
+  await context.writes.idle();
+  const [refs, fetchedAt] = await Promise.all([
+    gitValue(repo.root, ['for-each-ref', '--format=%(objectname) %(refname)']),
+    lastFetch(repo),
+  ]);
+  const key = createHash('sha256')
+    .update(JSON.stringify([refs, repo.branch, news.offlineUntil !== null, news.entries.at(-1)?.n]))
+    .digest('hex');
+  return {
+    key,
+    fetchedAt: fetchedAt?.toISOString() ?? null,
+    snapshot: key === shown ? null : await snapshotOf(context),
+  };
 }
 
 async function snapshotOf(context: Context) {

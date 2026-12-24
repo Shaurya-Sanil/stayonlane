@@ -20,10 +20,13 @@ While you work:
    and add "shared: <file>" to the commit message.
 6. Commit as you go and push (`git push`), so the team sees your progress.
    Start every commit message with the task ID, e.g. `T-012: add login form`.
+7. "Team news from stayonlane" may show up by itself: tell your person what matters
+   to them. If it never does, run `{{command}} news` after each push. SAME FILE means
+   a teammate changed that file too: stop editing it, and tell your person first.
 
 When the task is finished (it does what its goal and acceptance say, and the repo's
 checks pass, if it has any):
-7. Run `{{command}} done` (it pushes and opens the pull request, or says how),
+8. Run `{{command}} done` (it pushes and opens the pull request, or says how),
    then `{{command}} update`. Show your person the update as it is, so they can
    paste it into the group chat.
    Stopping before that (blocked, or the session ends)? Commit, push, run

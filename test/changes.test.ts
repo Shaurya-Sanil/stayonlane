@@ -64,6 +64,8 @@ describe('describeTaskChanges', () => {
       entry('T-006', 'Same', 'todo'),
       entry('T-007', 'Profile', 'todo', 'riya'),
       entry('T-008', 'Old', 'done', 'riya'),
+      entry('T-009', 'Cart', 'todo', 'arjun'),
+      entry('T-010', 'Map', 'todo'),
     ]);
     expect(describeTaskChanges(before, after, riya, team)).toEqual([
       'Arjun started T-001 Login',
@@ -72,6 +74,8 @@ describe('describeTaskChanges', () => {
       'T-004 Theme is now yours',
       'T-005 Search is open again',
       'new task T-007 Profile for you',
+      'new task T-009 Cart for Arjun',
+      'new task T-010 Map (no owner yet)',
     ]);
   });
 });
@@ -150,7 +154,9 @@ describe('capLines', () => {
     const lines = Array.from({ length: 14 }, (_, i) => `line ${i}`);
     const capped = capLines(lines, 'npx stayonlane status');
     expect(capped).toHaveLength(10);
-    expect(capped[9]).toBe('...and 5 more (npx stayonlane status)');
+    // The newest lines stay: those are the ones nobody has heard yet.
+    expect(capped[0]).toBe('...5 older (npx stayonlane status)');
+    expect(capped[9]).toBe(lines.at(-1));
     expect(capLines(['a'], 'x')).toEqual(['a']);
   });
 });

@@ -7,8 +7,9 @@
 // stat, and commits in someone else's lane are "for the owner to look at".
 
 import { readTaskBody, stateLabel } from './brief.js';
-import type { Board } from './board.js';
+import { clashesOf } from './clashes.js';
 import { isShared } from './commit-check.js';
+import type { Board } from './board.js';
 import { git } from './git.js';
 import type { InboxItem } from './inbox.js';
 import { lanesForPath } from './lanes.js';
@@ -16,6 +17,7 @@ import { TEAM_FILE } from './paths.js';
 import { listRefs, type Repo } from './repo.js';
 import type {
   CommitCounts,
+  FileClash,
   MemberReport,
   OutOfLaneCommit,
   TaskCounts,
@@ -29,6 +31,7 @@ import { plainStyle, type TextStyle } from './text.js';
 // The data shapes live in snapshot-types.ts, so the web UI can use them too.
 export type {
   CommitCounts,
+  FileClash,
   MemberReport,
   OutOfLaneCommit,
   TaskCounts,
@@ -41,6 +44,8 @@ export interface Report {
   members: MemberReport[];
   /** Newest first. */
   outOfLane: OutOfLaneCommit[];
+  /** Files that unfinished work of different people changes. */
+  clashes: FileClash[];
   unknownAuthors: { email: string; commits: number }[];
   /** By task number: when each task was started and finished. */
   taskDates: TaskDates[];
@@ -116,6 +121,7 @@ export async function buildReport(
     fetchedAt: board.fetchedAt,
     members: [...members.values()],
     outOfLane,
+    clashes: clashesOf(commits, team, board),
     unknownAuthors: [...unknown]
       .map(([email, count]) => ({ email, commits: count }))
       .sort((a, b) => b.commits - a.commits || a.email.localeCompare(b.email)),

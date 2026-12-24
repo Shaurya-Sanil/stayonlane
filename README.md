@@ -92,9 +92,10 @@ Stuck anyway? [Tell us what happened](https://github.com/Shaurya-Sanil/stayonlan
 People forget to claim tasks, sync and mark things done, and then the board is wrong for everyone. Your AI doesn't forget. The AGENTS.md block that stayonlane writes tells every AI to do the bookkeeping without asking, and to tell you in a sentence or two what it did after each step:
 
 1. **When a session starts,** it syncs with the team and tells you what changed for you: "Riya finished T-004, the order page, so your T-005 can start now."
-2. It **claims your next task** (`start`), builds it inside your lane, commits with the task id, and pushes as it goes.
-3. **It needs a change in someone else's lane?** It asks that lane (`request`) instead of editing their files, and tells you.
-4. **When the task is finished,** it runs `done` (pushes and opens the pull request), then `update`, and shows you your update to paste into the group chat:
+2. **While you work,** it hears what teammates do by itself: a task finished, a request for your lane, or a warning that you and a teammate changed the same file. `join` sets this up for Claude Code, Codex (approve it once with `/hooks`) and Antigravity. Other tools check after each push. You don't need the board for this, and the board updates itself too.
+3. It **claims your next task** (`start`), builds it inside your lane, commits with the task id, and pushes as it goes.
+4. **It needs a change in someone else's lane?** It asks that lane (`request`) instead of editing their files, and tells you.
+5. **When the task is finished,** it runs `done` (pushes and opens the pull request), then `update`, and shows you your update to paste into the group chat:
 
    ```
    Riya Sharma (web), update for Campus Eats since 10:30 today:

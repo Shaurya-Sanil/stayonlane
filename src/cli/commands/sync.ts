@@ -3,6 +3,7 @@
 import { parseArgs } from 'node:util';
 import { LanesError } from '../../core/errors.js';
 import { describeMainCheck } from '../../core/git-help.js';
+import { repointAiHooks } from '../../core/ops/ai-hooks.js';
 import { repointHook } from '../../core/ops/hooks.js';
 import { syncRepo, type SyncResult } from '../../core/ops/sync.js';
 import { openRepo } from '../../core/repo.js';
@@ -21,9 +22,10 @@ export async function run(args: string[], cwd: string): Promise<void> {
   const repo = await openRepo(cwd);
   const result = await syncRepo(repo);
   const { settings } = result;
-  // If the stayonlane the commit hook runs has gone (reinstalled, npx cache
-  // cleared), point the hook at this one. Quietly: it's housekeeping.
+  // If the stayonlane that the hooks run has gone (reinstalled, npx cache
+  // cleared), point them at this one. Quietly: it's housekeeping.
   await repointHook(repo, thisCli(), settings.command).catch(() => false);
+  await repointAiHooks(repo, thisCli()).catch(() => undefined);
 
   if (result.offlineReason !== null) {
     // Nothing was synced, so this is an error (exit code 1), not a warning.
