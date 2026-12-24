@@ -2,7 +2,7 @@
 
 **Every teammate builds their own part with their own AI, and all the AIs follow the same rules.**
 
-> Status: **0.1.0, the first version for trial groups.** Tried it and got stuck? [Tell us what happened](https://github.com/Shaurya-Sanil/stayonlane/issues). Progress: [docs/PLAN.md](docs/PLAN.md).
+> Status: **0.2.0, for trial groups** ([what's new](CHANGELOG.md)). New here? Follow [the 10-minute guide](docs/TRIAL.md). Tried it and got stuck? [Tell us what happened](https://github.com/Shaurya-Sanil/stayonlane/issues). Progress: [docs/PLAN.md](docs/PLAN.md).
 
 In hackathons and group projects, one person often builds everything on their own machine with their own AI, while the rest of the team barely contributes. Even when the work is split, each teammate's AI invents its own conventions, so the pieces don't fit together.
 

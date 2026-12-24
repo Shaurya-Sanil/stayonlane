@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
+
+Everything since 0.1.0. Updating? Run `npm install -g stayonlane` again. Then a leader runs `generate` in the repo and pushes, and everyone runs `hooks install` once.
 
 **Everyone stays in sync by itself**
 
@@ -102,6 +104,15 @@ A fresh AI, shown the pages cold, couldn't read some symbols, didn't see who sho
 - **Ideas** is its own tab. Report keeps who built what.
 - **One word per idea, everywhere**, for example "Synced with the team 1h ago" with a "Sync now" button. Commit messages show as quotes, and task states as pills.
 - **Changes in someone else's lane** carry their date: the pages flag the last 7 days, and the report keeps them all.
+
+**Also in this version**
+
+- The top bar says "on stayonlane" under the project's name.
+- The hand-in report links to the repo's code, for repos on GitHub.
+- On a phone: the current page's tab stays in sight, the top bar is shorter, and page buttons sit under the text.
+- Commands on the board wrap between words, so "--lane" never breaks in two.
+- A task without an owner says "No owner yet" on every page.
+- [docs/TRIAL.md](docs/TRIAL.md) is a guide for trying it with your group, and the "I tried it" form on GitHub is for telling us how it went.
 
 ## 0.1.0 (first release, for trial groups)
 
