@@ -4,9 +4,11 @@
 //
 // Three promises:
 // - Quiet: no news, no output. The AI's context isn't filled for nothing.
-// - Quick: a check happens at most once a minute; other runs read one file.
+// - Quick: a check happens at most once a minute; other runs read one file,
+//   and after an edit ask git which files changed.
 // - Harmless: whatever goes wrong here, the AI's work goes on (exit code 0).
 
+import { possibleClashes } from '../core/early-clash.js';
 import { changeNews, checkedRecently, markRead, readNews, unreadBy } from '../core/news.js';
 import type { NewsEntry } from '../core/news.js';
 import { clipText } from '../core/text.js';
@@ -75,6 +77,15 @@ async function newsFor(tool: HookTool, input: HookInput): Promise<NewsEntry[]> {
       maxAgeMs: MAX_AGE_MS,
       fetchWaitMs: FETCH_WAIT_MS,
     });
+  } else if (input.midTask) {
+    // Two people in one file can't wait for the next check: the AI may be
+    // done by then. So compare its edits with what the last check found.
+    const possible = await possibleClashes(input.folder, news);
+    if (possible.length > 0) {
+      const { checkSameFiles } = await import('../core/ops/news.js');
+      await checkSameFiles(await openRepo(input.folder), possible);
+      news = await readNews(commonDir);
+    }
   }
   const isWorthIt = (entries: NewsEntry[]) =>
     input.midTask ? entries.some((entry) => entry.kind !== 'work') : entries.length > 0;

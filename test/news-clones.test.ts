@@ -2,9 +2,10 @@
 // did reaches each person's AI by itself, through the hook its tool runs.
 
 import { spawn } from 'node:child_process';
-import { stat } from 'node:fs/promises';
+import { readFile, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { News } from '../src/core/news.js';
 import { findCommonDir } from '../src/core/repo.js';
 import {
   CLI_PATH,
@@ -85,6 +86,48 @@ describe('news between clones', () => {
     expect(await hook(world.arjun, 'codex', 'arjun-1', 'PostToolUse')).toContain(
       'SAME FILE: you (T-002) and Riya (T-001 Signup API) both changed ui/signup.tsx.',
     );
+  });
+
+  it('warns right at the edit, without waiting for the next check or downloading', async () => {
+    // Riya's AI already knows from the last check that Arjun is changing this file.
+    await commitFile(world.arjun, 'ui/theme.css', 'body {}\n', 'T-002: theme');
+    await gitIn(world.arjun, 'push', '-q');
+    await lastCheckLongAgo(world.riya);
+    expect(await hook(world.riya, 'claude', 'riya-1')).toContain('Arjun pushed work on T-002');
+    await gitIn(world.riya, 'remote', 'set-url', 'origin', `${world.remote}-unreachable`);
+    try {
+      const checkedAt = await lastCheck(world.riya);
+      expect(await hook(world.riya, 'claude', 'riya-1', 'PostToolUse')).toBe('');
+
+      await writeRepoFile(world.riya, 'ui/theme.css', '// Riya too\n');
+      // Several edits at once: one of them tells the AI, once.
+      const answers = await Promise.all(
+        [1, 2, 3].map(() => hook(world.riya, 'claude', 'riya-1', 'PostToolUse')),
+      );
+      const [warning, ...rest] = answers.filter((answer) => answer !== '');
+      expect(warning).toContain(
+        'SAME FILE: you (T-001) and Arjun (T-002 Signup page) both changed ui/theme.css.',
+      );
+      expect(rest).toEqual([]);
+      expect(await hook(world.riya, 'claude', 'riya-1', 'PostToolUse')).toBe('');
+      // The next real check doesn't wait any longer because of this.
+      expect(await lastCheck(world.riya)).toBe(checkedAt);
+    } finally {
+      await gitIn(world.riya, 'remote', 'set-url', 'origin', world.remote);
+      await rm(path.join(world.riya, 'ui/theme.css'));
+    }
+  });
+
+  it('tells the leader which tasks clash, before they merge them', async () => {
+    const warning =
+      'BEFORE YOU MERGE: Riya (T-001 Signup API) and Arjun (T-002 Signup page) both changed ui/signup.tsx.';
+    expect(await hook(world.leader, 'claude', 'leader-1')).toContain(warning);
+    // Said once, but brief keeps saying it while it's true.
+    await lastCheckLongAgo(world.leader);
+    expect(await hook(world.leader, 'claude', 'leader-1')).toBe('');
+    expect((await cli(world.leader, 'brief')).stdout.split('BEFORE YOU MERGE')).toHaveLength(2);
+    // The two themselves get SAME FILE instead, and nobody else hears it.
+    expect((await cli(world.riya, 'brief')).stdout).not.toContain('BEFORE YOU MERGE');
   });
 
   it("tells people about others' changes, never about their own", async () => {
@@ -169,6 +212,12 @@ async function commitFile(clone: string, file: string, text: string, message: st
   await writeRepoFile(clone, file, text);
   await gitIn(clone, 'add', '-A');
   await gitIn(clone, 'commit', '-q', '-m', message);
+}
+
+/** When this clone last checked for news. */
+async function lastCheck(clone: string): Promise<string | null> {
+  const file = path.join(clone, '.git', 'stayonlane', 'news.json');
+  return (JSON.parse(await readFile(file, 'utf8')) as News).checkedAt;
 }
 
 /** What the AI reads when its tool runs our hook ("" = nothing), with line breaks. */

@@ -7,7 +7,14 @@
 
 import { loadBoard, type Board } from '../board.js';
 import { describeRoundChanges, describeTaskChanges } from '../changes.js';
-import { describeClash, yourClashes, type YourClash } from '../clashes.js';
+import {
+  describeClash,
+  describeOthersClash,
+  findSameFiles,
+  type OthersClash,
+  type SameFiles,
+  type YourClash,
+} from '../clashes.js';
 import { fetchInBackground } from '../download.js';
 import { git } from '../git.js';
 import { gitEmail } from '../identity.js';
@@ -16,6 +23,7 @@ import {
   addEntries,
   changeNews,
   checkedRecently,
+  clashKey,
   readNews,
   type News,
   type NewsEntry,
@@ -89,15 +97,41 @@ async function download(repo: Repo, news: News, options: CheckOptions): Promise<
 export async function recordChanges(repo: Repo, news: News): Promise<void> {
   const now = new Date();
   const { team, me, board, inbox } = await loadTeamNow(repo);
-  const clashes = await yourClashes(repo, team, board, me?.id ?? null);
+  const sameFiles = await findSameFiles(repo, team, board, me?.id ?? null);
+  // Only a leader merges other people's work, so only they hear about others.
+  const others = me?.role === 'leader' ? sameFiles.others : [];
   const { seen } = news;
+  const told = seen?.clashes ?? [];
   const lines = [
-    ...describeNewClashes(clashes, seen?.clashes ?? []),
+    ...describeNewClashes(sameFiles.yours, told),
+    ...describeOthersClashes(others, told),
     ...(seen === null ? [] : await describeChanges(repo, seen, { team, me, board, inbox })),
   ];
   addEntries(news, lines, now);
-  news.seen = remember(board, inbox, clashes, seen);
+  news.seen = remember(board, inbox, { ...sameFiles, others }, seen);
   news.checkedAt = now.toISOString();
+}
+
+/** How long to wait when another check is running. It may be the one that tells about it. */
+const SAME_FILE_WAIT_MS = 3_000;
+
+/**
+ * An AI just edited a file that a teammate seems to be changing too
+ * (possibleClashes): look properly right away instead of at the next check,
+ * so it hears about it before it commits. This doesn't download anything.
+ */
+export async function checkSameFiles(repo: Repo, possible: string[]): Promise<void> {
+  await changeNews(repo.commonDir, SAME_FILE_WAIT_MS, async (news) => {
+    if (news.seen === null || possible.every((key) => news.seen?.clashes.includes(key))) {
+      return; // Another edit at the same moment was first.
+    }
+    const { checkedAt } = news;
+    await recordChanges(repo, news);
+    // Nothing was downloaded, so the next real check shouldn't wait longer.
+    news.checkedAt = checkedAt;
+    // If it was no clash after all, don't look again at every edit.
+    news.seen.clashes = [...new Set([...news.seen.clashes, ...possible])];
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -273,7 +307,9 @@ function describeNewClashes(clashes: YourClash[], told: string[]): Line[] {
   return clashes
     .map((clash) => ({
       ...clash,
-      files: clash.files.filter((file) => !told.includes(clashKey(clash, file))),
+      files: clash.files.filter(
+        (file) => !told.includes(clashKey(clash.yourTask, clash.theirTask, file)),
+      ),
     }))
     .filter((clash) => clash.files.length > 0)
     .map((clash) => ({
@@ -282,13 +318,33 @@ function describeNewClashes(clashes: YourClash[], told: string[]): Line[] {
     }));
 }
 
-const clashKey = (clash: YourClash, file: string) => `${clash.yourTask} ${clash.theirTask} ${file}`;
+/** For a leader, who'd meet the conflict when merging both. */
+function describeOthersClashes(clashes: OthersClash[], told: string[]): Line[] {
+  return clashes
+    .map((clash) => ({
+      ...clash,
+      files: clash.files.filter((file) => !told.includes(othersKey(clash, file))),
+    }))
+    .filter((clash) => clash.files.length > 0)
+    .map((clash) => ({
+      text: `BEFORE YOU MERGE: ${describeOthersClash(clash)}. Let them agree first how it fits together`,
+      kind: 'merge',
+    }));
+}
+
+const othersKey = ({ tasks: [first, second] }: OthersClash, file: string) =>
+  clashKey(first.id, second.id, file);
 
 const commitKey = (at: Date | null, subject: string | null) =>
   at === null ? null : `${at.toISOString()} ${subject ?? ''}`;
 
 /** What the next check compares with. */
-function remember(board: Board, inbox: InboxItem[], clashes: YourClash[], seen: Seen | null): Seen {
+function remember(
+  board: Board,
+  inbox: InboxItem[],
+  { yours, others, theirFiles }: SameFiles,
+  seen: Seen | null,
+): Seen {
   // A clash you were told about stays "told" while both tasks are open, even
   // if it's gone for a moment (you're on another branch): no repeats.
   const open = new Set(
@@ -312,8 +368,12 @@ function remember(board: Board, inbox: InboxItem[], clashes: YourClash[], seen: 
     clashes: [
       ...new Set([
         ...stillOpen,
-        ...clashes.flatMap((clash) => clash.files.map((file) => clashKey(clash, file))),
+        ...yours.flatMap(({ yourTask, theirTask, files }) =>
+          files.map((file) => clashKey(yourTask, theirTask, file)),
+        ),
+        ...others.flatMap((clash) => clash.files.map((file) => othersKey(clash, file))),
       ]),
     ],
+    theirFiles,
   };
 }

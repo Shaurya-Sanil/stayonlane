@@ -6,7 +6,7 @@
 
 import type { Board, BoardTask } from './board.js';
 import { capLines } from './changes.js';
-import { describeClash, type YourClash } from './clashes.js';
+import { describeClash, describeOthersClash, type OthersClash, type YourClash } from './clashes.js';
 import { laneHome } from './generate.js';
 import { canAccept, type InboxItem } from './inbox.js';
 import { ARCHIVE_DIR, CONTRACTS_DIR, RULES_FILE, TASKS_DIR } from './paths.js';
@@ -38,9 +38,14 @@ export interface BriefInput {
   news?: string[];
   /** Files your task and a teammate's both change (./clashes.ts). */
   clashes?: YourClash[];
+  /** Files two teammates both change; only a leader is told, since they merge. */
+  othersClashes?: OthersClash[];
   /** The ideas inbox; only the items you can accept are counted. */
   inbox?: InboxItem[];
 }
+
+/** How many pairs of teammates in one file brief shows a leader. */
+const MAX_OTHERS_CLASHES = 3;
 
 /** How many picked directions brief shows: the newest rounds' picks. */
 const MAX_DIRECTIONS = 2;
@@ -56,6 +61,7 @@ export function buildBrief({
   now,
   news = [],
   clashes = [],
+  othersClashes = [],
   inbox = [],
 }: BriefInput): BriefData {
   const command = team.config.settings.command;
@@ -125,6 +131,10 @@ export function buildBrief({
     fetchNote: fetchNote(board.fetchedAt, now, command),
     changes: capLines(news, `${command} status`),
     sameFiles: clashes.map(describeClash),
+    beforeMerging:
+      me.role === 'leader'
+        ? othersClashes.slice(0, MAX_OTHERS_CLASHES).map(describeOthersClash)
+        : [],
     inbox: inbox.filter((item) => canAccept(team, me, item)).length,
     // From main, like the board: a pick made after your task began still counts.
     directions: directions(team, me, board.rounds),
@@ -362,6 +372,13 @@ function briefParts(data: BriefData): Part[] {
     parts.push({
       lines: data.sameFiles.map(
         (clash) => `SAME FILE: ${clash}. Agree who changes it before you edit it more.`,
+      ),
+    });
+  }
+  if (data.beforeMerging.length > 0) {
+    parts.push({
+      lines: data.beforeMerging.map(
+        (clash) => `BEFORE YOU MERGE: ${clash}. Let them agree first how it fits together.`,
       ),
     });
   }

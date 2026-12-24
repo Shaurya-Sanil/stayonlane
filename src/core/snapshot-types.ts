@@ -60,6 +60,8 @@ export interface BriefData {
   changes: string[];
   /** "you (T-014) and Riya (T-012 Login page) both changed src/api.ts" */
   sameFiles: string[];
+  /** For leaders: "Riya (T-012 Login page) and Arjun (T-013 Navbar) both changed src/api.ts" */
+  beforeMerging: string[];
   /** Inbox items you can accept (you lead, or own their lane). */
   inbox: number;
   /** Prototypes the team picked to follow, newest round first, at most 2 (SPEC section 16). */

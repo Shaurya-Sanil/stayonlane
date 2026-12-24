@@ -3,7 +3,7 @@
 import { parseArgs } from 'node:util';
 import { buildBrief, renderBrief } from '../../core/brief.js';
 import { budgetFor } from '../../core/budgets.js';
-import { yourClashes } from '../../core/clashes.js';
+import { findSameFiles } from '../../core/clashes.js';
 import { recentNews } from '../../core/news.js';
 import { loadView, requireMe } from '../../core/ops/view.js';
 import { openRepo } from '../../core/repo.js';
@@ -24,6 +24,7 @@ export async function run(args: string[], cwd: string): Promise<void> {
   const view = await loadView(repo);
   const me = requireMe(view);
   const now = new Date();
+  const sameFiles = await findSameFiles(repo, view.team, view.board, me.id);
   const data = buildBrief({
     team: view.team,
     me,
@@ -31,7 +32,8 @@ export async function run(args: string[], cwd: string): Promise<void> {
     branch: repo.branch,
     now,
     news: recentNews(view.news, now),
-    clashes: await yourClashes(repo, view.team, view.board, me.id),
+    clashes: sameFiles.yours,
+    othersClashes: sameFiles.others,
     inbox: view.inbox,
   });
 

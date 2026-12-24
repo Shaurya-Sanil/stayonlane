@@ -24,11 +24,13 @@ export interface NewsEntry {
 
 /**
  * clash: you and a teammate changed the same file.
+ * merge: for a leader, two teammates changed the same file. Nothing to stop
+ * editing, but good to know before merging both.
  * change: something started, finished, was added or decided.
  * work: a teammate pushed more commits on their task. Nice to know, but not
  * worth interrupting an AI for: it waits for the next prompt.
  */
-export type NewsKind = 'clash' | 'change' | 'work';
+export type NewsKind = 'clash' | 'merge' | 'change' | 'work';
 
 /** The board as it was at the last check: what the next check compares with. */
 export interface Seen {
@@ -36,8 +38,18 @@ export interface Seen {
   tasks: { id: string; owner: string | null; state: TaskState; lastCommit: string | null }[];
   rounds: { slug: string; picked: string | null }[];
   inbox: string[];
-  /** Same-file warnings already given, so each is said once. */
+  /** Same-file warnings already given (clashKey), so each is said once. */
   clashes: string[];
+  /**
+   * Per unfinished task of a teammate, the files it changes: what the quick
+   * look after an edit compares with. An older version didn't save it.
+   */
+  theirFiles?: Record<string, string[]>;
+}
+
+/** Names one file that two tasks both change. */
+export function clashKey(task: string, otherTask: string, file: string): string {
+  return `${task} ${otherTask} ${file}`;
 }
 
 export interface News {

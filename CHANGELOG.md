@@ -8,7 +8,9 @@ Teammates' work now reaches the board and each person's AI without anyone pressi
 
 - **The board updates itself** while it's open: a teammate's push shows up within about half a minute. The page never says "just now" when a download failed.
 - **Your AI hears it too, with or without the board.** `join` sets up Claude Code, Codex and Antigravity to check for team news when you send a prompt and while they work. The settings are yours only and git ignores them. Already joined? Run `hooks install` once. Codex asks you to approve the hook: type `/hooks`.
-- **Same-file warning for the AIs:** when you and a teammate change the same file, both AIs are told, even before you commit, and brief says so.
+- **Same-file warning for the AIs:** when you and a teammate change the same file, both AIs are told, and brief says so. If your teammate's change is already known here, your AI hears it right after its edit, before it commits.
+- **Leaders are warned before they merge** two tasks that change the same file.
+- New-task news says who the task is for.
 - `news` prints what's new since you last heard. AIs in other tools run it after each push (run `generate` to update AGENTS.md).
 - `sync` no longer forgets news you haven't seen when you run it twice.
 

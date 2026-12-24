@@ -77,7 +77,9 @@ function describeTask(
   const who = task.owner === undefined ? 'someone' : displayName(team, task.owner);
 
   if (before === undefined) {
-    return after.state === 'done' ? null : `new task ${name}${mine ? ' for you' : ''}`;
+    // Whose it is, so an AI passing it on doesn't have to guess.
+    const whose = task.owner === undefined ? '(no owner yet)' : `for ${mine ? 'you' : who}`;
+    return after.state === 'done' ? null : `new task ${name} ${whose}`;
   }
   if (before.state !== after.state) {
     switch (after.state) {
@@ -86,7 +88,7 @@ function describeTask(
       case 'in-review':
         return `${name} is in review (${who})`;
       case 'done': {
-        // Who finished it, so an AI passing it on doesn't have to guess.
+        // Who finished it, for the same reason.
         const notes = [
           ...(task.owner === undefined ? [] : [who]),
           ...unblocked(board, task.id, me),

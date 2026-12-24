@@ -394,7 +394,7 @@ News from your team: RULES.md (Naming); new task T-015 for you
 Next: commit as "T-012: <what>"; when finished run `npx stayonlane done`.
 ```
 
-How the current task is chosen: the task named by the current `lanes/<id>-*` branch; otherwise your only in-progress task; otherwise a list of your todo tasks with `Fix: npx stayonlane start T-013`. When you have no tasks, it lists the unassigned tasks in your lanes. "News from your team" is what changed in the last 24 hours, from the news log (§17), so `brief` needs no network. When your task and a teammate's both change a file, a `SAME FILE:` line says so, and it's never cut (§17.3).
+How the current task is chosen: the task named by the current `lanes/<id>-*` branch; otherwise your only in-progress task; otherwise a list of your todo tasks with `Fix: npx stayonlane start T-013`. When you have no tasks, it lists the unassigned tasks in your lanes. "News from your team" is what changed in the last 24 hours, from the news log (§17), so `brief` needs no network. When your task and a teammate's both change a file, a `SAME FILE:` line says so, and it's never cut. A leader also gets a `BEFORE YOU MERGE:` line when two teammates' tasks do (§17.3).
 
 ### 6.3 Later phases (specified in detail when each phase starts)
 
@@ -1241,7 +1241,7 @@ Teammates' work reaches the board and each person's AI without anyone pressing "
 - **Each reader remembers how far it has read:** the terminal (`sync` and `news`), and every AI session. One reader never uses up news another hasn't heard. A new AI session goes on where the last reader stopped. The log keeps the last 50 lines and 20 readers.
 - **What it reports:**
   - changed rules, contracts, lanes, members and settings, and prototype picks;
-  - tasks added, started, in review, done or given to someone else;
+  - tasks added (and for whom), started, in review, done or given to someone else;
   - ideas and requests that you can decide;
   - more commits pushed on a teammate's task;
   - same-file warnings (§17.3).
@@ -1272,7 +1272,7 @@ While the page is visible, it sends `POST /api/refresh` every 10 seconds. The se
 - **The tool may ask first.** Codex runs a new hook only once you approve it (`/hooks`). Antigravity needs the folder to be trusted.
 - **Quiet, quick, harmless:**
   - no news, no output;
-  - a check at most once a minute, and other runs read one small file (about 35 ms on top of starting Node);
+  - a check at most once a minute, and other runs read one small file and, after an edit, ask git which files changed (@@MS@@);
   - in the middle of a task only what matters now goes through, and "Riya pushed more work" waits for the next prompt;
   - whatever goes wrong, it exits 0 and the AI goes on.
 - **Helpers don't count.** A subagent gets nothing, because it would use up the news and tell nobody.
@@ -1284,3 +1284,7 @@ While the page is visible, it sends `POST /api/refresh` every 10 seconds. The se
 ### 17.3 Two people in one file
 
 When unfinished tasks of two people change the same file, both AIs hear it: `SAME FILE: you (T-014) and Riya (T-012 Login page) both changed src/api.ts`. It counts commits on task branches (by task id) and, for you, edits you haven't committed yet. Shared files and `.team/` don't count. It's said once per file, and `brief` repeats it while it's true. The AI is told to stop editing that file and tell its person.
+
+**Right at the edit, not at the next check.** An AI can edit, commit and push within the minute between two checks (the first trial with four AIs showed it). So each check also saves which files teammates' unfinished tasks change. After every edit or command of an AI, its hook compares that list with what `git status` says you changed. Only when a file is on both does it look properly, without downloading anything. What this can't see is work your teammate hasn't pushed, or pushed since the last check: that's found at the next check.
+
+**The leader hears it too, before merging:** `BEFORE YOU MERGE: Riya (T-012 Login page) and Arjun (T-013 Navbar) both changed src/api.ts`. Leaders merge other people's work, so they'd be the one to meet the conflict. Both the news and the leader's `brief` say it (at most 3 pairs there). Members don't hear about clashes between others.
