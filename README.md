@@ -61,7 +61,7 @@ stayonlane ui               # the team's board in your browser
 
 On the board, **Getting your group going** shows who the group is still waiting for, until everyone has joined and started a task. Someone who opens the board before joining can pick themselves there too ("Which one are you?").
 
-![The board while a group sets up: Getting your group going, with team set up and the work planned, everyone joins 1 of 3 (waiting for Arjun Mehta and Riya Sharma, with Copy the invite), and everyone with work starts a task 0 of 2](https://raw.githubusercontent.com/Shaurya-Sanil/stayonlane/main/docs/screenshots/setup.png)
+![The board while a group sets up: Getting your group going, with team set up and the work planned, everyone joins 1 of 4 (waiting for Arjun Mehta, Meera Iyer and Riya Sharma, with Copy the invite), and everyone with work starts a task 0 of 4](https://raw.githubusercontent.com/Shaurya-Sanil/stayonlane/main/docs/screenshots/setup.png)
 
 Then each person builds their part. Open your AI in the repo and say **"work on my part"**: it reads AGENTS.md and keeps the records for you ([how](#your-ai-keeps-the-records)). The same steps by hand:
 
@@ -108,7 +108,7 @@ People forget to claim tasks, sync and mark things done, and then the board is w
 
 The team's decisions stay with people: your AI won't assign tasks, add tasks, accept ideas, change members or lanes, or merge pull requests unless you ask it to. On the board, My work shows your update and Team shows everyone's from the last 24 hours, with **Copy all** for one group summary.
 
-![The Team page: each member's lane and current task, then Updates, last 24 hours: Arjun Mehta finished the Menu and Orders APIs and waits on Riya's order page, and Riya Sharma finished the menu page and is on the order page, with Copy all](https://raw.githubusercontent.com/Shaurya-Sanil/stayonlane/main/docs/screenshots/updates.png)
+![The Team page: each member's lane and current task, then Updates, last 24 hours: Arjun Mehta is on the Orders API, Kabir Rao finished the colours and buttons, and Riya Sharma is on the cart page and waits on Arjun, with Copy all](https://raw.githubusercontent.com/Shaurya-Sanil/stayonlane/main/docs/screenshots/updates.png)
 
 ## Plan the work with your AI
 
@@ -217,7 +217,7 @@ The same board, easier to read, in your browser:
 stayonlane ui               # opens http://127.0.0.1:4848 (only this computer can reach it); Ctrl+C stops it
 ```
 
-![The Lanes page for a demo team: a Needs attention list (someone changed a file in another person's lane, a task with no commits for 4 days, 2 ideas waiting for a decision, an empty lane), a Your next step card with its button, a key to the shapes, and each lane drawn as a line of tasks with its status in words](https://raw.githubusercontent.com/Shaurya-Sanil/stayonlane/main/docs/screenshots/lanes.png)
+![The Lanes page for a demo team: a Needs attention list (two tasks change the same file, a task with no commits for 4 days, 2 ideas and requests waiting for a decision, a finished task waiting for review), a Your next step card with its button, a key to the shapes, and each lane drawn as a line of tasks with its status in words](https://raw.githubusercontent.com/Shaurya-Sanil/stayonlane/main/docs/screenshots/lanes.png)
 
 - **Lanes** (the home page) answers "what's happening, and what do I do?" first:
   - **Needs attention:** what's wrong, one sentence each, and who should act, with a button. For example "Login API has had no commits for 4 days. Check in with Arjun Mehta." When nothing is wrong, it says so.
