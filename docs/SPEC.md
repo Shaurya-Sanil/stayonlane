@@ -1272,7 +1272,7 @@ While the page is visible, it sends `POST /api/refresh` every 10 seconds. The se
 - **The tool may ask first.** Codex runs a new hook only once you approve it (`/hooks`). Antigravity needs the folder to be trusted.
 - **Quiet, quick, harmless:**
   - no news, no output;
-  - a check at most once a minute, and other runs read one small file and, after an edit, ask git which files changed (@@MS@@);
+  - a check at most once a minute, and other runs read one small file and, after an edit, ask git which files changed (about 50 ms);
   - in the middle of a task only what matters now goes through, and "Riya pushed more work" waits for the next prompt;
   - whatever goes wrong, it exits 0 and the AI goes on.
 - **Helpers don't count.** A subagent gets nothing, because it would use up the news and tell nobody.
