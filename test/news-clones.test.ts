@@ -139,6 +139,8 @@ describe('news between clones', () => {
     expect(riya).toContain('- new task T-003 Logout for you');
     expect(riya).toContain('- Arjun sent a new request for lane api: "Send the user id too"');
 
+    // On a fast computer the leader's sync was under 5 seconds ago, and news reuses that check.
+    await lastCheckLongAgo(world.leader);
     const leader = (await cli(world.leader, 'news')).stdout;
     expect(leader).toContain('Arjun sent a new request');
     expect(leader).not.toContain('T-003');
