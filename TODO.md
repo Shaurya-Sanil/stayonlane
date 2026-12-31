@@ -20,6 +20,6 @@ I'm Shaurya (shaurya) on the stayonlane team, and you're my AI. We use stayonlan
 ```
 
 - Next: T-071 Finish Phase 10: docs and the package test. README, TRIAL.md, CHANGELOG and the package test describe and cover the new start, TODO.md and the checks.
-- Then: T-072 Freedom on your own part
-- Done: T-001, T-002, T-003, T-004, T-005, T-006, T-007, T-008, T-009, T-010, T-011, T-012, T-013, T-014, T-015, T-016, T-017, T-018, T-019, T-020, T-021, T-022, T-023, T-024, T-025, T-026, T-027, T-028, T-029, T-030, T-031, T-032, T-033, T-034, T-035, T-036, T-037, T-038, T-039, T-040, T-041, T-043, T-044, T-045, T-046, T-047, T-048, T-051, T-052, T-053, T-054, T-055, T-056, T-057, T-058, T-059, T-060, T-061, T-066, T-067, T-068, T-069, T-070
+- Then: T-073 Ask and answer: Yes, No or Let's talk
+- Done: T-001, T-002, T-003, T-004, T-005, T-006, T-007, T-008, T-009, T-010, T-011, T-012, T-013, T-014, T-015, T-016, T-017, T-018, T-019, T-020, T-021, T-022, T-023, T-024, T-025, T-026, T-027, T-028, T-029, T-030, T-031, T-032, T-033, T-034, T-035, T-036, T-037, T-038, T-039, T-040, T-041, T-043, T-044, T-045, T-046, T-047, T-048, T-051, T-052, T-053, T-054, T-055, T-056, T-057, T-058, T-059, T-060, T-061, T-066, T-067, T-068, T-069, T-070, T-072
 <!-- stayonlane:end -->
