@@ -169,6 +169,7 @@ describe('TODO.md', () => {
   it('only links GitHub, the same from every clone', () => {
     expect(todoGithubPath('git@github.com:campus/campus-eats.git')).toBe(GITHUB);
     expect(todoGithubPath('https://riya:secret@github.com/campus/campus-eats')).toBe(GITHUB);
+    expect(todoGithubPath('https://github.com/Campus/Campus-Eats.git')).toBe(GITHUB);
     expect(todoGithubPath('git@gitlab.com:campus/menu.git')).toBeNull();
     expect(todoGithubPath(null)).toBeNull();
   });

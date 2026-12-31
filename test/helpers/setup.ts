@@ -20,5 +20,7 @@ process.env.GIT_TERMINAL_PROMPT = '0';
 // pipe, so they get plain text: unless something (a CI setting, or a test
 // runner) sets FORCE_COLOR. Color tests set it themselves (test/color.test.ts).
 delete process.env.FORCE_COLOR;
+// New teams run "npx stayonlane", whatever version (a beta, say) is being tested.
+process.env.STAYONLANE_COMMAND = 'npx stayonlane';
 delete process.env.NO_COLOR;
 delete process.env.NODE_DISABLE_COLORS;

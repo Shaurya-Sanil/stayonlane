@@ -104,7 +104,7 @@ describe('the workflow file', () => {
     const file = await gitIn(world.remote, 'show', 'main:.github/workflows/stayonlane.yml');
     expect(file).toContain("    branches: ['lanes/**', 'main']");
     expect(file).toContain('  contents: write');
-    expect(file).toMatch(/- run: npx --yes stayonlane@\d+\.\d+ ci/);
+    expect(file).toMatch(/- run: npx --yes stayonlane@(\d+\.\d+|beta) ci/);
   });
 
   it('builds stayonlane first when the team runs it from its own checkout', () => {
@@ -117,6 +117,9 @@ describe('the workflow file', () => {
     );
     expect(workflowText({ ...DEFAULT_SETTINGS, size: 'quick' }, '0.3.1')).toContain(
       'stayonlane@0.3 ci',
+    );
+    expect(workflowText({ ...DEFAULT_SETTINGS, size: 'quick' }, '0.3.0-beta.0')).toContain(
+      'stayonlane@beta ci',
     );
   });
 });

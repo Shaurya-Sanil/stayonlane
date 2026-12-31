@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0-beta.0
+
+A beta, for trying Phase 10 before it's released: `npx stayonlane@beta init`. A plain install still gets 0.2.0. A team set up with the beta runs `npx stayonlane@beta` everywhere, so the whole group (and GitHub's check) uses the same beta.
+
+- **Project size:** `init` asks quick, normal or careful. It sets how big tasks are and how much each one is checked; `brief` says it on a Checks line, so a small site isn't tested like a bank.
+- **A start nobody waits on:** the leader's AI fills the plan and builds the skeleton first (`plan --idea` works without a terminal). No first task may wait on someone else's.
+- **TODO.md:** each person's tasks and the one prompt for their AI, kept up to date by every team change.
+- **`invite`:** one message per person, linking to their part of TODO.md.
+- **Checks on push:** a generated GitHub workflow runs `ci` on every push: lanes, team files, a clean merge, the build. A finished task that passes is merged into main by itself; `done` opens no pull request.
+
 ## 0.2.0
 
 Everything since 0.1.0. Updating? Run `npm install -g stayonlane` again. Then a leader runs `generate` in the repo and pushes, and everyone runs `hooks install` once.

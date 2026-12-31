@@ -13,6 +13,7 @@ import {
 import { workingTree, type Repo } from '../repo.js';
 import { commitTeamChange, type TeamChangeOutcome } from '../team-commit.js';
 import { SIZE_PURPOSE, type ProjectSize } from '../size.js';
+import { newTeamCommand } from '../version.js';
 import { DEFAULT_SETTINGS, checkMemberId } from '../team.js';
 import { fillTemplate } from '../templates.js';
 import { stringifyYaml, yamlInline } from '../yaml-io.js';
@@ -113,7 +114,7 @@ function teamFileText(project: string, shared: string[], options: InitOptions): 
     '  # A task in progress with no commit for this long shows as quiet in status (6h suits a hackathon)',
     '  quietAfter: 3d',
     '  # How generated files tell AIs to run stayonlane',
-    `  command: ${yamlInline(DEFAULT_SETTINGS.command)}`,
+    `  command: ${yamlInline(newTeamCommand())}`,
     '  # AI tools your group uses. claude, gemini and antigravity get their own files; the rest read AGENTS.md',
     `  agents: ${yamlInline(options.agents)}`,
     `  # How big the project is: quick (${SIZE_PURPOSE.quick}), normal (${SIZE_PURPOSE.normal}),`,

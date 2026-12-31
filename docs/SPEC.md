@@ -1436,7 +1436,7 @@ jobs:
 
 - `permissions: contents: write` lets the run push its merge to main. A workflow's `permissions` key adjusts the repository's default token, which is read-only for new repositories (GitHub's docs, checked 2026-12-31). No setting and no GitHub Pro are needed: GitHub's own auto-merge and branch protection need Pro on private repositories, so `ci` merges by itself instead.
 - One concurrency group per branch: a newer push to a branch replaces an older one waiting. Merges from two branches at once are handled by retrying the push (below), because one group for all branches would cancel waiting runs.
-- `stayonlane@<major.minor>` is the installed version. A team whose `settings.command` isn't `npx ...` (like this repo's `node dist/cli/main.js`) gets `npm ci`, `npm run build` and `<command> ci` instead.
+- `stayonlane@<major.minor>` is the installed version (a beta: `stayonlane@beta`, npm's tag for the newest beta; a team set up by a beta also gets `command: npx stayonlane@beta`, since plain npx finds the last real release). A team whose `settings.command` isn't `npx ...` (like this repo's `node dist/cli/main.js`) gets `npm ci`, `npm run build` and `<command> ci` instead.
 - Pushes made by the run itself don't start the workflow again (GitHub's docs), so a merge can't loop.
 
 **`ci` on a task branch** (`GITHUB_REF_NAME`, or the current branch when run by hand):
