@@ -1,6 +1,7 @@
 // The board that opens by itself (docs/SPEC.md section 19.3), with the real
 // background process, but no browser window (STAYONLANE_BROWSER=server).
 
+import { spawn } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openRepo } from '../src/core/repo.js';
 import { ensureBoard, findBoard, stopBoard } from '../src/ui/board-process.js';
@@ -38,5 +39,18 @@ describe('the background board', () => {
     const stopped = await runCli(world.leader, 'ui', '--stop');
     expect(stopped.stdout).toBe('Stopped the board.\n');
     await expect.poll(() => findBoard(repo), { timeout: 5_000 }).toBeNull();
+  });
+
+  it('really ends when it is stopped, instead of staying in memory', async () => {
+    const repo = await openRepo(world.leader);
+    const args = ['ui', '--no-open', '--background', '--folder', world.leader];
+    const program = spawn(process.execPath, [CLI_PATH, ...args], { stdio: 'ignore' });
+    try {
+      await expect.poll(() => findBoard(repo), { timeout: 30_000 }).not.toBeNull();
+      await stopBoard(repo);
+      await expect.poll(() => program.exitCode, { timeout: 15_000 }).toBe(0);
+    } finally {
+      program.kill();
+    }
   });
 });

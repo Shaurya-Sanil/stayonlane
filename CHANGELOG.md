@@ -8,6 +8,7 @@ Step 3 of the simpler stayonlane.
 - **The answer comes back by itself.** The AI of the person who asked hears it, with the reason or the task to start, and it pops up on their board.
 - **`request "<what>"` asks for something new.** It replaces `propose`, which still works.
 - **`inbox talk <item> "<what about>"`** is new: neither yes nor no yet.
+- **Fixed:** a board stopped with `ui --stop` really ends. It used to stay in memory for up to 8 hours.
 
 ## 0.3.0-beta.2
 
