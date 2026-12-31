@@ -100,12 +100,8 @@ afterAll(async () => {
 describe('propose, request, inbox', () => {
   it('tells everyone the AGENTS.md way to ask, instead of editing', async () => {
     const result = await gitIn(world.leader, 'show', 'main:AGENTS.md');
-    expect(result).toContain(
-      'Run `npx stayonlane request <lane> "<what>"` yourself, and tell your person.',
-    );
-    expect(result).toContain(
-      'run `npx stayonlane propose "<what>"` yourself, and tell your person.',
-    );
+    expect(result).toContain('offer to ask: `npx stayonlane request <lane> "<what>"`.');
+    expect(result).toContain('run `npx stayonlane propose "<what>"` and tell your person.');
   });
 
   it('starts empty, with how to add something', async () => {
