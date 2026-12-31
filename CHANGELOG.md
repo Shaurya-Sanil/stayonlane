@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.0-beta.4
 
-Step 4 of the simpler stayonlane.
+Step 4 of the simpler stayonlane. Try it with `npx stayonlane@beta init`. A plain install still gets 0.2.0.
 
 - **Say "share it".** Your AI answers each requirement of the task, honestly. What's missing shows on everyone's board.
 - **One branch per person,** `lanes/<you>`, for everything you build. No more branch per task.
