@@ -3,7 +3,7 @@ id: T-070
 title: Three-person run, timed, and fixes
 lane: tooling
 owner: shaurya
-status: in-progress
+status: done
 depends_on: [T-069]
 ---
 Goal: Shaurya runs the new flow himself, with his two GitHub accounts, on a small site from an empty repo, using the 0.3.0 beta; it is timed against the 2 hours of 25 Dec, what goes wrong is fixed, and the flow page gets the real times.
