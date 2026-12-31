@@ -119,8 +119,8 @@ describe('commitTeamChange', () => {
     const repo = await openRepo(world.leader);
     const outcome = await commitTeamChange(repo, MAIN, writeFileChange('.team/a.txt', 'x\n'));
 
-    expect(outcome).toMatchObject({ kind: 'pull-request', branch: 'lanes/team-write-file' });
-    expect(await gitIn(world.remote, 'show', 'lanes/team-write-file:.team/a.txt')).toBe('x');
+    expect(outcome).toMatchObject({ kind: 'pull-request', branch: 'team/write-file' });
+    expect(await gitIn(world.remote, 'show', 'team/write-file:.team/a.txt')).toBe('x');
     // Main did not move, locally or on the remote.
     expect(await gitIn(world.leader, 'rev-parse', 'main')).toBe(before);
     expect(await gitIn(world.remote, 'rev-parse', 'main')).toBe(before);

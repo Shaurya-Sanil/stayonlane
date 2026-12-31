@@ -34,8 +34,8 @@ export async function askForReport(repo: Repo): Promise<Team> {
 export async function reportRequest(repo: Repo): Promise<string> {
   const { team, me } = await loadTeamAndMe(repo);
   requireLeader(team, me, 'create the project report');
-  // The same facts the public site may show: no emails in them.
-  const snapshot = await loadSnapshot(repo, 'site');
+  // Facts everyone may read: no emails in them.
+  const snapshot = await loadSnapshot(repo, 'report');
   return fillTemplate('report-request.md', {
     project: team.config.project,
     command: team.config.settings.command,

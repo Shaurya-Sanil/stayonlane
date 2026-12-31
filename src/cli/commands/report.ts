@@ -100,9 +100,9 @@ async function projectReport(repo: Repo, step: string): Promise<void> {
   );
 }
 
-/** The hand-in report. It reads the snapshot the public site shows: no emails in it. */
+/** The hand-in report: from a snapshot without emails. */
 async function handInText(repo: Repo): Promise<string> {
-  const snapshot = await loadSnapshot(repo, 'site');
+  const snapshot = await loadSnapshot(repo, 'report');
   return renderHandIn(handIn(snapshot), snapshot.command);
 }
 

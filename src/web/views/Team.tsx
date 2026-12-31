@@ -8,7 +8,6 @@ import { activeTasks, count, countByState, initials, latestActivity } from '../l
 import { LaneChip, LastCommit, TaskLink } from '../components/bits.js';
 import { AddMemberDialog } from '../components/Forms.js';
 import { InviteDialog } from '../components/Setup.js';
-import { TeamUpdatesSection } from '../components/Updates.js';
 
 interface Props {
   snapshot: Snapshot;
@@ -121,8 +120,6 @@ export function Team({ snapshot, onOpen }: Props) {
           })}
         </ul>
       </section>
-
-      <TeamUpdatesSection snapshot={snapshot} />
 
       <p className="muted">
         Which lane each person owns, and the files everyone shares, are on the{' '}

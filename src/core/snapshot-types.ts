@@ -4,6 +4,8 @@
 // file must never import anything: an import would pull Node-only code
 // (git, files) into the type check of the web page. Types only, no values.
 
+import type { Requirement } from './requirements.js';
+
 /** What the team sees. "in-review" = done on its branch, waiting for the PR to merge. */
 export type TaskState = 'todo' | 'in-progress' | 'in-review' | 'done';
 
@@ -40,25 +42,13 @@ export interface CurrentTask extends TaskRef {
 }
 
 /** One person's working context: what `brief` prints, as data. */
-/** A picked prototype that every AI follows (docs/SPEC.md section 16). */
-export interface Direction {
-  round: string;
-  title: string;
-  member: string;
-  /** Their display name, or "your" when it's your own prototype. */
-  name: string;
-  /** "prototypes/first-look/riya/" */
-  folder: string;
-  why: string | null;
-}
-
 export interface BriefData {
   me: { id: string; name: string };
   lanes: string[];
   branch: string | null;
   /** The task you're working on, if there is one. */
   current: CurrentTask | null;
-  /** Your tasks to choose from, when you aren't on one. */
+  /** Your tasks to choose from; when you're on one, only the others you've started. */
   yourTasks: TaskRef[];
   /** Unassigned tasks in your lanes, when you have none. */
   freeTasks: TaskRef[];
@@ -83,8 +73,6 @@ export interface BriefData {
   questions: { text: string; how: string }[];
   /** What you asked your AI for on the board, not done yet (docs/SPEC.md section 19.3). */
   asks: string[];
-  /** Prototypes the team picked to follow, newest round first, at most 2 (SPEC section 16). */
-  directions: Direction[];
   next: string;
   /** settings.command, e.g. "npx stayonlane". */
   command: string;
@@ -119,7 +107,8 @@ export interface SnapshotTask {
   /** Where the task's file lives, e.g. ".team/tasks/T-012-login.md". */
   file: string;
   goal: string | null;
-  acceptance: string[];
+  /** What it must do, and how `done` said each point was met. */
+  requirements: Requirement[];
   dependsOn: string[];
   contracts: string[];
   /** The newest commit on the task branch (ISO time), or null without a branch. */
@@ -155,9 +144,9 @@ export interface SnapshotInboxItem {
   details: string;
   /** Someone who decides wants to talk about it first (section 21.2). */
   talk: { by: string; note: string } | null;
-  /** You may turn it into a task (always false on the site). */
+  /** You may turn it into a task (always false in the report). */
   canAccept: boolean;
-  /** You may remove it (always false on the site). */
+  /** You may remove it (always false in the report). */
   canDecline: boolean;
 }
 
@@ -223,7 +212,7 @@ export interface SnapshotReport {
   outOfLane: OutOfLaneCommit[];
   /** Files that unfinished work of different people changes, by path. */
   clashes: FileClash[];
-  /** Emails no member has, with their commit counts (empty on the public site). */
+  /** Emails no member has, with their commit counts (empty in the report). */
   unknownAuthors: { email: string; commits: number }[];
   /** By task number: when each task was started and finished. */
   taskDates: TaskDates[];
@@ -254,17 +243,17 @@ export interface SnapshotProgress {
 /**
  * Everything one page of the web UI shows, as plain JSON.
  * `local`: served by `stayonlane ui` on your computer, with you and your brief.
- * `site`: exported by `stayonlane site` for everyone to read; no "you".
+ * `report`: what the project report is made from; no "you", because everyone may read it.
  */
 export interface Snapshot {
   version: 1;
   project: string;
-  mode: 'local' | 'site';
-  /** You, if your git email is linked to a member (always null on the site). */
+  mode: 'local' | 'report';
+  /** You, if your git email is linked to a member (always null in the report). */
   me: { id: string; name: string; role: Role } | null;
-  /** The branch this folder is on (null on the site). */
+  /** The branch this folder is on (null in the report). */
   branch: string | null;
-  /** Never contains emails: the site is public. */
+  /** Never contains emails. */
   members: SnapshotMember[];
   lanes: SnapshotLane[];
   shared: string[];
@@ -276,7 +265,7 @@ export interface Snapshot {
   inbox: SnapshotInboxItem[];
   /** Who built what, from git (null if it couldn't be read). */
   report: SnapshotReport | null;
-  /** Your brief (null on the site, or if you haven't joined). */
+  /** Your brief (null in the report, or if you haven't joined). */
   brief: BriefData | null;
   /** When teammates' work was last downloaded (ISO time), or null if never. */
   fetchedAt: string | null;
@@ -285,9 +274,9 @@ export interface Snapshot {
   warnings: string[];
   /** How to run stayonlane here, e.g. "npx stayonlane", for "Same as:" hints. */
   command: string;
-  /** What to send each person so they can join (null on the site). */
+  /** What to send each person so they can join (null in the report). */
   invite: SnapshotInvite | null;
-  /** Where the team is in its start (docs/SPEC.md section 19); null on the site. */
+  /** Where the team is in its start (docs/SPEC.md section 19); null in the report. */
   start: 'plan' | 'skeleton' | 'push' | 'ready' | null;
   /** The plan that waits for the leader's OK, for leaders only. */
   plan: SnapshotPlan | null;
@@ -295,56 +284,18 @@ export interface Snapshot {
   written: string | null;
   /** The leader pressed "Create the report", and their AI hasn't saved it yet. */
   reportAsked: boolean;
+  /** GitHub's check merges finished work by itself (else a leader does, from a pull request). */
+  autoMerge: boolean;
   /** The repo's page on GitHub, for the hand-in report, or null for other hosts. */
   repoUrl: string | null;
   /** What we're building: the text under PROJECT.md's title, or null if it's still empty. */
   about: string | null;
   /** The lines under PROJECT.md's "## Stack" heading, e.g. ["React, Express"]. */
   stack: string[];
-  /**
-   * When you last ran `update` on this computer (ISO time), so My work's
-   * update starts from there. Null if never, and always on the site.
-   */
-  lastUpdateAt: string | null;
-  /** What teammates did, newest first (docs/SPEC.md section 17). Empty on the site. */
+  /** What teammates did, newest first (docs/SPEC.md section 17). Empty in the report. */
   news: { at: string; text: string; kind: NewsKind }[];
   /** The last automatic download failed, so teammates' work may be older than it looks. */
   offline: boolean;
-  /** Prototype rounds, newest first (docs/SPEC.md section 16). */
-  prototypes: SnapshotRound[];
-}
-
-/** Where one person's prototype is, from their task's state. */
-export type PrototypeState = 'no-task' | 'todo' | 'building' | 'in-review' | 'merged';
-
-export interface SnapshotRound {
-  slug: string;
-  title: string;
-  /** What to try, as the leader wrote it (may be empty). */
-  brief: string;
-  started: string | null;
-  /** Whose prototype is the team's direction, or null. */
-  picked: string | null;
-  why: string | null;
-  /** One per member, in the round's order. */
-  prototypes: SnapshotPrototype[];
-}
-
-export interface SnapshotPrototype {
-  member: string;
-  taskId: string | null;
-  state: PrototypeState;
-  /** "prototypes/first-look/riya" */
-  folder: string;
-  /**
-   * Where the page shows it from: main once merged, the task branch while
-   * it's in review (ui only). Null: there's no index.html to show yet.
-   */
-  shownFrom: 'main' | 'branch' | null;
-  /** The page to open, relative to the board: "prototypes/first-look/riya/index.html". */
-  page: string | null;
-  /** Their note.md (what they tried and why), or null. */
-  note: string | null;
 }
 
 /** See src/core/ops/invite.ts: the same messages `stayonlane invite` prints. */

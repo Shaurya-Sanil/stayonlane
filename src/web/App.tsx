@@ -17,7 +17,6 @@ import { HandInPage } from './views/HandIn.js';
 import { Ideas } from './views/Ideas.js';
 import { Lanes } from './views/Lanes.js';
 import { MyWork } from './views/MyWork.js';
-import { Prototypes } from './views/Prototypes.js';
 import { Report } from './views/Report.js';
 import { Team } from './views/Team.js';
 
@@ -46,10 +45,9 @@ export function App() {
 
 function Shell({ snapshot }: { snapshot: Snapshot }) {
   const [route, navigate] = useRoute();
-  // A page this snapshot doesn't have (My work on the public site) shows the lanes.
+  // A page this snapshot doesn't have shows the lanes.
   // The hand-in report has no tab of its own, but every snapshot has it.
-  const known =
-    route.page === 'hand-in' || pagesFor(snapshot).some((tab) => tab.page === route.page);
+  const known = route.page === 'hand-in' || pagesFor().some((tab) => tab.page === route.page);
   const page = known ? route.page : 'lanes';
   // Task details open over whichever page you're on.
   const openTask = useCallback((taskId: string) => navigate({ page, taskId }), [navigate, page]);
@@ -67,7 +65,6 @@ function Shell({ snapshot }: { snapshot: Snapshot }) {
         {page === 'board' && <Board snapshot={snapshot} onOpen={openTask} />}
         {page === 'work' && <MyWork snapshot={snapshot} onOpen={openTask} />}
         {page === 'ideas' && <Ideas snapshot={snapshot} />}
-        {page === 'prototypes' && <Prototypes snapshot={snapshot} />}
         {page === 'team' && <Team snapshot={snapshot} onOpen={openTask} />}
         {page === 'report' && <Report snapshot={snapshot} onOpen={openTask} />}
         {/* An old link to a report nobody has created shows the Report page instead. */}

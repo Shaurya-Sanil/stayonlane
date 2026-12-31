@@ -121,7 +121,7 @@ describe('something of your own', () => {
     // Riya was already at it by hand, before anyone made a task.
     await writeRepoFile(world.riya, 'src/landing/Gallery.tsx', 'export {};\n');
     const out = await cli(world.riya, 'start', 'Photo gallery');
-    expect(out).toContain('Started T-001 Photo gallery on branch lanes/T-001-photo-gallery.');
+    expect(out).toContain('Started T-001 Photo gallery on branch lanes/riya.');
     expect(await gitIn(world.riya, 'status', '--porcelain', '-uall')).toContain('Gallery.tsx');
     const task = await gitIn(world.remote, 'show', 'main:.team/tasks/T-001-photo-gallery.md');
     expect(task).toContain('lane: landing\nowner: riya');

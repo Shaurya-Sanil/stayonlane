@@ -1,21 +1,25 @@
 // `stayonlane ci`: what GitHub runs on every push (docs/SPEC.md section 18.6).
 //
-// On a task branch it checks the work against the team's rules (lanes, the
-// .team/ folder, a clean merge), builds it, and, once `done` has run, merges
-// it into main by itself. On main it keeps TODO.md up to date. Nobody runs
-// this by hand: the workflow file does.
+// On someone's branch it checks the work against the team's rules (lanes, the
+// .team/ folder, a clean merge), builds it, and, once `done` has run, puts it
+// on main by itself as one commit (section 22.4). On main it keeps TODO.md up
+// to date. Nobody runs this by hand: the workflow file does.
 
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { branchMember } from '../branches.js';
 import { askOwnerFix, laneViolations, violationLines } from '../commit-check.js';
+import { fetchRefs } from '../download.js';
 import { git, gitValue, runProgram, type ProgramResult } from '../git.js';
-import { isTaskBranch } from '../git-help.js';
+import { mergeConflicts } from '../git-help.js';
 import { ARCHIVE_DIR, TASKS_DIR, TEAM_FILE, TODO_FILE } from '../paths.js';
+import { SHARED_FROM } from '../report.js';
 import { atCommit, preload, remoteUrl, resolveRef, type Repo } from '../repo.js';
+import { requirementsOf } from '../requirements.js';
 import { runsTests } from '../size.js';
 import { parseTask, type Task } from '../tasks.js';
 import { buildCommit, fetchMain, pushCommit, type CommitShape } from '../team-commit.js';
-import { displayName, loadTeam, type Settings, type Team } from '../team.js';
+import { displayName, loadTeam, type Member, type Settings, type Team } from '../team.js';
 import { readMainTasks, todoFileText, todoGithubPath } from '../todo.js';
 import { WORKFLOW_FILE } from '../workflow.js';
 import { mainTarget } from './shared.js';
@@ -73,127 +77,149 @@ export async function runCi(repo: Repo, options: CiOptions): Promise<CiResult> {
   if (branch === settings.mainBranch) {
     return refreshTodoOnMain(repo, team, main, shape);
   }
-  if (!isTaskBranch(branch)) {
+  const memberId = branchMember(branch);
+  if (branch === null || memberId === null) {
     return passed(
       [],
-      `Nothing to check on ${branch ?? 'this commit'}: stayonlane checks task branches and ${settings.mainBranch}.`,
+      `Nothing to check on ${branch ?? 'this commit'}: stayonlane checks each person's own branch (lanes/<name>) and ${settings.mainBranch}.`,
     );
   }
-  return checkTaskBranch(repo, team, main, branch, options, shape);
-}
-
-// ---------------------------------------------------------------------------
-// A task branch
-
-async function checkTaskBranch(
-  repo: Repo,
-  team: Team,
-  main: string,
-  branch: string,
-  options: CiOptions,
-  shape: CommitShape,
-): Promise<CiResult> {
-  const { settings } = team.config;
-  const fileName = `${branch.slice('lanes/'.length)}.md`;
-  const head = atCommit(repo, 'HEAD');
-  const open = await head.read(`${TASKS_DIR}/${fileName}`);
-  const archived = await head.read(`${ARCHIVE_DIR}/${fileName}`);
-  if (open === null && archived === null) {
+  const member = team.members.find(({ id }) => id === memberId);
+  if (member === undefined) {
     return failed(
       [
         {
           ok: false,
-          text: `${branch} has no task file (${TASKS_DIR}/${fileName}).`,
-          fix: `${settings.command} start <task>   (makes the branch and its task file)`,
+          text: `${branch} belongs to nobody: there's no team member "${memberId}".`,
+          fix: `${settings.command} start <task>   (puts your work on your own branch)`,
         },
       ],
       'Not checked.',
     );
   }
-  const task = parseTask(open ?? archived ?? '', `${TASKS_DIR}/${fileName}`);
-  const finished = archived !== null;
+  return checkBranch(repo, team, main, { member, branch }, options, shape);
+}
 
-  const checks = await quickChecks(repo, team, main, task, fileName);
-  if (checks.some((check) => check.ok === false)) {
-    return failed(checks, `${task.id} isn't merged: fix what failed, commit and push.`);
+// ---------------------------------------------------------------------------
+// Someone's branch
+
+interface Work {
+  member: Member;
+  branch: string;
+}
+
+async function checkBranch(
+  repo: Repo,
+  team: Team,
+  main: string,
+  work: Work,
+  options: CiOptions,
+  shape: CommitShape,
+): Promise<CiResult> {
+  const { settings } = team.config;
+  const { member } = work;
+  let finished = await finishedTasks(repo, main, member.id);
+  if (finished.length === 0 && options.onGithub) {
+    // A push right after a share: GitHub's own commit has since linked the
+    // branch to main. Without it, work that's already on main looks new.
+    const tip = `refs/remotes/${settings.remote}/${work.branch}`;
+    await fetchRefs(repo, [settings.remote]);
+    await git(repo.root, ['merge', '--ff-only', '--quiet', tip], { allowFailure: true });
+    finished = await finishedTasks(repo, main, member.id);
   }
 
+  const checks = await quickChecks(repo, team, main, member.id);
+  const notShared = `${member.name}'s work isn't merged`;
+  if (checks.some((check) => check.ok === false)) {
+    return failed(checks, `${notShared}: fix what failed, commit and push.`);
+  }
   const build = await buildProject(repo, settings, options);
   checks.push(...build.checks);
   if (build.checks.some((check) => check.ok === false)) {
-    return failed(checks, `${task.id} isn't merged: fix the build, commit and push.`, build.log);
+    return failed(checks, `${notShared}: fix the build, commit and push.`, build.log);
   }
-  if (!finished) {
+  if (finished.length === 0) {
     return passed(checks, 'Checked: all good. It merges when you run done.', build.log);
   }
   if (settings.merge === 'leader') {
     return passed(checks, 'Passed. A leader merges the pull request.', build.log);
   }
-  const outcome = await mergeIntoMain(repo, team, main, task, shape);
+  const outcome = await shareOnMain(repo, team, main, work, finished, shape);
   return outcome.ok
     ? passed(checks, outcome.text, build.log)
     : failed(
         [...checks, { ok: false, text: outcome.text, fix: outcome.fix }],
-        `${task.id} isn't merged.`,
+        `${notShared}.`,
         build.log,
       );
 }
 
+/** The tasks this branch marks done that main doesn't have like that yet. */
+async function finishedTasks(repo: Repo, main: string, memberId: string): Promise<Task[]> {
+  const files = (await changedFiles(repo, main)).filter((file) =>
+    file.startsWith(`${ARCHIVE_DIR}/`),
+  );
+  const head = atCommit(repo, 'HEAD');
+  const tasks: Task[] = [];
+  for (const file of files) {
+    const text = await head.read(file);
+    if (text === null || text === (await atCommit(repo, main).read(file))) {
+      continue;
+    }
+    const task = parseTask(text, file);
+    if (task.owner === memberId) {
+      tasks.push(task);
+    }
+  }
+  return tasks;
+}
+
 /**
  * The quick checks (SPEC 18.6 step 3), also run by `done` before it pushes:
- * the files are in the owner's lanes, .team/ only has this task's file
+ * the files are in the person's lanes, .team/ only has their own tasks
  * changed, and the branch merges into main cleanly.
  */
 export async function quickChecks(
   repo: Repo,
   team: Team,
   main: string,
-  task: Task,
-  fileName: string,
+  memberId: string,
 ): Promise<CiCheck[]> {
   const { settings } = team.config;
   const mainRef = `${settings.remote}/${settings.mainBranch}`;
+  const name = displayName(team, memberId);
   const files = await changedFiles(repo, main);
   const checks: CiCheck[] = [];
 
-  if (task.owner === undefined) {
-    checks.push({
-      ok: false,
-      text: `${task.id} has no owner.`,
-      fix: `${settings.command} start ${task.id}`,
-    });
-  } else {
-    const outside = laneViolations(team, task.owner, files);
-    const first = outside[0];
-    checks.push(
-      first === undefined
-        ? {
-            ok: true,
-            text: `every file is in ${displayName(team, task.owner)}'s lanes, shared, or in no lane.`,
-          }
-        : {
-            ok: false,
-            text: [
-              `${task.id} changes files in someone else's lane:`,
-              ...violationLines(team, outside),
-            ].join('\n'),
-            fix: `git checkout ${mainRef} -- ${outside.map((v) => v.file).join(' ')} && git commit -m "${task.id}: leave ${first.lane.id} to its owner"   (${askOwnerFix(settings.command, first.lane)})`,
-          },
-    );
-  }
-
-  const own = new Set([`${TASKS_DIR}/${fileName}`, `${ARCHIVE_DIR}/${fileName}`]);
-  const notOurs = files.filter(
-    (file) =>
-      (file.startsWith('.team/') && !own.has(file)) || file === TODO_FILE || file === WORKFLOW_FILE,
-  );
+  const outside = laneViolations(team, memberId, files);
+  const first = outside[0];
   checks.push(
-    notOurs.length === 0
-      ? { ok: true, text: `in .team/, only ${task.id}'s own task file changed.` }
+    first === undefined
+      ? { ok: true, text: `every file is in ${name}'s lanes, shared, or in no lane.` }
       : {
           ok: false,
-          text: `${task.id} changes ${notOurs.join(', ')}, which only team changes do.`,
-          fix: `git checkout ${mainRef} -- ${notOurs.join(' ')} && git commit -m "${task.id}: leave the team files alone"   (to change them: ${settings.command} propose "<what>")`,
+          text: [
+            `${name}'s branch changes files in someone else's lane:`,
+            ...violationLines(team, outside),
+          ].join('\n'),
+          fix: `git checkout ${mainRef} -- ${outside.map((v) => v.file).join(' ')} && git commit -m "<task>: leave ${first.lane.id} to its owner"   (${askOwnerFix(settings.command, first.lane)})`,
+        },
+  );
+
+  const notOurs: string[] = [];
+  for (const file of files) {
+    const team = file.startsWith('.team/') || file === TODO_FILE || file === WORKFLOW_FILE;
+    if (team && (await taskOwner(repo, file)) !== memberId) {
+      notOurs.push(file);
+    }
+  }
+  checks.push(
+    notOurs.length === 0
+      ? { ok: true, text: `in .team/, only ${name}'s own tasks changed.` }
+      : {
+          ok: false,
+          text: `${name}'s branch changes ${notOurs.join(', ')}, which only team changes do.`,
+          fix: `git checkout ${mainRef} -- ${notOurs.join(' ')} && git commit -m "<task>: leave the team files alone"   (to change them: ${settings.command} request "<what>")`,
         },
   );
 
@@ -206,10 +232,27 @@ export async function quickChecks(
         : {
             ok: false,
             text: `it would conflict with ${settings.mainBranch} in ${conflicts.join(', ')}.`,
-            fix: `git pull ${settings.remote} ${settings.mainBranch}, fix those files, commit and push`,
+            fix: `git merge ${mainRef}, fix those files, commit and push`,
           },
   );
   return checks;
+}
+
+/** Whose task this file is, on this branch (its open copy or its archived one); null for any other file. */
+async function taskOwner(repo: Repo, file: string): Promise<string | null> {
+  return (await taskOnBranch(repo, file))?.owner ?? null;
+}
+
+async function taskOnBranch(repo: Repo, file: string): Promise<Task | null> {
+  const folder = path.posix.dirname(file);
+  if (folder !== TASKS_DIR && folder !== ARCHIVE_DIR) {
+    return null;
+  }
+  const head = atCommit(repo, 'HEAD');
+  const name = path.posix.basename(file);
+  const text =
+    (await head.read(`${ARCHIVE_DIR}/${name}`)) ?? (await head.read(`${TASKS_DIR}/${name}`));
+  return text === null ? null : parseTask(text, file);
 }
 
 /** The build (SPEC 18.6 step 4): npm ci and npm run build, and npm test for bigger projects. */
@@ -271,51 +314,55 @@ function runNpm(args: string[], cwd: string): Promise<ProgramResult> {
 }
 
 /**
- * Merges the task branch into main with --no-ff, with TODO.md refreshed in the
- * same commit, and pushes. If main moved meanwhile, it starts again from the
- * new main, up to MAX_PUSHES times.
+ * Puts the person's work on main as one commit in their name, with TODO.md
+ * refreshed in it, and pushes. If main moved meanwhile, it starts again from
+ * the new main, up to MAX_PUSHES times.
  */
-async function mergeIntoMain(
+async function shareOnMain(
   repo: Repo,
   team: Team,
   firstMain: string,
-  task: Task,
+  work: Work,
+  tasks: Task[],
   shape: CommitShape,
 ): Promise<{ ok: boolean; text: string; fix?: string }> {
   const { settings } = team.config;
   const url = await remoteUrl(repo, settings.remote);
   const head = await gitValue(repo.root, ['rev-parse', 'HEAD']);
+  const env = { ...shape.env, ...(await authorOf(repo, head)) };
   let main = firstMain;
   for (let attempt = 1; attempt <= MAX_PUSHES; attempt++) {
-    const tree = await mergedTree(repo, main);
+    const tree = await mergedTree(repo, main, head);
     if (tree === null) {
       return {
         ok: false,
-        text: `${settings.mainBranch} changed, and now it conflicts with ${task.id}.`,
-        fix: `git pull ${settings.remote} ${settings.mainBranch}, fix the conflicts, commit and push`,
+        text: `${settings.mainBranch} changed, and now it conflicts with ${work.member.name}'s work.`,
+        fix: `git pull --no-rebase ${settings.remote} ${settings.mainBranch}, fix the conflicts, commit and push`,
       };
     }
     const todo = await todoFor(repo, team, tree, url);
-    const commit = await buildCommit(repo, main, todo, `Merge ${task.id}: ${task.title}`, {
-      ...shape,
+    const commit = await buildCommit(repo, main, todo, shareMessage(tasks, head), {
+      env,
       startTree: tree,
-      parents: [main, head],
+      parents: [main],
     });
     if (commit === null) {
       break;
     }
     const push = await pushCommit(repo, settings.remote, commit, settings.mainBranch);
     if (push.result === 'ok') {
-      return { ok: true, text: `Merged ${task.id} into ${settings.mainBranch}.` };
+      await linkToMain(repo, settings, work.branch, head, commit, shape);
+      const ids = tasks.map(({ id }) => id).join(' and ');
+      return { ok: true, text: `Put ${ids} on ${settings.mainBranch} as one commit.` };
     }
     if (push.result === 'offline' || (push.result === 'declined' && attempt === MAX_PUSHES)) {
       return {
         ok: false,
-        text: `couldn't push the merge to ${settings.mainBranch} (${push.reason}).`,
+        text: `couldn't push it to ${settings.mainBranch} (${push.reason}).`,
         fix: 'check that the workflow has "permissions: contents: write", then run the job again',
       };
     }
-    // Someone else's merge got there first: start again from the new main.
+    // Someone else's work got there first: start again from the new main.
     await fetchMain(repo, mainTarget(settings));
     main = (await mainCommit(repo, settings)) ?? main;
   }
@@ -324,6 +371,74 @@ async function mergeIntoMain(
     text: `${settings.mainBranch} kept changing while merging (tried ${MAX_PUSHES} times).`,
     fix: 'run the job again on GitHub (Actions, then "Re-run jobs")',
   };
+}
+
+/** The commit is theirs, not the bot's: git (and GitHub's graphs) should say who built it. */
+async function authorOf(repo: Repo, head: string): Promise<Record<string, string>> {
+  const author = await gitValue(repo.root, ['log', '-1', '--format=%an%x00%ae', head]);
+  const [name = '', email = ''] = author.split('\0');
+  return { GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: email };
+}
+
+/**
+ * "T-001: Home page", then how each requirement was met. The last line says
+ * which commit on their branch it was made from, so the report can tell that
+ * the work there is the same work (src/core/report.ts).
+ */
+function shareMessage(tasks: Task[], head: string): string {
+  const ids = tasks.map(({ id }) => id).join(', ');
+  const titles = tasks.map(({ title }) => title).join('; ');
+  const answers = tasks
+    .flatMap(({ body }) => requirementsOf(body))
+    .flatMap(({ text, answer }) =>
+      answer === null ? [] : [`- ${text}: ${answer.met ? '' : 'missing, '}${answer.text}`],
+    );
+  return [
+    `${ids}: ${titles}`,
+    '',
+    ...(answers.length > 0 ? [...answers, ''] : []),
+    `${SHARED_FROM} ${head}`,
+  ].join('\n');
+}
+
+/**
+ * Tells git that the branch and main have the same work now, with a merge
+ * commit on the branch. Without it, git would see the one new commit on main
+ * as someone else's changes to the same lines, and the next share would
+ * conflict with this one. Whatever they pushed meanwhile stays on top. If it
+ * fails, their work is on main all the same, so it's not an error.
+ */
+async function linkToMain(
+  repo: Repo,
+  settings: Settings,
+  branch: string,
+  shared: string,
+  onMain: string,
+  shape: CommitShape,
+): Promise<void> {
+  for (let attempt = 1; attempt <= MAX_PUSHES; attempt++) {
+    await fetchRefs(repo, [settings.remote]);
+    const tip = (await resolveRef(repo, `refs/remotes/${settings.remote}/${branch}`)) ?? shared;
+    const tree =
+      tip === shared
+        ? await gitValue(repo.root, ['rev-parse', `${onMain}^{tree}`])
+        : await mergedTree(repo, tip, onMain, shared);
+    if (tree === null) {
+      return; // Their newer work touches the same lines as a teammate's: they sort it out.
+    }
+    const commit = await buildCommit(repo, tip, new Map(), `Bring in ${settings.mainBranch}`, {
+      ...shape,
+      startTree: tree,
+      parents: [tip, onMain],
+    });
+    if (commit === null) {
+      return;
+    }
+    const push = await pushCommit(repo, settings.remote, commit, branch);
+    if (push.result !== 'behind') {
+      return;
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -409,28 +524,25 @@ async function changedFiles(repo: Repo, main: string): Promise<string[]> {
   return stdout.split('\0').filter((file) => file !== '');
 }
 
-/** Files that would conflict when merging HEAD into main; null when git can't tell. */
-async function mergeConflicts(repo: Repo, main: string): Promise<string[] | null> {
+/** The tree of `ours` merged with `theirs`, or null if they conflict. `base`: what they have in common, if git can't know. */
+async function mergedTree(
+  repo: Repo,
+  ours: string,
+  theirs: string,
+  base?: string,
+): Promise<string | null> {
   const merge = await git(
     repo.root,
-    ['merge-tree', '--write-tree', '--name-only', '--no-messages', '-z', main, 'HEAD'],
+    [
+      'merge-tree',
+      '--write-tree',
+      ...(base === undefined ? [] : [`--merge-base=${base}`]),
+      '-z',
+      ours,
+      theirs,
+    ],
     { allowFailure: true },
   );
-  if (merge.code === 0) {
-    return [];
-  }
-  if (merge.code === 1) {
-    const [, ...files] = merge.stdout.split('\0');
-    return files.filter((file) => file !== '');
-  }
-  return null;
-}
-
-/** The tree of main merged with HEAD, or null if they conflict. */
-async function mergedTree(repo: Repo, main: string): Promise<string | null> {
-  const merge = await git(repo.root, ['merge-tree', '--write-tree', '-z', main, 'HEAD'], {
-    allowFailure: true,
-  });
   return merge.code === 0 ? (merge.stdout.split('\0')[0] ?? '').trim() : null;
 }
 

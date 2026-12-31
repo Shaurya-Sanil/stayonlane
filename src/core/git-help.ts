@@ -7,7 +7,6 @@ import { LanesError } from './errors.js';
 import { git } from './git.js';
 import { listRefs, type Repo } from './repo.js';
 import type { Settings } from './team.js';
-import { taskIdFromName } from './tasks.js';
 
 // ---------------------------------------------------------------------------
 // Something git started and is waiting for you to finish
@@ -103,7 +102,7 @@ async function exists(file: string): Promise<boolean> {
 }
 
 // ---------------------------------------------------------------------------
-// Your task branch and main
+// Your branch and main
 
 export interface MainCheck {
   /** How main is called, e.g. "origin/main". */
@@ -114,21 +113,32 @@ export interface MainCheck {
   conflicts: string[] | null;
 }
 
-/** Is this a task branch ("lanes/T-012-login-page"), not main or a team-change branch? */
-export function isTaskBranch(branch: string | null): branch is string {
-  return (
-    branch !== null &&
-    branch.startsWith('lanes/') &&
-    !branch.startsWith('lanes/team-') &&
-    taskIdFromName(branch) !== null
+/**
+ * Files that would conflict if `source` were merged into what you're on; null
+ * when this git is too old to tell. `git merge-tree --write-tree` (git 2.38+)
+ * does the merge in memory only, so nothing changes.
+ */
+export async function mergeConflicts(repo: Repo, source: string): Promise<string[] | null> {
+  const merge = await git(
+    repo.root,
+    ['merge-tree', '--write-tree', '--name-only', '--no-messages', '-z', 'HEAD', source],
+    { allowFailure: true },
   );
+  if (merge.code === 0) {
+    return [];
+  }
+  if (merge.code === 1) {
+    // "<tree>\0<file>\0<file>\0": the merged tree's id, then each file once.
+    const [, ...files] = merge.stdout.split('\0');
+    return files.filter((file) => file !== '');
+  }
+  return null;
 }
 
 /**
  * How your branch stands against main, as last downloaded. Main moving on is
  * normal; this says whether merging it would conflict, and in which files, so
- * you can sort it out before the pull request does. It changes nothing: `git
- * merge-tree --write-tree` (git 2.38+) does the merge in memory only.
+ * you can sort it out before the pull request does. It changes nothing.
  */
 export async function compareWithMain(repo: Repo, settings: Settings): Promise<MainCheck | null> {
   const remoteRef = `refs/remotes/${settings.remote}/${settings.mainBranch}`;
@@ -150,21 +160,7 @@ export async function compareWithMain(repo: Repo, settings: Settings): Promise<M
   if (behind === 0) {
     return { main, behind, conflicts: [] };
   }
-  const merge = await git(
-    repo.root,
-    ['merge-tree', '--write-tree', '--name-only', '--no-messages', '-z', 'HEAD', ref.oid],
-    { allowFailure: true },
-  );
-  if (merge.code === 0) {
-    return { main, behind, conflicts: [] };
-  }
-  if (merge.code === 1) {
-    // "<tree>\0<file>\0<file>\0": the merged tree's id, then each file once.
-    const [, ...files] = merge.stdout.split('\0');
-    return { main, behind, conflicts: files.filter((file) => file !== '') };
-  }
-  // An older git doesn't know --write-tree: skip the check.
-  return { main, behind, conflicts: null };
+  return { main, behind, conflicts: await mergeConflicts(repo, ref.oid) };
 }
 
 /**
@@ -181,7 +177,7 @@ export function describeMainCheck(
   }
   const commits = `${check.main} has ${check.behind} new commit${check.behind === 1 ? '' : 's'}`;
   if (check.conflicts === null) {
-    return { note: `${commits} since your branch started.`, warning: null };
+    return { note: `${commits} that your branch doesn't have yet.`, warning: null };
   }
   if (check.conflicts.length === 0) {
     return { note: `${commits}; your branch merges cleanly (nothing to do).`, warning: null };

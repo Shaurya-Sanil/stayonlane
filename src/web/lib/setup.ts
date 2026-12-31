@@ -24,7 +24,7 @@ export interface SetupStep {
   title: string;
   /** What's left and who does it, one sentence. A command is in backticks. Null when done. */
   detail: string | null;
-  /** The one thing to click. Null when done, and on the public site. */
+  /** The one thing to click. Null when done. */
   action: SetupAction | null;
 }
 
@@ -61,7 +61,7 @@ const PLAN_PROMPT =
 
 /**
  * The starting code, before anyone is invited: joining an empty repo leaves a
- * teammate with nothing to do. Not on the public site, which can't tell.
+ * teammate with nothing to do.
  */
 function skeletonStep(snapshot: Snapshot): SetupStep[] {
   if (snapshot.start === null) {

@@ -13,17 +13,13 @@ interface Props {
   snapshot: Snapshot;
 }
 
-/**
- * The pages, from daily to occasional. "My work" needs a "you", so the
- * public site doesn't have it.
- */
-export function pagesFor(snapshot: Snapshot): { page: Page; label: string }[] {
+/** The pages, from daily to occasional. */
+export function pagesFor(): { page: Page; label: string }[] {
   return [
     { page: 'lanes', label: 'Lanes' },
-    ...(snapshot.mode === 'local' ? [{ page: 'work' as const, label: 'My work' }] : []),
+    { page: 'work', label: 'My work' },
     { page: 'board', label: 'Board' },
     { page: 'ideas', label: 'Ideas' },
-    { page: 'prototypes', label: 'Prototypes' },
     { page: 'team', label: 'Team' },
     { page: 'report', label: 'Report' },
   ];
@@ -42,10 +38,9 @@ export function Header({ snapshot, page }: Props & { page: Page }) {
           <span className="project">{snapshot.project}</span>
           <span className="tool-name">on stayonlane</span>
         </span>
-        {snapshot.mode === 'site' && <span className="read-only">Read-only</span>}
       </div>
       <nav ref={tabsRef} className={`tabs${edges}`} aria-label="Pages">
-        {pagesFor(snapshot).map((tab) => (
+        {pagesFor().map((tab) => (
           <a
             key={tab.page}
             href={`#/${tab.page}`}
@@ -121,11 +116,6 @@ function useTabScroll(ref: RefObject<HTMLElement | null>, page: Page): string {
 function Freshness({ snapshot }: Props) {
   const { run, running } = useActions();
   const now = new Date();
-  if (snapshot.mode === 'site') {
-    return (
-      <p className="freshness">Snapshot from {new Date(snapshot.generatedAt).toLocaleString()}</p>
-    );
-  }
   const sync: ActionRequest = { kind: 'sync' };
   // "Synced" is the word the button and the command use too.
   const age =

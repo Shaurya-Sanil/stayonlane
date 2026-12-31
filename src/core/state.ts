@@ -7,8 +7,6 @@ import path from 'node:path';
 import type { Repo } from './repo.js';
 
 export interface LocalState {
-  /** When `update` last ran here (ISO time), or null if never. The next update starts there. */
-  lastUpdateAt: string | null;
   /** What the leader wants changed in the plan, typed on the board, until the AI has it. */
   planNote: string | null;
   /** `plan review` waits for the leader's answer until this time (ISO), or null. */
@@ -20,7 +18,6 @@ export interface LocalState {
 }
 
 const EMPTY_STATE: LocalState = {
-  lastUpdateAt: null,
   planNote: null,
   reviewUntil: null,
   reportAskedAt: null,
@@ -39,7 +36,6 @@ export async function readState(repo: Repo): Promise<LocalState> {
       unknown
     >;
     return {
-      lastUpdateAt: time(raw.lastUpdateAt),
       planNote: typeof raw.planNote === 'string' ? raw.planNote : null,
       reviewUntil: time(raw.reviewUntil),
       reportAskedAt: time(raw.reportAskedAt),

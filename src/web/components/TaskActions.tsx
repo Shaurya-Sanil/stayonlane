@@ -1,5 +1,5 @@
 // What you can do with a task, at the top of its details: Start (or switch
-// back to it), Done, and for leaders, Assign. A button only shows when its
+// back to it), Share it, and for leaders, Assign. A button only shows when its
 // command would work (src/web/lib/actions.ts).
 
 import { useState } from 'react';
@@ -13,6 +13,7 @@ import {
   startKind,
   type ActionRequest,
 } from '../lib/actions.js';
+import { memberBranch } from '../../core/branches.js';
 import { memberName } from '../lib/board-view.js';
 import { useActions } from './Actions.js';
 import { PathCode, SameAs } from './bits.js';
@@ -41,18 +42,19 @@ export function TaskActions({ snapshot, task }: Props) {
 
 function StartAction({ snapshot, task, kind }: Props & { kind: 'start' | 'switch' }) {
   const request: ActionRequest = { kind: 'start', taskId: task.id };
-  // The branch start uses: the task's file name, without .md (core's start.ts).
-  const branch = task.branch ?? `lanes/${(task.file.split('/').pop() ?? '').replace(/\.md$/, '')}`;
+  const branch = memberBranch(snapshot.me?.id ?? '');
   return (
     <div className="action">
       <p>
-        {kind === 'start' ? 'Claims it for you and switches' : 'Switches'} this folder to branch{' '}
-        <PathCode path={branch} />. Your editor will show that branch's files, and uncommitted
-        changes come along.
+        {kind === 'start'
+          ? 'Claims it for you, on your own branch'
+          : 'Switches this folder to your own branch'}{' '}
+        <PathCode path={branch} />, with everyone&apos;s latest work in it. Uncommitted changes come
+        along.
       </p>
       <ActionButton
         request={request}
-        label={kind === 'start' ? `Start ${task.id}` : 'Switch to its branch'}
+        label={kind === 'start' ? `Start ${task.id}` : 'Switch to your branch'}
         primary
       />
       <SameAs command={sameAs(snapshot.command, request)} />
@@ -60,14 +62,49 @@ function StartAction({ snapshot, task, kind }: Props & { kind: 'start' | 'switch
   );
 }
 
+/** Share it: every requirement gets an answer first, so "done" means something. */
 function DoneAction({ snapshot, task }: Props) {
-  const request: ActionRequest = { kind: 'done', taskId: task.id };
+  const [answers, setAnswers] = useState(() =>
+    task.requirements.map(({ answer }) => ({
+      met: answer?.met ?? false,
+      text: answer?.text ?? '',
+    })),
+  );
+  const change = (index: number, answer: { met?: boolean; text?: string }) =>
+    setAnswers(answers.map((old, i) => (i === index ? { ...old, ...answer } : old)));
+  const request: ActionRequest = { kind: 'done', taskId: task.id, body: { answers } };
+  const unsaid = answers.some(({ met, text }) => !met && text.trim() === '');
   return (
     <div className="action">
       <p>
-        Marks it done, pushes the branch and gives you the pull request. Commit all your work first.
+        {task.requirements.length > 0 && 'Tick what works. '}
+        {snapshot.autoMerge
+          ? 'GitHub checks your work and puts it on main for everyone.'
+          : 'Pushes your work and gives you the pull request.'}{' '}
+        Commit everything first.
       </p>
-      <ActionButton request={request} label="Done" primary />
+      {task.requirements.map(({ text }, i) => (
+        <div key={text} className="requirement-answer">
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={answers[i]?.met ?? false}
+              onChange={(event) => change(i, { met: event.target.checked })}
+            />
+            {text}
+          </label>
+          {answers[i]?.met !== true && (
+            <input
+              type="text"
+              aria-label={`What's missing: ${text}`}
+              placeholder="Not ticked? Say what's missing."
+              value={answers[i]?.text ?? ''}
+              onChange={(event) => change(i, { text: event.target.value })}
+            />
+          )}
+        </div>
+      ))}
+      <ActionButton request={request} label="Share it" primary disabled={unsaid} />
       <SameAs command={sameAs(snapshot.command, request)} />
     </div>
   );

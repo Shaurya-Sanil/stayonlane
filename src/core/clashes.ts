@@ -94,7 +94,7 @@ export interface SameFiles {
 
 /**
  * Who is changing the same files right now, seen from one member. It reads
- * every task branch's commits that aren't on main yet, plus what you changed
+ * every branch's commits that aren't on main yet, plus what you changed
  * but haven't committed: a warning is worth most before the commit.
  */
 export async function findSameFiles(
@@ -113,7 +113,8 @@ export async function findSameFiles(
     return found;
   }
   const current = [...unmerged.values()].find(
-    ({ task, branch }) => task.owner === me && branch !== null && branch === repo.branch,
+    ({ task, branch, state }) =>
+      task.owner === me && state === 'in-progress' && branch === repo.branch,
   );
   const [commits, edited] = await Promise.all([
     unmergedCommits(repo, board),
@@ -187,7 +188,7 @@ function listFiles(files: string[]): string {
   return files.slice(0, FILES_SHOWN).join(', ') + (more > 0 ? ` (+${more} more)` : '');
 }
 
-/** Every commit on a task branch, here or on the remote, that main doesn't have yet. */
+/** Every commit on someone's branch, here or on the remote, that main doesn't have yet. */
 async function unmergedCommits(repo: Repo, board: Board): Promise<ClashCommit[]> {
   const { stdout } = await git(
     repo.root,

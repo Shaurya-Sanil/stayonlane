@@ -65,10 +65,10 @@ describe('needs attention', () => {
     ]);
   });
 
-  it('names people, never "you", on the public site, and offers no buttons that change things', () => {
+  it('names people, never "you", in the report, and offers no buttons that change things', () => {
     const site: Snapshot = {
       ...campusEats(tasks),
-      mode: 'site',
+      mode: 'report',
       me: null,
       brief: null,
       lanes: [...campusEats([]).lanes, { id: 'docs', owners: ['shaurya'], paths: [], notes: null }],
@@ -186,11 +186,11 @@ describe('needs attention', () => {
 });
 
 describe('your next step', () => {
-  const branch = 'lanes/T-002-menu';
+  const branch = 'lanes/riya';
   const onT002 = (fields: Partial<Snapshot> = {}) => ({
     ...campusEats([
       task('T-002', { state: 'in-progress', owner: 'riya', branch }),
-      task('T-003', { state: 'in-review', owner: 'riya', branch: 'lanes/T-003-x' }),
+      task('T-003', { state: 'in-review', owner: 'riya', branch }),
       task('T-005', { owner: 'riya' }),
       task('T-006'),
     ]),
@@ -208,14 +208,14 @@ describe('your next step', () => {
     onItsBranch,
   });
 
-  it('says keep building and press Done, on the branch of your task in progress', () => {
+  it('says keep building and share it when it works, on your own branch', () => {
     const step = nextStep(
       onT002({ branch, brief: brief({ current: current('T-002', 'in-progress') }) }),
     );
     expect(step).toMatchObject({
       kind: 'done',
       text: 'Keep building Task T-002 with your AI.',
-      detail: 'Commit as `T-002: what you did`. When it works, press Done.',
+      detail: 'Commit as `T-002: what you did`. When it works, press Share it.',
     });
     expect(step?.task?.id).toBe('T-002');
   });
@@ -224,7 +224,7 @@ describe('your next step', () => {
     const step = nextStep(
       onT002({ branch: 'main', brief: brief({ current: current('T-002', 'in-progress', false) }) }),
     );
-    expect(step).toMatchObject({ kind: 'switch', text: 'Switch back to Task T-002.' });
+    expect(step).toMatchObject({ kind: 'switch', text: 'Go back to Task T-002.' });
   });
 
   it('waits for review, with no button', () => {
@@ -241,7 +241,7 @@ describe('your next step', () => {
     expect(yours).toMatchObject({
       kind: 'start',
       text: 'Start T-005 Task T-005.',
-      detail: 'This folder switches to its own branch.',
+      detail: "You get everyone's latest work, on your own branch.",
     });
     const free = nextStep(
       onT002({
@@ -250,7 +250,7 @@ describe('your next step', () => {
     );
     expect(free).toMatchObject({
       kind: 'start',
-      detail: 'It becomes yours, and this folder switches to its own branch.',
+      detail: "It becomes yours, and you get everyone's latest work.",
     });
   });
 
@@ -282,8 +282,8 @@ describe('your next step', () => {
     });
   });
 
-  it('has no "you" on the public site or before join', () => {
-    expect(nextStep(onT002({ mode: 'site', me: null, brief: null }))).toBeNull();
+  it('has no "you" in the report or before join', () => {
+    expect(nextStep(onT002({ mode: 'report', me: null, brief: null }))).toBeNull();
     expect(nextStep(onT002({ me: null, brief: null }))).toBeNull();
   });
 });

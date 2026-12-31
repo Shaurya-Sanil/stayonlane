@@ -21,7 +21,6 @@ import {
 } from '../components/bits.js';
 import { AddYourOwn } from '../components/AddYourOwn.js';
 import { NewTaskDialog } from '../components/Forms.js';
-import { YourUpdate } from '../components/Updates.js';
 
 interface Props {
   snapshot: Snapshot;
@@ -89,9 +88,8 @@ export function MyWork({ snapshot, onOpen }: Props) {
           />
         )}
 
-        {brief.lanes.length > 0 && <AddYourOwn snapshot={snapshot} brief={brief} />}
+        {brief.lanes.length > 0 && <AddYourOwn brief={brief} />}
         <CurrentTask brief={brief} onOpen={onOpen} />
-        <YourUpdate snapshot={snapshot} />
 
         <section className="card-section">
           <h2>News from your team</h2>
@@ -214,7 +212,7 @@ function CurrentTask({ brief, onOpen }: { brief: BriefData; onOpen(taskId: strin
     );
   }
 
-  const acceptance = task.acceptance.filter((line) => !/^TODO\b/.test(line));
+  const { acceptance } = task;
   return (
     <section className="card-section current-task">
       <div className="current-top">
@@ -232,6 +230,18 @@ function CurrentTask({ brief, onOpen }: { brief: BriefData; onOpen(taskId: strin
           <ul className="checklist">
             {acceptance.map((line) => (
               <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      {brief.yourTasks.length > 0 && (
+        <>
+          <h3>Also started</h3>
+          <ul className="plain-list">
+            {brief.yourTasks.map((other) => (
+              <li key={other.id}>
+                <TaskLink task={other} onOpen={onOpen} />
+              </li>
             ))}
           </ul>
         </>

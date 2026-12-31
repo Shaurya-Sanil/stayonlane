@@ -112,17 +112,17 @@ describe('actions in the ui', () => {
     expect(sync.snapshot.me).toMatchObject({ id: 'riya', role: 'member' });
   });
 
-  it('she starts a task: her folder switches to its branch, and the claim is pushed', async () => {
+  it('she starts a task: her folder switches to her branch, and the claim is pushed', async () => {
     const start = await act(riya, '/api/tasks/T-001/start');
-    expect(start.result.message).toBe('Started T-001 Login page on branch lanes/T-001-login-page.');
+    expect(start.result.message).toBe('Started T-001 Login page on branch lanes/riya.');
     expect(start.result.details).toContain(
-      'Your teammates can see your claim (pushed lanes/T-001-login-page).',
+      'Your teammates can see your claim (pushed lanes/riya).',
     );
-    expect(start.snapshot.branch).toBe('lanes/T-001-login-page');
+    expect(start.snapshot.branch).toBe('lanes/riya');
     expect(start.snapshot.brief?.current?.id).toBe('T-001');
-    expect(await gitIn(world.riya, 'branch', '--show-current')).toBe('lanes/T-001-login-page');
+    expect(await gitIn(world.riya, 'branch', '--show-current')).toBe('lanes/riya');
     expect(
-      await gitIn(world.remote, 'show', 'lanes/T-001-login-page:.team/tasks/T-001-login-page.md'),
+      await gitIn(world.remote, 'show', 'lanes/riya:.team/tasks/T-001-login-page.md'),
     ).toContain('status: in-progress');
   });
 
@@ -146,16 +146,16 @@ describe('actions in the ui', () => {
     await gitIn(world.riya, 'add', '-A');
     await gitIn(world.riya, 'commit', '-q', '-m', 'T-001: login form');
     const done = await act(riya, '/api/tasks/T-001/done');
-    expect(done.result.message).toBe('Marked T-001 Login page as done (moved to .team/archive/).');
+    expect(done.result.message).toBe('Marked T-001 Login page as done.');
     expect(done.result.details).toEqual([
-      'Pushed lanes/T-001-login-page.',
+      'Pushed lanes/riya.',
       // The test remote isn't on GitHub, so there's no link to open.
-      'Open a pull request from lanes/T-001-login-page into main.',
+      'Open a pull request from lanes/riya into main.',
       "When it's merged, T-001 counts as done for everyone.",
     ]);
     expect(done.snapshot.tasks.find((t) => t.id === 'T-001')?.state).toBe('in-review');
     expect(
-      await gitIn(world.remote, 'show', 'lanes/T-001-login-page:.team/archive/T-001-login-page.md'),
+      await gitIn(world.remote, 'show', 'lanes/riya:.team/archive/T-001-login-page.md'),
     ).toContain('status: done');
 
     // With force, the leader can still hand it over.

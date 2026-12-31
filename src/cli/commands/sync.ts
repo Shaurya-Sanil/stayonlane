@@ -2,8 +2,8 @@
 
 import { parseArgs } from 'node:util';
 import { LanesError } from '../../core/errors.js';
-import { describeMainCheck } from '../../core/git-help.js';
 import { repointAiHooks } from '../../core/ops/ai-hooks.js';
+import { describeCatchUp } from '../../core/ops/catch-up.js';
 import { repointHook } from '../../core/ops/hooks.js';
 import { syncRepo, type SyncResult } from '../../core/ops/sync.js';
 import { openRepo } from '../../core/repo.js';
@@ -13,9 +13,9 @@ import { thisCli } from './hooks.js';
 
 export const usage = `Usage: stayonlane sync
 
-Catches up with your team: downloads everyone's branches, moves your main
-forward (fast-forward only; nothing is ever rebased or overwritten), shares
-team changes you made offline, and lists what changed in at most 10 lines.`;
+Catches up with your team: downloads everyone's work and brings what's on main
+into your copy (a merge; nothing is ever rebased or overwritten), shares team
+changes you made offline, and lists what changed in at most 10 lines.`;
 
 export async function run(args: string[], cwd: string): Promise<void> {
   parseOrExplain(usage, () => parseArgs({ args, options: {}, strict: true }));
@@ -44,14 +44,8 @@ export async function run(args: string[], cwd: string): Promise<void> {
     say('What changed:');
     result.changes.forEach((line) => say(`  ${line}`));
   }
-  if (result.taskHints.length > 0) {
-    warn(
-      result.taskHints.join(' '),
-      `git merge ${settings.remote}/${settings.mainBranch}   (brings main into your branch; a merge, nothing rewritten)`,
-    );
-  }
   if (result.yourBranch !== null) {
-    const { note, warning } = describeMainCheck(result.yourBranch);
+    const { note, warning } = describeCatchUp(result.yourBranch, settings);
     if (note !== null) {
       say(note);
     }

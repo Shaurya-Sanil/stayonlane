@@ -1,6 +1,6 @@
 // Plain git help (docs/SPEC.md section 14.6): the places where people new to
 // git get stuck, each ending in an Error or a Warning with commands to copy.
-// A real little team: Riya works on her task branch while the leader changes
+// A real little team: Riya works on her own branch while the leader changes
 // main under her.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -51,11 +51,11 @@ afterAll(async () => {
   await world.cleanup();
 });
 
-describe('your task branch and main', () => {
-  it('main moving on is normal: sync says your branch still merges cleanly', async () => {
+describe('your branch and main', () => {
+  it('main moving on is normal: sync brings it into your branch', async () => {
     await leaderChanges('docs/notes.md', 'Notes\n');
     const sync = await cli(world.riya, 'sync');
-    expect(sync.stdout).toContain('origin/main has 1 new commit; your branch merges cleanly');
+    expect(sync.stdout).toContain("Your copy has the team's latest work now (1 new commit).");
   });
 
   it('sync names the files that would conflict, and how to merge main in', async () => {
@@ -64,7 +64,7 @@ describe('your task branch and main', () => {
 
     const sync = await cli(world.riya, 'sync');
     expect(sync.stderr).toContain(
-      'Warning: origin/main has 2 new commits, and your branch would conflict with it in: src/auth/login.ts.',
+      "Warning: you and a teammate both changed src/auth/login.ts, so the team's latest work isn't in your copy yet.",
     );
     expect(sync.stderr).toContain(
       'Fix: git merge origin/main, fix those files, then: git add -A && git commit --no-edit',
@@ -119,14 +119,17 @@ describe('your task branch and main', () => {
     const done = await cli(world.riya, 'done', '--no-pr');
     expect(done.stderr).toContain('your branch would conflict with it in: src/auth/signup.ts.');
     expect(done.stderr).toContain(
-      'git add -A && git commit --no-edit; then run: npx stayonlane done',
+      'git add -A && git commit --no-edit; then run: npx stayonlane done T-002',
     );
   });
 
-  it('done warns about a branch with only the claim, not about a commit named "start ..."', async () => {
+  it('done warns when nothing was built', async () => {
+    // Everything she built so far gets to main.
+    await gitIn(world.riya, 'merge', '-q', '-X', 'ours', '--no-edit', 'origin/main');
+    await gitIn(world.riya, 'push', '-q', 'origin', 'HEAD:main');
     await cli(world.riya, 'start', 'T-003');
     const empty = await cli(world.riya, 'done', '--no-pr');
-    expect(empty.stderr).toContain('this branch has no commits besides the claim.');
+    expect(empty.stderr).toContain('there are no changes in here besides the task itself.');
 
     await cli(world.riya, 'start', 'T-004');
     await writeRepoFile(world.riya, 'src/auth/reset.ts', 'export const reset = 1;\n');
@@ -134,15 +137,13 @@ describe('your task branch and main', () => {
     await gitIn(world.riya, 'commit', '-q', '--no-verify', '-m', 'T-004: start screen for reset');
     const work = await cli(world.riya, 'done', '--no-pr');
     expect(work.stdout).toContain('Marked T-004 Reset page as done');
-    expect(work.stderr).not.toContain('besides the claim');
+    expect(work.stderr).not.toContain('besides the task itself');
   });
 
   it('a detached HEAD is called what it is', async () => {
     await gitIn(world.riya, 'switch', '-q', '--detach');
     const done = await runCli(world.riya, 'done');
-    expect(done.stderr).toContain(
-      `Error: you're not on any branch (git calls this a "detached HEAD").`,
-    );
+    expect(done.stderr).toContain(`you're not on any branch (git calls this a "detached HEAD").`);
     expect(done.stderr).toContain('Fix: npx stayonlane start <task>');
   });
 });

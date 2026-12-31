@@ -3,19 +3,15 @@
 // there's not even that: whatever you add goes in with it.
 
 import { useId, useState } from 'react';
-import type { BriefData, Snapshot } from '../../core/snapshot-types.js';
+import type { BriefData } from '../../core/snapshot-types.js';
 import { useActions } from './Actions.js';
 
-export function AddYourOwn({ snapshot, brief }: { snapshot: Snapshot; brief: BriefData }) {
+export function AddYourOwn({ brief }: { brief: BriefData }) {
   const id = useId();
   const [what, setWhat] = useState('');
   const [lane, setLane] = useState(brief.lanes[0] ?? '');
   const { run, running } = useActions();
   const { current } = brief;
-  // The public site has no "you", so there's nothing to press there.
-  if (snapshot.mode !== 'local') {
-    return null;
-  }
   if (current !== null && current.onItsBranch && current.state === 'in-progress') {
     return (
       <section className="card-section" aria-labelledby={id}>

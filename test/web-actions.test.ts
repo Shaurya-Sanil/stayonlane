@@ -30,7 +30,7 @@ function task(id: string, fields: Partial<SnapshotTask> = {}): SnapshotTask {
     branch: null,
     file: `.team/tasks/${id}-x.md`,
     goal: null,
-    acceptance: [],
+    requirements: [],
     dependsOn: [],
     contracts: [],
     lastCommitAt: null,
@@ -79,16 +79,16 @@ describe('which buttons show', () => {
     expect(canFinish(page(), open)).toBe(false);
   });
 
-  it("leaders' buttons only for leaders, and never on the read-only site", () => {
+  it("leaders' buttons only for leaders, and never in the report", () => {
     const leader = page({ me: { id: 'shaurya', name: 'Shaurya', role: 'leader' } });
     expect(isLeader(leader)).toBe(true);
     expect(isLeader(page())).toBe(false);
-    expect(isLeader({ ...leader, mode: 'site' })).toBe(false);
+    expect(isLeader({ ...leader, mode: 'report' })).toBe(false);
     expect(canAssign(leader, open)).toBe(true);
     expect(canAssign(leader, done)).toBe(false);
     expect(canAssign(page(), open)).toBe(false);
 
-    const site = page({ mode: 'site', me: null, branch: null });
+    const site = page({ mode: 'report', me: null, branch: null });
     expect(startKind(site, open)).toBeNull();
     expect(canFinish(site, mineInProgress)).toBe(false);
   });
@@ -96,7 +96,7 @@ describe('which buttons show', () => {
   it('anyone who joined can add to the inbox; the tab counts what you can decide', () => {
     expect(canPropose(page())).toBe(true);
     expect(canPropose(page({ me: null }))).toBe(false);
-    expect(canPropose(page({ mode: 'site', me: null }))).toBe(false);
+    expect(canPropose(page({ mode: 'report', me: null }))).toBe(false);
 
     const item = {
       id: 'arjun-x',
@@ -156,7 +156,9 @@ describe('requests and "Same as:" hints', () => {
     expect(hint({ kind: 'assign', taskId: 'T-003', body: { member: 'riya', force: true } })).toBe(
       'npx stayonlane assign T-003 riya --force',
     );
-    expect(hint({ kind: 'done', taskId: 'T-003' })).toBe('npx stayonlane done');
+    expect(hint({ kind: 'done', taskId: 'T-003', body: { answers: [] } })).toBe(
+      'npx stayonlane done T-003',
+    );
     expect(
       hint({ kind: 'add-member', body: { id: 'riya', name: 'Riya Sharma', leader: true } }),
     ).toBe('npx stayonlane member add riya --name "Riya Sharma" --leader');

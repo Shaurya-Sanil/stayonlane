@@ -67,7 +67,7 @@ function entry(
     task,
     state,
     fileName,
-    branch: onBranch ? `lanes/${fileName.replace(/\.md$/, '')}` : null,
+    branch: onBranch ? `lanes/${owner}` : null,
     onMain: task,
     lastCommitAt: null,
     lastCommitSubject: null,
@@ -78,7 +78,7 @@ const fetchedAt = new Date('2026-12-04T10:00:00Z');
 const twoHoursLater = new Date('2026-12-04T12:00:00Z');
 
 function makeBoard(tasks: BoardTask[]): Board {
-  return { tasks, mainRev: 'abc', rounds: [], fetchedAt, warnings: [] };
+  return { tasks, mainRev: 'abc', fetchedAt, warnings: [] };
 }
 
 const login = entry('T-012', 'Login page', 'in-progress', 'riya', {
@@ -103,7 +103,7 @@ function input(overrides: Partial<BriefInput> = {}): BriefInput {
     team,
     me: team.members[1] as Member,
     board: exampleBoard,
-    branch: 'lanes/T-012-login-page',
+    branch: 'lanes/riya',
     news: ['RULES.md (Naming)', 'new task T-015 for you'],
     now: twoHoursLater,
     ...overrides,
@@ -115,7 +115,7 @@ describe('brief', () => {
     const text = renderBrief(buildBrief(input()), DEFAULT_BUDGETS.brief);
     expect(text).toBe(
       [
-        'You: Riya (riya) | lanes: auth | branch: lanes/T-012-login-page',
+        'You: Riya (riya) | lanes: auth | branch: lanes/riya',
         'Task T-012 Login page [in-progress]',
         '  Goal: Email + password login form that calls POST /api/login.',
         '  Acceptance: shows validation errors inline; stores token per api-auth',
@@ -127,7 +127,7 @@ describe('brief', () => {
         'Teammates (as of last fetch: 2h ago; refresh: npx stayonlane sync):',
         '  Arjun T-010 Navbar [in-progress] | Meera T-014 Dashboard [in review]',
         'News from your team: RULES.md (Naming); new task T-015 for you',
-        'Next: commit as "T-012: <what>" (extras your person wants on their part go in too); when finished run `npx stayonlane done`.',
+        'Next: commit as "T-012: <what>" (extras your person wants on their part go in too); when it\'s finished, or your person says "share it": `npx stayonlane done`.',
       ].join('\n'),
     );
     expect(estimateTokens(text)).toBeLessThanOrEqual(250);
@@ -151,10 +151,19 @@ describe('brief', () => {
     expect(renderBrief(buildBrief(input()), DEFAULT_BUDGETS.brief)).not.toContain('Checks');
   });
 
+  it('with two tasks started, is about the newest and names the other', () => {
+    const extra = entry('T-020', 'Photo gallery', 'in-progress', 'riya', { lane: 'auth' });
+    const data = buildBrief(input({ board: makeBoard([...exampleBoard.tasks, extra]) }));
+    expect(data.current?.id).toBe('T-020');
+    const text = renderBrief(data, DEFAULT_BUDGETS.brief);
+    expect(text).toContain('  Also started: T-012 Login page');
+    expect(text).toContain('`npx stayonlane done T-020`');
+  });
+
   it('off the task branch, your only task in progress is still current', () => {
     const data = buildBrief(input({ branch: 'main' }));
     expect(data.current?.id).toBe('T-012');
-    expect(data.next).toBe('Next: npx stayonlane start T-012   (switches to its branch)');
+    expect(data.next).toBe('Next: npx stayonlane start T-012   (switches to your branch)');
   });
 
   it('lists your tasks when there is no single current one', () => {

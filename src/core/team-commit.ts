@@ -433,7 +433,7 @@ async function advanceLocalMain(
   }
 }
 
-/** Pushes a commit to a "lanes/team-<slug>" branch for a pull request (when main is protected). */
+/** Pushes a commit to a "team/<slug>" branch for a pull request (when main is protected). */
 export async function openPullRequestBranch(
   repo: Repo,
   target: MainTarget,
@@ -441,7 +441,7 @@ export async function openPullRequestBranch(
   commit: string,
   url: string | null,
 ): Promise<TeamChangeOutcome> {
-  let branch = `lanes/team-${slug}`;
+  let branch = `team/${slug}`;
   let push = await pushCommit(repo, target.remote, commit, branch);
   if (push.result === 'behind') {
     // That branch name is taken by an earlier change; make it unique.

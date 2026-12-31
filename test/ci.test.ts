@@ -36,7 +36,7 @@ afterAll(async () => {
   await world.cleanup();
 });
 
-describe('ci on a task branch', () => {
+describe("ci on someone's branch", () => {
   it('passes work in your own lane, and waits for done to merge it', async () => {
     await writeRepoFile(world.riya, 'src/web/home.ts', 'export {};\n');
     await gitIn(world.riya, 'add', '-A');
@@ -47,7 +47,7 @@ describe('ci on a task branch', () => {
     expect(result.stdout).toBe(
       [
         "Passed: every file is in Riya's lanes, shared, or in no lane.",
-        "Passed: in .team/, only T-001's own task file changed.",
+        "Passed: in .team/, only Riya's own tasks changed.",
         'Passed: it merges into main cleanly.',
         'Skipped: the build (no "build" script in package.json).',
         'Checked: all good. It merges when you run done.',
@@ -63,27 +63,25 @@ describe('ci on a task branch', () => {
     const result = await ci(world.riya);
     expect(result.code).toBe(1);
     expect(result.stdout).toContain(
-      "Failed: T-001 changes files in someone else's lane:\n  server/menu.ts (lane api, owner Shaurya)\n" +
-        'Fix: git checkout origin/main -- server/menu.ts && git commit -m "T-001: leave api to its owner"',
+      "Failed: Riya's branch changes files in someone else's lane:\n  server/menu.ts (lane api, owner Shaurya)\n" +
+        'Fix: git checkout origin/main -- server/menu.ts && git commit -m "<task>: leave api to its owner"',
     );
-    expect(result.stdout).toContain("T-001 isn't merged: fix what failed, commit and push.");
+    expect(result.stdout).toContain("Riya's work isn't merged: fix what failed, commit and push.");
     // Undo it the way the fix says.
     await gitIn(world.riya, 'rm', '-q', 'server/menu.ts');
     await gitIn(world.riya, 'commit', '-q', '-m', 'T-001: leave api to its owner');
   });
 
-  it('merges a finished task into main, with TODO.md up to date', async () => {
+  it('puts a finished task on main as one commit, with TODO.md up to date', async () => {
     await cli(world.riya, 'done', '--no-pr');
     const result = await ci(world.riya);
     expect(result.stderr).toBe('');
     expect(result.code).toBe(0);
-    expect(result.stdout).toContain('Merged T-001 into main.');
-    expect(await gitIn(world.remote, 'log', '-1', '--format=%s', 'main')).toBe(
-      'Merge T-001: Home page',
-    );
-    // A real merge: main's last commit has two parents, and Riya's work is in it.
+    expect(result.stdout).toContain('Put T-001 on main as one commit.');
+    expect(await gitIn(world.remote, 'log', '-1', '--format=%s', 'main')).toBe('T-001: Home page');
+    // One plain commit, with Riya's work in it.
     const parents = await gitIn(world.remote, 'log', '-1', '--format=%P', 'main');
-    expect(parents.trim().split(' ')).toHaveLength(2);
+    expect(parents.trim().split(' ')).toHaveLength(1);
     expect(await gitIn(world.remote, 'show', 'main:src/web/home.ts')).toBe('export {};');
     const todo = await gitIn(world.remote, 'show', 'main:TODO.md');
     expect(todo).toContain('- Done: T-001');
