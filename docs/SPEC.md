@@ -413,7 +413,7 @@ How the current task is chosen: the task named by the current `lanes/<id>-*` bra
 
 The first 10 minutes of a team: the leader sets up and plans, and everyone else joins. Two things keep anyone from getting lost.
 
-**The invite.** `invite` (anyone, read-only) prints the message to send the group, plain ASCII so it pastes anywhere:
+**The invite.** `invite` (anyone, read-only) prints the message to send the group, plain ASCII so it pastes anywhere. [Since Phase 10 it's one message per person, linking to their part of `TODO.md`: §18.4.]
 
 ```
 You're in the Campus Eats team on stayonlane. To join (about 5 minutes):
@@ -1346,7 +1346,7 @@ A generated block at the top of `TODO.md` in the repo root, between HTML-comment
 
 Find your name, copy the prompt into your AI, and it does the rest. stayonlane updates this list when work lands in main.
 
-People: [Shaurya](#shaurya) | [Riya Sharma](#riya-sharma)
+People: [Riya Sharma](#riya-sharma) | [Shaurya](#shaurya)
 
 ## Riya Sharma
 
@@ -1364,13 +1364,16 @@ I'm Riya Sharma (riya) on the Campus Eats team, and you're my AI. We use stayonl
 - Next: T-002 Menu page. A page that lists today's dishes with their prices.
 - Then: T-005 Cart (after T-004, Shaurya's)
 - Done: T-001
+
+## Shaurya
+...
 <!-- stayonlane:end -->
 ````
 
-- **People** are in team order. A heading is the person's name, and the link is GitHub's anchor for it (lowercase, spaces to `-`, other punctuation dropped).
-- **Tasks** come from main: open tasks in `tasks/`, finished ones in `archive/`. Next is the first open task of theirs whose dependencies are all done; Then lists the others, with what they wait on. Tasks with no owner are listed last, under "Anyone in the lane can take these". In-progress claims live on task branches (§5.2), so `TODO.md` doesn't show them: `brief` does, and the prompt sends the AI there.
+- **People** are in team order (by member id, as everywhere). A heading is the person's name, and the link is GitHub's anchor for it (lowercase, spaces to `-`, other punctuation dropped; a repeated name gets `-1`, as on GitHub).
+- **Tasks** come from main: open tasks in `tasks/`, finished ones in `archive/`, in id order. Next is the first open task of theirs whose dependencies are all done, with its goal; Then lists the others, with what they wait on (`after T-004, Shaurya's`, or `yours`). When every one of them waits: `Next: nothing yet: each of your tasks waits on another one.` No tasks at all: `No tasks yet: your leader adds them.` Tasks with no owner are listed last, under "Anyone in the lane can take these", with their lane. In-progress claims live on task branches (§5.2), so `TODO.md` doesn't show them: `brief` does, and the prompt sends the AI there.
 - **The clone link** is the GitHub https link (§6.4) of `settings.remote`. It's the same from every clone, so the file comes out the same wherever it's written. On other hosts the line says `clone this repo` without a link.
-- **Who writes it:** every team change (§5.2), as part of the same commit, and `ci` on main (18.6). Never a task branch: two people finishing at once can't conflict over it. It's not part of `generate` or `check`, which look at task branches too: like `site`, it's a view of main.
+- **Who writes it:** every team change (§5.2), as part of the same commit (whatever the change is: `task new`, `assign`, `join`...), and `ci` on main (18.6). Never a task branch: two people finishing at once can't conflict over it. It's not part of `generate` or `check`, which look at task branches too: like `site`, it's a view of main.
 
 ### 18.4 A message for each person: `invite`
 
@@ -1392,7 +1395,9 @@ Hi Riya Sharma, you're in the Campus Eats team. Two steps:
 
 - Teammates without a GitHub username in their member file are listed as `(no GitHub username yet)`.
 - Off GitHub, step 1 is `Get the repo: git clone <link>` and step 2 is `Open TODO.md in it, find your name, and paste its prompt into your AI.`
-- Everyone joined: `Everyone has joined.` Nobody but you has an open task: `Warning: nobody else has a task yet, so they'd join to nothing.` with `Fix: <cmd> plan`; the messages still follow.
+- Who hasn't joined: members with no email linked (`join` links it).
+- Everyone joined: `Everyone has joined.` None of them has an open task, and no task is free to take: `Warning: nobody else has a task yet, so they'd join to nothing.` with `Fix: <cmd> plan`; the messages still follow.
+- `plan apply` prints the same after a plan that adds people. It reads the newest main this clone has, without downloading.
 - The snapshot's invite (§12.1, for the board's Copy button) is one message for the whole group with the same two steps, saying "find your name".
 
 ### 18.5 What the AI is told

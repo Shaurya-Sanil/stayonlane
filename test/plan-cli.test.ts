@@ -128,20 +128,24 @@ describe('plan apply', () => {
         'Applied the plan for Campus Eats.\n' +
         'Shared with the team (pushed to main).\n' +
         '\n' +
-        // The plan added a teammate, so the leader gets the message to send.
-        'Send this to your group:\n' +
+        // The plan added a teammate, so the leader gets the message to send them.
+        'Send each person their own message:\n' +
         '\n' +
-        "You're in the Campus Eats team on stayonlane. To join (about 5 minutes):\n" +
-        '1. Install Node.js 22.20 or newer (https://nodejs.org) and git.\n' +
-        `2. Get the repo:   git clone ${world.remote}\n` +
-        '3. Join the team:  cd remote   then   npx stayonlane join\n' +
-        "It shows your part and your first task. To see the team's board:  npx stayonlane ui\n" +
+        '--- To Riya Sharma ---\n' +
+        "Hi Riya Sharma, you're in the Campus Eats team. Two steps:\n" +
+        `1. Get the repo: git clone ${world.remote}\n` +
+        '2. Open TODO.md in it, find your name, and paste its prompt into your AI.\n' +
+        '--- end ---\n' +
         '\n' +
         "See your team's board in your browser:  npx stayonlane ui\n",
     );
     expect(await lastCommitOnMain()).toBe(
       'team: apply plan (1 new member, 2 lanes, 1 contract, 2 tasks)',
     );
+    // The same commit lists Riya's first task in TODO.md, where her message points.
+    const todo = await gitIn(world.remote, 'show', 'main:TODO.md');
+    expect(todo).toContain('## Riya Sharma\n\nYour part: web (src/pages/**)');
+    expect(todo).toContain('- Next: T-002 Menu page. List the dishes.');
   });
 
   it('says how to start once the plan is used up', async () => {

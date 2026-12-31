@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { guessMember, joinTeam } from '../src/core/ops/join.js';
 import { openRepo } from '../src/core/repo.js';
 import { loadSnapshot } from '../src/core/snapshot.js';
-import { runCli } from './helpers/sandbox.js';
+import { gitIn, runCli } from './helpers/sandbox.js';
 import { createWorld, type World } from './helpers/team-world.js';
 
 let world: World;
@@ -27,14 +27,37 @@ afterAll(async () => {
 });
 
 describe('invite', () => {
-  it('prints the message to send the group', async () => {
-    const { stdout } = await cli(world.leader, 'invite');
-    expect(stdout).toContain('Send this to your group:');
-    expect(stdout).toContain("You're in the Demo team on stayonlane.");
-    expect(stdout).toContain(`git clone ${world.remote}`);
-    expect(stdout).toContain('cd remote   then   npx stayonlane join');
-    // Not on GitHub, so there's no access page to link.
-    expect(stdout).not.toContain('settings/access');
+  it('prints a message for each person who has not joined, and warns they have no work', async () => {
+    const { stdout, stderr } = await cli(world.leader, 'invite');
+    expect(stdout).toBe(
+      [
+        'Send each person their own message:',
+        '',
+        '--- To Riya ---',
+        "Hi Riya, you're in the Demo team. Two steps:",
+        `1. Get the repo: git clone ${world.remote}`,
+        '2. Open TODO.md in it, find your name, and paste its prompt into your AI.',
+        '--- end ---',
+        '',
+        '',
+      ].join('\n'),
+    );
+    // Not on GitHub, so there's no access page to link. Riya has no task yet.
+    expect(stderr).toBe(
+      "Warning: nobody else has a task yet, so they'd join to nothing.\nFix: npx stayonlane plan\n",
+    );
+  });
+
+  it('keeps TODO.md up to date with every team change', async () => {
+    await cli(world.leader, 'lane', 'add', 'web', '--paths', 'src/web/**', '--owner', 'riya');
+    await cli(world.leader, 'task', 'new', 'Home page', '--lane', 'web', '--owner', 'riya');
+    const todo = await gitIn(world.remote, 'show', 'main:TODO.md');
+    expect(todo).toContain('People: [Riya](#riya) | [Shaurya](#shaurya)');
+    expect(todo).toContain('## Riya\n\nYour part: web (src/web/**)');
+    expect(todo).toContain('- Next: T-001 Home page');
+    // Now Riya has work, so the warning is gone.
+    const { stderr } = await cli(world.leader, 'invite');
+    expect(stderr).toBe('');
   });
 
   it('is in the init steps', async () => {
