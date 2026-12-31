@@ -62,7 +62,7 @@ tasks:
     owner: riya
     goal: A page that lists today's dishes with their prices.
     acceptance: [Shows a loading state, Shows the dishes from GET /api/menu]
-    depends_on: [menu-api]
+    depends_on: []
     contracts: [api-menu]
 `;
 
@@ -101,7 +101,7 @@ describe('checkPlan: a good plan', () => {
     // Refs became real ids in order, and depends_on uses them.
     expect(plan.tasks.map((task) => [task.id, task.title, task.owner, task.dependsOn])).toEqual([
       ['T-001', 'Menu API', 'shaurya', []],
-      ['T-002', 'Menu page', 'riya', ['T-001']],
+      ['T-002', 'Menu page', 'riya', []],
     ]);
     expect(plan.tasks[0]?.body).toBe(
       "Goal: GET /api/menu returns today's dishes from the database.\n" +
@@ -117,9 +117,39 @@ describe('checkPlan: a good plan', () => {
   });
 
   it('lets a task depend on a task that already exists', () => {
-    const text = GOOD_PLAN.replace('depends_on: [menu-api]', 'depends_on: [menu-api, T-002]');
+    const text = GOOD_PLAN.replace('depends_on: []', 'depends_on: [T-002]');
     const { plan } = checkPlan(text, context({ taskIds: ['T-002'] }));
-    expect(plan.tasks[1]?.dependsOn).toEqual(['T-003', 'T-002']);
+    expect(plan.tasks[1]?.dependsOn).toEqual(['T-002']);
+  });
+
+  it('reads the size, for plan apply to save', () => {
+    const text = GOOD_PLAN.replace('stack:', 'size: normal\nstack:');
+    expect(checkPlan(text, context()).plan.size).toBe('normal');
+    expect(checkPlan(GOOD_PLAN, context()).plan.size).toBeUndefined();
+  });
+
+  it("lets a later task wait on someone else's, and a first task wait on your own", () => {
+    // Riya's second task waits on Shaurya's API: by then she has the page to build.
+    const text = GOOD_PLAN.replace(
+      'tasks:\n',
+      'tasks:\n  - ref: setup-db\n    title: Database\n    lane: api\n    owner: shaurya\n' +
+        '    goal: The tables.\n    acceptance: [Has the dishes table]\n',
+    )
+      .replace(
+        '    contracts: [api-menu]\n  - ref: menu-page',
+        '    depends_on: [setup-db]\n    contracts: [api-menu]\n  - ref: menu-page',
+      )
+      .concat(
+        '  - ref: order-page\n    title: Order page\n    lane: web\n    owner: riya\n' +
+          '    goal: Order a dish.\n    acceptance: [Sends the order]\n    depends_on: [menu-api]\n',
+      );
+    const { plan } = checkPlan(text, context());
+    expect(plan.tasks.map((task) => [task.title, task.dependsOn])).toEqual([
+      ['Database', []],
+      ['Menu API', ['T-001']],
+      ['Menu page', []],
+      ['Order page', ['T-002']],
+    ]);
   });
 
   it('reads Windows line endings', () => {
@@ -158,9 +188,24 @@ describe('checkPlan: problems', () => {
   });
 
   it('catches unknown fields, so a typo is never dropped quietly', () => {
-    const text = GOOD_PLAN.replace('depends_on: [menu-api]', 'depends: [menu-api]');
+    const text = GOOD_PLAN.replace('depends_on: []', 'depends: []');
     expect(problemsIn(text)).toEqual([
       'line 37: task "Menu page": unknown field "depends" (fields: ref, title, lane, owner, goal, acceptance, depends_on, contracts).',
+    ]);
+  });
+
+  it("won't let anyone's first task wait on someone else's", () => {
+    // Shaurya's trial: the second person sat idle for 23 minutes waiting on the first.
+    const text = GOOD_PLAN.replace('depends_on: []', 'depends_on: [menu-api]');
+    expect(problemsIn(text)).toEqual([
+      'line 37: task "Menu page": it\'s riya\'s first task and waits on "Menu API" (shaurya\'s): nobody\'s first task may wait on someone else. Let both build against a contract, or give riya another task first.',
+    ]);
+  });
+
+  it('only takes the sizes there are', () => {
+    const text = GOOD_PLAN.replace('stack:', 'size: huge\nstack:');
+    expect(problemsIn(text)).toEqual([
+      'line 3: the plan: "size" should be one of quick, normal, careful.',
     ]);
   });
 
@@ -237,6 +282,16 @@ tasks:
 });
 
 describe('checkPlan: warnings', () => {
+  it("warns when a lane's folder isn't on main yet: the skeleton comes first", () => {
+    const missing = checkPlan(GOOD_PLAN, context({ folders: new Set(['src']) })).warnings;
+    expect(missing).toEqual([
+      "lane web: src/pages isn't on main yet. Have your AI build the skeleton (see .team/plan-request.md) before you invite anyone.",
+      "lane api: server isn't on main yet. Have your AI build the skeleton (see .team/plan-request.md) before you invite anyone.",
+    ]);
+    const built = new Set(['src', 'src/pages', 'server']);
+    expect(checkPlan(GOOD_PLAN, context({ folders: built })).warnings).toEqual([]);
+  });
+
   it('warns about overlaps, people without work, owners outside their lane and PROJECT.md', () => {
     const text = GOOD_PLAN.replace('paths: [server/**]', 'paths: [src/pages/admin/**]')
       .replace('owner: riya', 'owner: shaurya')

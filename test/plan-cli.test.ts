@@ -36,7 +36,7 @@ tasks:
     owner: riya
     goal: List the dishes.
     acceptance: [Shows the dishes]
-    depends_on: [menu-api]
+    depends_on: []
 `;
 
 const SUMMARY = [
@@ -51,7 +51,7 @@ const SUMMARY = [
   "  api-menu   api -> web   GET /api/menu returns the day's dishes",
   'Tasks',
   '  T-001   Menu API    api   shaurya',
-  '  T-002   Menu page   web   riya      after T-001',
+  '  T-002   Menu page   web   riya',
 ].join('\n');
 
 const lastCommitOnMain = () => gitIn(world.remote, 'log', '-1', '--format=%s', 'main');
@@ -64,9 +64,13 @@ beforeAll(async () => {
   );
   expect(init.code, init.stderr).toBe(0);
   // Without a terminal, init doesn't ask: it names plan as the first next step.
-  expect(init.stdout).toContain(
-    'Plan teammates, lanes and tasks with your AI:  npx stayonlane plan',
-  );
+  expect(init.stdout).toContain('  1. Plan the work:  npx stayonlane plan');
+  // The leader's AI builds the skeleton before the plan is applied (SPEC 18.2).
+  await writeRepoFile(world.leader, 'src/pages/index.ts', 'export {};\n');
+  await writeRepoFile(world.leader, 'server/index.ts', 'export {};\n');
+  await gitIn(world.leader, 'add', 'src', 'server');
+  await gitIn(world.leader, 'commit', '-q', '-m', 'setup: skeleton');
+  await gitIn(world.leader, 'push', '-q');
 });
 
 afterAll(async () => {
@@ -82,7 +86,7 @@ describe('plan check', () => {
     expect(result.stdout).toBe(
       `${SUMMARY}\nOK: the plan is ready. Your leader applies it with: npx stayonlane plan apply\n`,
     );
-    expect(await lastCommitOnMain()).toBe('team: set up stayonlane for Campus Eats');
+    expect(await lastCommitOnMain()).toBe('setup: skeleton');
   });
 
   it('lists the problems, with the fix, and exits 1', async () => {
@@ -112,7 +116,7 @@ describe('plan apply', () => {
       "Error: plan apply asks before it commits, and there's no terminal to ask in.\n" +
         'Fix: npx stayonlane plan apply --yes   (after reading the summary above)\n',
     );
-    expect(await lastCommitOnMain()).toBe('team: set up stayonlane for Campus Eats');
+    expect(await lastCommitOnMain()).toBe('setup: skeleton');
   });
 
   it('applies it with --yes, and says what is next', async () => {

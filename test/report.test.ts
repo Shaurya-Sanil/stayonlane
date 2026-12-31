@@ -57,6 +57,11 @@ beforeAll(async () => {
   const team = await readFile(teamFile, 'utf8');
   await writeFile(teamFile, team.replace(/^shared: .*$/m, 'shared: [package.json]'));
   await gitIn(L, 'commit', '-q', '-am', 'team: share package.json');
+  // The leader's skeleton lays out both lanes: setting up, not work in them.
+  await writeRepoFile(L, 'src/auth/index.ts', 'export {};\n');
+  await writeRepoFile(L, 'src/ui/index.ts', 'export {};\n');
+  await gitIn(L, 'add', 'src');
+  await gitIn(L, 'commit', '-q', '-m', 'setup: skeleton');
   await gitIn(L, 'push', '-q');
 
   await cli(world.riya, 'join', 'riya');
@@ -107,7 +112,7 @@ describe('report', () => {
         '  Commits: 2 (1 in own lanes, 1 in shared files), +12 / -0 lines',
       ].join('\n'),
     );
-    // The leader set the team up: that shows as team changes, not code.
+    // The leader set the team up, skeleton too: that shows as team changes, not code.
     expect(stdout).toMatch(
       /Shaurya \(shaurya, leader\), lanes: none\n {2}Tasks: none yet\n {2}Commits: none yet\n {2}Team changes: \d+/,
     );

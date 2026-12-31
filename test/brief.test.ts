@@ -133,6 +133,24 @@ describe('brief', () => {
     expect(estimateTokens(text)).toBeLessThanOrEqual(250);
   });
 
+  it("says how much checking the project's size asks for, after the rules", () => {
+    const quick = {
+      ...team,
+      config: { ...team.config, settings: { ...DEFAULT_SETTINGS, size: 'quick' as const } },
+    };
+    const lines = renderBrief(buildBrief(input({ team: quick })), DEFAULT_BUDGETS.brief).split(
+      '\n',
+    );
+    const rules = lines.findIndex((line) => line.startsWith('Rules: '));
+    expect(lines[rules + 1]).toBe(
+      'Checks (quick): Build it and try it once. No test suite, extra reviewer or screen-size checks unless the acceptance asks for them.',
+    );
+    // Even on a tiny budget: it's what keeps a small project small.
+    expect(renderBrief(buildBrief(input({ team: quick })), 50)).toContain('Checks (quick): ');
+    // A team from before sizes has no Checks line.
+    expect(renderBrief(buildBrief(input()), DEFAULT_BUDGETS.brief)).not.toContain('Checks');
+  });
+
   it('off the task branch, your only task in progress is still current', () => {
     const data = buildBrief(input({ branch: 'main' }));
     expect(data.current?.id).toBe('T-012');

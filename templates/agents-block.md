@@ -24,8 +24,8 @@ While you work:
    to them. If it never does, run `{{command}} news` after each push. SAME FILE means
    a teammate changed that file too: stop editing it, and tell your person first.
 
-When the task is finished (it does what its goal and acceptance say, and the repo's
-checks pass, if it has any):
+When the task is finished (it does what its goal and acceptance say, and passes the
+checks brief names; with no Checks line, the repo's own checks, if it has any):
 8. Run `{{command}} done` (it pushes and opens the pull request, or says how),
    then `{{command}} update`. Show your person the update as it is, so they can
    paste it into the group chat.

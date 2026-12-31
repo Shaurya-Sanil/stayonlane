@@ -19,6 +19,7 @@ import {
   toDiskPath,
 } from '../paths.js';
 import { checkPlan, type PlanCheck, type PlanContext, type PlanMember } from '../plan.js';
+import { SIZE_CHECKS, SIZE_PURPOSE, SIZE_TASKS, type ProjectSize } from '../size.js';
 import { atCommit, workingTree, type Repo } from '../repo.js';
 import { commitTeamChange, type ChangeSet, type TeamChangeOutcome } from '../team-commit.js';
 import { checkMemberId, loadTeam, type FileSource, type Member, type Team } from '../team.js';
@@ -37,6 +38,8 @@ export interface PlanAnswers {
   idea: string;
   /** People already on the team first, then the new ones. */
   members: PlanMember[];
+  /** How big the project is, when the team hasn't said yet (saved by plan apply). */
+  size?: ProjectSize;
 }
 
 export interface PlanStart {
@@ -62,6 +65,7 @@ export async function writePlanDraft(repo: Repo, answers: PlanAnswers): Promise<
   requireLeader(team, me, 'plan the work');
   checkAnswers(answers);
   const command = team.config.settings.command;
+  const size = team.config.settings.size ?? answers.size ?? null;
   await writeFile(toDiskPath(repo.root, PLAN_FILE), draftText(answers, command));
   await writeFile(
     toDiskPath(repo.root, PLAN_REQUEST_FILE),
@@ -72,8 +76,19 @@ export async function writePlanDraft(repo: Repo, answers: PlanAnswers): Promise<
       folders: folderOutline(await trackedFiles(repo)),
       existing: await existingWork(repo, team),
       command,
+      size: sizeLine(size),
+      tasks: SIZE_TASKS[size ?? 'unknown'],
+      checks: size === null ? 'the checks this repo already has, if any.' : SIZE_CHECKS[size],
     }),
   );
+}
+
+/** "quick (an afternoon or a hackathon)", or a note when nobody said. */
+function sizeLine(size: ProjectSize | null): string {
+  if (size === null) {
+    return 'not given';
+  }
+  return `${size} (${SIZE_PURPOSE[size]})`;
 }
 
 /** The CLI asks until the answers are right; this catches any other caller's mistakes. */
@@ -102,6 +117,7 @@ function draftText(answers: PlanAnswers, command: string): string {
   const doc = new Document({
     version: 1,
     idea: answers.idea.trim(),
+    ...(answers.size !== undefined && { size: answers.size }),
     stack: '',
     members: answers.members.map((member) => ({
       id: member.id,
@@ -239,6 +255,7 @@ export async function checkPlanDraft(repo: Repo): Promise<PlanDraftCheck> {
   const text = await readDraft(repo, fresh.team);
   const branchTaskIds = await taskIdsOnBranches(repo, fresh.team);
   const context = await planContext(atCommit(repo, fresh.base), fresh.team, branchTaskIds);
+  context.folders = await foldersAt(repo, fresh.base);
   return {
     project: fresh.team.config.project,
     command: fresh.team.config.settings.command,
@@ -278,6 +295,7 @@ export async function applyPlan(
   const text = await readDraft(repo, fresh.team);
   const branchTaskIds = await taskIdsOnBranches(repo, fresh.team);
   const context = await planContext(atCommit(repo, fresh.base), fresh.team, branchTaskIds);
+  context.folders = await foldersAt(repo, fresh.base);
   let check = checkPlan(text, context);
   if (options.confirm && !(await options.confirm({ project, command, check }))) {
     return { outcome: null, project, command, check };
@@ -329,6 +347,15 @@ async function readDraft(repo: Repo, team: Team): Promise<string> {
   return text;
 }
 
+/** Every folder in a commit (none when there's no commit yet). */
+async function foldersAt(repo: Repo, rev: string | null): Promise<Set<string>> {
+  if (rev === null) {
+    return new Set();
+  }
+  const result = await git(repo.root, ['ls-tree', '-r', '-d', '--name-only', '-z', rev]);
+  return new Set(result.stdout.split('\0').filter((folder) => folder !== ''));
+}
+
 /** What the plan is checked against: the team, the task ids in use, and PROJECT.md. */
 async function planContext(
   files: FileSource,
@@ -366,13 +393,16 @@ async function writePlan(
   for (const lane of plan.lanes) {
     await appendLane(files, lane);
   }
-  if (check.newShared.length > 0) {
+  if (check.newShared.length > 0 || plan.size !== undefined) {
     const text = (await files.read(TEAM_FILE)) ?? '';
     files.write(
       TEAM_FILE,
       editYaml(text, TEAM_FILE, (doc) => {
         for (const glob of check.newShared) {
           doc.addIn(['shared'], glob);
+        }
+        if (plan.size !== undefined) {
+          doc.setIn(['settings', 'size'], plan.size);
         }
       }),
     );

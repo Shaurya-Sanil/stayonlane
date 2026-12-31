@@ -8,7 +8,7 @@
 
 import { readTaskBody, stateLabel } from './brief.js';
 import { clashesOf } from './clashes.js';
-import { isShared } from './commit-check.js';
+import { isSetupCommit, isShared } from './commit-check.js';
 import type { Board } from './board.js';
 import { git } from './git.js';
 import type { InboxItem } from './inbox.js';
@@ -96,7 +96,12 @@ export async function buildReport(
     if (report === undefined) {
       continue;
     }
-    if (commit.subject.startsWith('team:')) {
+    // A leader's skeleton (`setup: skeleton`) is setting up, like a team change:
+    // it lays out every lane's folder, so it isn't work outside a lane.
+    if (
+      commit.subject.startsWith('team:') ||
+      (member.role === 'leader' && isSetupCommit(commit.subject))
+    ) {
       report.teamChanges++;
       continue;
     }

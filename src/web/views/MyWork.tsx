@@ -172,6 +172,11 @@ export function MyWork({ snapshot, onOpen }: Props) {
               Lane notes: <PathCode path={note} />
             </p>
           ))}
+          {brief.checks !== null && (
+            <p>
+              Checks ({brief.checks.size}): {brief.checks.text}
+            </p>
+          )}
         </section>
 
         <p className="muted small">

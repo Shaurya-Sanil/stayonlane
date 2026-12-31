@@ -66,6 +66,23 @@ describe('parseTeamConfig', () => {
     expect(() => withQuiet('0d')).toThrow(LanesError);
   });
 
+  it('reads the size and how tasks merge (none and leader for an older team)', () => {
+    expect(parseTeamConfig(TEAM_YML).settings).toMatchObject({ size: null, merge: 'leader' });
+    const withSettings = (lines: string) =>
+      parseTeamConfig(TEAM_YML.replace('  agents: [claude]', `  agents: [claude]\n${lines}`))
+        .settings;
+    expect(withSettings('  size: quick\n  merge: auto')).toMatchObject({
+      size: 'quick',
+      merge: 'auto',
+    });
+    expect(() => withSettings('  size: tiny')).toThrow(
+      '.team/team.yml: settings.size should be one of quick, normal, careful.',
+    );
+    expect(() => withSettings('  merge: sometimes')).toThrow(
+      '.team/team.yml: settings.merge should be auto or leader.',
+    );
+  });
+
   it('accepts a Windows-edited file', () => {
     expect(parseTeamConfig(TEAM_YML.replace(/\n/g, '\r\n')).project).toBe('Campus Eats');
   });

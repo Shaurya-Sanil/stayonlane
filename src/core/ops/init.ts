@@ -12,6 +12,7 @@ import {
 } from '../paths.js';
 import { workingTree, type Repo } from '../repo.js';
 import { commitTeamChange, type TeamChangeOutcome } from '../team-commit.js';
+import { SIZE_PURPOSE, type ProjectSize } from '../size.js';
 import { DEFAULT_SETTINGS, checkMemberId } from '../team.js';
 import { fillTemplate } from '../templates.js';
 import { stringifyYaml, yamlInline } from '../yaml-io.js';
@@ -25,6 +26,8 @@ export interface InitOptions {
   /** The AI tools the group uses, e.g. ["antigravity", "claude"]. */
   agents: string[];
   mainBranch: string;
+  /** How big the project is: sets task size and how much checking each task gets. */
+  size: ProjectSize;
 }
 
 /** Files that every lane may need to touch, if the project has them. */
@@ -113,6 +116,11 @@ function teamFileText(project: string, shared: string[], options: InitOptions): 
     `  command: ${yamlInline(DEFAULT_SETTINGS.command)}`,
     '  # AI tools your group uses. claude, gemini and antigravity get their own files; the rest read AGENTS.md',
     `  agents: ${yamlInline(options.agents)}`,
+    `  # How big the project is: quick (${SIZE_PURPOSE.quick}), normal (${SIZE_PURPOSE.normal}),`,
+    `  # careful (${SIZE_PURPOSE.careful}). It sets task size and how much each task is checked.`,
+    `  size: ${options.size}`,
+    '  # auto = the check on GitHub merges finished work that passes; leader = a leader merges each pull request',
+    '  merge: auto',
     '',
   ].join('\n');
 }

@@ -9,7 +9,9 @@ import { LineCounter, parseDocument, type Document } from 'yaml';
 import { budgetFor } from './budgets.js';
 import { LanesError } from './errors.js';
 import { notOwnerWarning, overlapWarning, overlappingLanes } from './lanes.js';
+import { laneHome } from './generate.js';
 import { PLAN_FILE, PLAN_REQUEST_FILE, PROJECT_FILE } from './paths.js';
+import { PROJECT_SIZES, isProjectSize, type ProjectSize } from './size.js';
 import type { Lane, Team } from './team.js';
 import { isTaskId, nextTaskId, serializeTask, type Task } from './tasks.js';
 import { fillTemplate } from './templates.js';
@@ -36,6 +38,8 @@ export interface PlanContract {
 export interface Plan {
   idea: string;
   stack?: string;
+  /** How big the project is, for a team that hasn't said yet (section 18.1). */
+  size?: ProjectSize;
   /** Everyone the plan names, including people already on the team. */
   members: PlanMember[];
   lanes: Lane[];
@@ -63,12 +67,17 @@ export interface PlanContext {
   branchTaskIds: string[];
   /** True if PROJECT.md is still the file init wrote, so plan apply may fill it in. */
   projectUntouched: boolean;
+  /**
+   * Every folder on main, so a lane whose folder isn't there yet can be
+   * flagged: the skeleton should come before the invites. Left out, no check.
+   */
+  folders?: Set<string>;
 }
 
 // The fields each part of the plan may have. Anything else is reported, because
 // a typo like "depends:" would otherwise be dropped without a word.
 const FIELDS = {
-  plan: ['version', 'idea', 'stack', 'members', 'lanes', 'shared', 'contracts', 'tasks'],
+  plan: ['version', 'idea', 'size', 'stack', 'members', 'lanes', 'shared', 'contracts', 'tasks'],
   member: ['id', 'name', 'github', 'work'],
   lane: ['id', 'owners', 'paths', 'home', 'notes'],
   contract: ['name', 'provider', 'consumers', 'summary', 'body'],
@@ -142,6 +151,10 @@ function readPlan(reader: PlanReader, root: YamlObject, context: PlanContext): P
   }
   const idea = reader.text(root, [], 'idea', 'the plan', { required: true }) ?? '';
   const stack = reader.text(root, [], 'stack', 'the plan');
+  const size = reader.text(root, [], 'size', 'the plan');
+  if (size !== undefined && !isProjectSize(size)) {
+    reader.report(['size'], `the plan: "size" should be one of ${PROJECT_SIZES.join(', ')}.`);
+  }
 
   const members = readMembers(reader, root);
   const memberIds = unique([
@@ -177,6 +190,7 @@ function readPlan(reader: PlanReader, root: YamlObject, context: PlanContext): P
   return {
     idea,
     ...(stack !== undefined && { stack }),
+    ...(size !== undefined && isProjectSize(size) && { size }),
     members,
     lanes,
     shared: unique(shared),
@@ -341,6 +355,10 @@ function readTasks(
   const allRefs = items.map(({ object }) => object.ref).filter((ref) => typeof ref === 'string');
   const taken = [...context.taskIds, ...context.branchTaskIds];
   const idOfRef = new Map<string, string>();
+  // Who owns each task above, by ref, and whose first task we've seen: a
+  // person's first task must not wait on anyone else's (section 18.2).
+  const above = new Map<string, TaskAbove>();
+  const hasFirstTask = new Set<string>();
   const tasks: Task[] = [];
 
   for (const { object, path, label } of items) {
@@ -404,6 +422,11 @@ function readTasks(
       }
     });
 
+    if (owner !== undefined && !hasFirstTask.has(owner)) {
+      hasFirstTask.add(owner);
+      waitsOnSomeoneElse(reader, path, label, owner, dependsOn, above);
+    }
+
     if (ref === undefined || title === undefined || lane === undefined || goal === undefined) {
       continue;
     }
@@ -413,6 +436,7 @@ function readTasks(
     }
     const id = nextTaskId([...taken, ...idOfRef.values()]);
     idOfRef.set(ref, id);
+    above.set(ref, { title, owner });
     tasks.push({
       id,
       title,
@@ -425,6 +449,39 @@ function readTasks(
     });
   }
   return tasks;
+}
+
+/**
+ * In Shaurya's trial the teammate waited 23 minutes for the leader's scaffold
+ * task, then again for the design task. So a person's first task may not
+ * wait on a task someone else owns: a contract lets both start at once, and
+ * the leader's AI builds the skeleton before anyone joins.
+ */
+/** A task listed above the one being read, as the first-task rule needs it. */
+interface TaskAbove {
+  title: string;
+  owner: string | undefined;
+}
+
+function waitsOnSomeoneElse(
+  reader: PlanReader,
+  path: YamlPath,
+  label: string,
+  owner: string,
+  dependsOn: string[],
+  above: Map<string, TaskAbove>,
+): void {
+  for (const dependency of dependsOn) {
+    const other = above.get(dependency);
+    // An unowned task doesn't count: nobody's waiting on a particular person.
+    if (other?.owner !== undefined && other.owner !== owner) {
+      reader.report(
+        [...path, 'depends_on'],
+        `${label}: it's ${owner}'s first task and waits on "${other.title}" (${other.owner}'s): nobody's first task may wait on someone else. Let both build against a contract, or give ${owner} another task first.`,
+      );
+      return;
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -474,6 +531,17 @@ function planWarnings(plan: Plan, context: PlanContext): string[] {
       warnings.push(
         `task ${task.id} (${task.title}): its file is over the ${taskBudget}-token budget; shorten the goal or acceptance.`,
       );
+    }
+  }
+
+  if (context.folders !== undefined) {
+    for (const lane of plan.lanes) {
+      const home = laneHome(lane);
+      if (home !== null && !context.folders.has(home)) {
+        warnings.push(
+          `lane ${lane.id}: ${home} isn't on main yet. Have your AI build the skeleton (see ${PLAN_REQUEST_FILE}) before you invite anyone.`,
+        );
+      }
     }
   }
 

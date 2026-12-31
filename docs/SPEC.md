@@ -185,8 +185,8 @@ While you work:
    to them. If it never does, run `npx stayonlane news` after each push. SAME FILE means
    a teammate changed that file too: stop editing it, and tell your person first.
 
-When the task is finished (it does what its goal and acceptance say, and the repo's
-checks pass, if it has any):
+When the task is finished (it does what its goal and acceptance say, and passes the
+checks brief names; with no Checks line, the repo's own checks, if it has any):
 8. Run `npx stayonlane done` (it pushes and opens the pull request, or says how),
    then `npx stayonlane update`. Show your person the update as it is, so they can
    paste it into the group chat.
@@ -690,8 +690,8 @@ Both drafts live in `.team/` and are never committed: `plan apply` turns them in
 
 **`.team/plan-request.md`** is written from `templates/plan-request.md`. It tells the AI:
 
-- what to do: fill in `stack`, `lanes`, `shared`, `contracts` and `tasks` in `.team/plan.yml`, and leave `idea` and `members` alone
-- the idea, and each person with their kind of work
+- what to do: fill in `stack`, `lanes`, `shared`, `contracts` and `tasks` in `.team/plan.yml`, and leave `idea`, `size` and `members` alone
+- the idea, the project's size (§18.1), and each person with their kind of work
 - the project's tracked folders and top-level files (from `git ls-files`: two levels deep, at most 60 lines), so lanes match real folders
 - what the team already has (lanes, open tasks, contracts), so the plan only adds
 - the format below, with a short example
@@ -699,9 +699,11 @@ Both drafts live in `.team/` and are never committed: `plan apply` turns them in
   - every person owns a lane that suits them
   - lanes don't overlap
   - files that every lane edits (package files, the router) go in `shared`
-  - tasks take a day or two and have a goal and acceptance lines
-  - the first tasks don't wait on each other
+  - tasks are as long as the size says (§18.1) and have a goal and acceptance lines
+  - nobody's first task waits on someone else's (§18.2), and there's no scaffold task
+  - no testing, review or CI steps beyond what the size's Checks line says
   - where two lanes meet (an API, a shared type), there's a contract that both follow
+- to build the skeleton on main before the plan is applied (§18.2)
 - the last step: run `<command> plan check` and fix `plan.yml` until it prints OK. Don't run `plan apply`: the leader does, after reading the summary.
 
 **`.team/plan.yml`**, after the AI has filled it in:
@@ -709,6 +711,7 @@ Both drafts live in `.team/` and are never committed: `plan apply` turns them in
 ```yaml
 version: 1
 idea: A food ordering app for our campus canteen. Students order ahead and pick up.
+size: normal
 stack: React + Vite, Express, PostgreSQL
 members:
   - { id: shaurya, name: Shaurya Sanil, work: backend }
@@ -735,7 +738,7 @@ tasks:
     lane: api
     owner: shaurya
     goal: GET /api/menu returns today's dishes from the database.
-    acceptance: [Returns JSON as in contracts/api-menu.md, Has a test]
+    acceptance: [Returns JSON as in contracts/api-menu.md]
     contracts: [api-menu]
   - ref: menu-page
     title: Menu page
@@ -743,7 +746,6 @@ tasks:
     owner: riya
     goal: A page that lists today's dishes with their prices.
     acceptance: [Shows a loading state, Shows the dishes from GET /api/menu]
-    depends_on: [menu-api]
     contracts: [api-menu]
 ```
 
@@ -751,6 +753,7 @@ tasks:
 |---|---|---|
 | `version` | yes | `1` |
 | `idea` | yes | not empty. Written by `plan`. |
+| `size` | no | `quick`, `normal` or `careful` (§18.1). Written by `plan` when the team has no size yet; `plan apply` saves it as `settings.size`. |
 | `stack` | no | one line |
 | `members[]` | yes | `id`, `name`, and optionally `github` and `work` (at most 80 characters). Ids follow §2.3. A member already on the team is left as it is; a new one is added with role `member` and no email (`join` links their email). |
 | `lanes[]` | no | `id`, `owners`, `paths`, and optionally `home` and `notes`, with the rules of §2.2. The id must be new. |
@@ -777,6 +780,8 @@ Fix: correct them in .team/plan.yml, then run: npx stayonlane plan check
   - a lane with no owner or no paths, or a path that isn't a relative POSIX glob (no `\`, no leading `/`, no `..`)
   - an owner, lane or contract that doesn't exist
   - a `depends_on` that isn't a task above it or an existing task
+  - a person's first task waiting on someone else's (§18.2)
+  - a `size` that isn't quick, normal or careful
   - text over its length limit
   - no lanes and no tasks at all ("your AI hasn't filled in the plan yet")
 - **Warnings** (shown, and the plan can still be applied):
@@ -785,6 +790,7 @@ Fix: correct them in .team/plan.yml, then run: npx stayonlane plan check
   - a task whose owner doesn't own its lane
   - a task file or lane notes over their token budget (§8)
   - `PROJECT.md` that has your own text already, so `plan apply` leaves it alone
+  - a lane's folder that isn't on main yet, so the skeleton is missing (§18.2)
 
 ### 13.5 Applying
 
@@ -802,7 +808,7 @@ Contracts
   api-menu   api -> web   GET /api/menu returns the day's dishes
 Tasks
   T-001   Menu API    api   shaurya
-  T-002   Menu page   web   riya      after T-001
+  T-002   Menu page   web   riya
 ```
 
 `plan check` ends with `OK: the plan is ready. Your leader applies it with: <command> plan apply`. `plan apply` asks `Apply this plan? It's one commit, pushed to main. (y/N)`; after a yes it says where the commit went (as every team change does) and what's next: when the plan adds teammates, the invite to send them (§6.4), otherwise that everyone sees the tasks after `sync`. Then it points to the board (§6.4). After a no, nothing changes and the plan stays in `.team/plan.yml`.
@@ -1114,7 +1120,7 @@ The block every AI reads first now makes it the team's record keeper:
 - **When a session starts:** `sync` (carrying on if offline), then `brief`, and it tells its person what changed for them. After that, news reaches the AI by itself (§17.2), with the "(your T-006 can start now)" notes (§15.2).
 - **Picking up work:** it runs `start` itself for the task brief names, and says which and why. When nothing fits what its person asked for, it says so: adding tasks is a leader's decision.
 - **While working:** only its lane. It runs `request` and `propose` itself (they only add to the inbox, where people decide), and tells its person. Commits start with the task id, and it pushes as it goes, so teammates see the progress (and a task doesn't look quiet when it isn't).
-- **When finished** (it does what its goal and acceptance say, and the repo's checks pass, if it has any): `done`, which pushes and opens the pull request or says how, then `update`, and it shows the update as it is, for its person to paste into the group chat.
+- **When finished** (it does what its goal and acceptance say, and passes the checks `brief` names; with no Checks line, the repo's own checks, if it has any): `done`, which pushes and opens the pull request or says how, then `update`, and it shows the update as it is, for its person to paste into the group chat.
 - **Stopping early** (blocked on another lane, or the session ends): it commits, pushes, runs `update`, shows it, and says what's left. So a person always has something to share, finished or not.
 - **Decisions stay with people:** it doesn't run `assign`, `task new`, `inbox accept` or `decline`, `member add` or `remove`, `lane add`, `prototype new` or `pick`, or merge pull requests, unless its person asks.
 - **Rules:** the RULES.md sections brief names, or, when it names none, the ones its change needs.
@@ -1325,7 +1331,7 @@ settings:
 
 ### 18.2 A plan nobody waits on
 
-- **The skeleton comes first.** The plan request tells the leader's AI not to make a scaffold or setup task. Instead it builds the skeleton itself before the plan is applied: the stack's starter files, each lane's folder with a placeholder, and the shared files every lane needs (the package file, a layout or router with a place for each lane). It commits that as `setup: skeleton` on main and pushes, before anyone is invited. The commit hook accepts `setup:` messages like `team:` ones.
+- **The skeleton comes first.** The plan request tells the leader's AI not to make a scaffold or setup task. Instead it builds the skeleton itself before the plan is applied: the stack's starter files, each lane's folder with a placeholder, and the shared files every lane needs (the package file, a layout or router with a place for each lane). It commits that as `setup: skeleton` on main and pushes, before anyone is invited. A leader's `setup:` commit is setting up, not lane work: the commit hook doesn't check it against the lanes, and the report counts it with the team changes (§15).
 - **`plan check` problem:** a person's first task in the plan (the first one listed with them as owner) depends on a task owned by someone else: `line 40: task "Menu page": it's riya's first task and waits on "Menu API" (shaurya's): nobody's first task may wait on someone else. Let both build against a contract, or give riya another task first.` Unowned tasks don't count.
 - **`plan check` warning:** a lane's folder (its home, §3.2) isn't on main yet: `lane web: src/pages isn't on main yet. Have your AI build the skeleton (see .team/plan-request.md) before you invite anyone.`
 - **`plan` without a terminal:** `plan --idea "<a sentence or two>" [--size <size>]` writes the drafts without asking anything. The people are the team's members (add them first with `member add`), with no kind of work given. So the leader's AI can run the whole start.
@@ -1391,7 +1397,7 @@ Hi Riya Sharma, you're in the Campus Eats team. Two steps:
 
 ### 18.5 What the AI is told
 
-- **AGENTS.md (§3.1):** "finished" means the task does what its goal and acceptance say and passes the checks `brief` names, if any. Step 8's `done` "pushes it; then it's checked and merged, or it says what to do". It stays under its 600-token budget.
+- **AGENTS.md (§3.1):** "finished" means the task does what its goal and acceptance say and passes the checks `brief` names (with no Checks line, the repo's own checks, if it has any). Step 8's `done` "pushes it; then it's checked and merged, or it says what to do" (with `ci`, T-069). It stays under its 600-token budget.
 - **The prompt** (18.3) is the same for all of a person's tasks, so it's pasted once.
 
 ### 18.6 Checks on push: `ci` and its workflow

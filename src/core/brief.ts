@@ -22,6 +22,7 @@ import {
   type Member,
   type Team,
 } from './team.js';
+import { SIZE_CHECKS } from './size.js';
 import { clipText, estimateTokens } from './text.js';
 
 // The data shapes live in snapshot-types.ts, so the web UI can use them too.
@@ -120,6 +121,10 @@ export function buildBrief({
     })),
     rules: { file: RULES_FILE, sections: unique(relevant.flatMap((lane) => lane.rules)) },
     laneNotes: laneNotePaths(relevant),
+    checks:
+      team.config.settings.size === null
+        ? null
+        : { size: team.config.settings.size, text: SIZE_CHECKS[team.config.settings.size] },
     teammates: board.tasks
       .filter(
         (entry) =>
@@ -363,6 +368,10 @@ function briefParts(data: BriefData): Part[] {
     data.rules.sections.length > 0 ? ` sections ${data.rules.sections.join(', ')}` : '';
   const notes = data.laneNotes.length > 0 ? `. Lane notes: ${data.laneNotes.join(', ')}` : '';
   parts.push({ lines: [`Rules: ${data.rules.file}${sections}${notes}`] });
+  if (data.checks !== null) {
+    // Never cut: without it, an AI tests a two-hour site like a bank (Shaurya's trial).
+    parts.push({ lines: [`Checks (${data.checks.size}): ${data.checks.text}`] });
+  }
   for (const direction of data.directions) {
     parts.push(directionPart(direction));
   }

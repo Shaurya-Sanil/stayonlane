@@ -119,6 +119,22 @@ describe('the commit hook', () => {
     expect(result.stderr).toContain('npx stayonlane propose "<what>"');
   });
 
+  it("lets a leader's skeleton lay out every lane, but not a member's", async () => {
+    // A branch of its own, so the leader's main stays as the remote's.
+    const L = world.leader;
+    await gitIn(L, 'switch', '-q', '-c', 'skeleton-try');
+    await writeRepoFile(L, 'src/auth/index.ts', 'export {};\n');
+    await writeRepoFile(L, 'src/ui/index.ts', 'export {};\n');
+    await gitIn(L, 'add', 'src');
+    const leader = await commit(L, '-m', 'setup: skeleton');
+    await gitIn(L, 'switch', '-q', 'main');
+    expect(leader.code).toBe(0);
+    expect(leader.stderr).toBe('');
+
+    const member = await arjunCommits('src/auth/Setup.tsx', 'setup: a little more');
+    expect(member.stderr).toContain("this commit changes files in someone else's lane");
+  });
+
   it('refuses the commit with strict: true', async () => {
     await setStrict(world.arjun, true);
     const before = await gitIn(world.arjun, 'rev-parse', 'HEAD');
