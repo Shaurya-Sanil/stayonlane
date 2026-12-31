@@ -205,7 +205,7 @@ describe('the drafts', () => {
     const result = await runCli(world.leader, 'plan', '--idea', 'A food ordering app.');
     expect(result.stderr).toBe('');
     expect(result.code).toBe(0);
-    expect(result.stdout).toContain('It fills in the plan and builds the skeleton');
+    expect(result.stdout).toContain('Send nothing before that.');
     const plan = await readFile(path.join(world.leader, PLAN_FILE), 'utf8');
     // The team's members are the people; init already set the size.
     expect(plan).toContain('idea: A food ordering app.\n');

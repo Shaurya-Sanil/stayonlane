@@ -413,7 +413,7 @@ How the current task is chosen: the task named by the current `lanes/<id>-*` bra
 
 The first 10 minutes of a team: the leader sets up and plans, and everyone else joins. Two things keep anyone from getting lost.
 
-**The invite.** `invite` (anyone, read-only) prints the message to send the group, plain ASCII so it pastes anywhere. [Since Phase 10 it's one message per person, linking to their part of `TODO.md`: §18.4.]
+**The invite.** `invite` (anyone, read-only) prints the message to send the group, plain ASCII so it pastes anywhere. [Since Phase 11 it's one message per person that holds everything, and it refuses while it's too early: §19.2.]
 
 ```
 You're in the Campus Eats team on stayonlane. To join (about 5 minutes):
@@ -429,7 +429,7 @@ It shows your part and your first task. To see the team's board:  npx stayonlane
 - `plan apply` prints the invite after a plan that adds teammates. `init` lists `invite` in its next steps.
 - The same message is in the snapshot (§12.1), for the page's "Copy the invite".
 
-**The board.** `join` and `plan apply` end with `See your team's board in your browser:  <command> ui`. In a terminal they ask `Open it now? (y/N)`, and a yes runs `ui`.
+**The board.** `join` and `plan apply` end with `See your team's board in your browser:  <command> ui`. In a terminal they ask `Open it now? (y/N)`, and a yes runs `ui`. [Since Phase 11 it opens by itself: §19.3.]
 
 ## 7. Errors and output
 
@@ -1463,3 +1463,39 @@ With `merge: auto` and a GitHub remote, `done`:
 - pushes as before, and opens no pull request: `Pushed. GitHub checks T-012 and merges it into main by itself, in a minute or two: https://github.com/<owner>/<repo>/actions`.
 
 Off GitHub, or with `merge: leader`, `done` works as in §6.1. `brief` says when one of your finished tasks has waited more than 15 minutes since its last push without being merged: `T-012 is finished but not merged yet: its check may have failed. See https://github.com/<owner>/<repo>/actions`.
+
+## 19. A right start (Phase 11, step 1) [refines §6.4, §12, §13, §14.4, §18.4]
+
+The plan for all of Phase 11 is in docs/SIMPLER.md. This section is what's built.
+
+### 19.1 The login is checked first
+
+- Without a terminal (an AI runs the command), git runs with `GIT_TERMINAL_PROMPT=0` and `GCM_INTERACTIVE=never`. A missing login fails at once with a fix, where it used to wait for a sign-in window nobody saw.
+- `plan` first tries `git push --dry-run`. Not signed in, or signed in as someone without access: it stops, and says how to sign in. No remote yet, or offline: a note, and it goes on.
+- A team change that's saved here but not shared because of the login says so, with the same fix.
+
+### 19.2 The order: plan, OK, skeleton, message
+
+1. **Plan.** The leader's AI fills `.team/plan.yml` and runs `plan check`.
+2. **OK.** `plan review [--wait <seconds>]` (leaders) prints the summary, opens the board (§19.3) and waits for the leader's answer there: 90 seconds unless told otherwise, at most 600, because AI tools stop a command after a while. The board shows who builds what, each task's goal and how the parts meet, above every page.
+   - **Looks good** does what `plan apply` does, on exactly the plan they read: if the file changed since, it's refused.
+   - **Change something** sends their words to their AI (§19.3). The card says the AI is changing the plan until it runs `plan review` again.
+   - No answer in time isn't an error: the output says how to go on when they answer later, on the board or in the chat (`plan apply --yes`).
+3. **Skeleton.** The AI builds it on main and pushes. `brief`, `plan review` and `plan apply` name it as the next step while a lane's folder is missing on main.
+4. **Message.** `invite` prints one message per person who hasn't joined. It exits 1, with the step that's missing as the fix, while there's no plan, no skeleton, either is only on this computer, or nobody has work. Once any task is done it no longer looks at folders.
+
+The message holds everything: what the project is, their part, their tasks with goals, how it fits with the others' parts, who else builds what, and the prompt for their AI. The board's **Get the messages** shows the same.
+
+### 19.3 The board opens by itself, and talks to the AI
+
+- `plan review` and `join` start `ui` in the background if it isn't running for this clone, and open it unless its page is open already. Only this computer can reach it. It stops after 8 hours unused, when the project folder is gone, or with `ui --stop`. Its address and secret token are in `.git/stayonlane/ui.json`, never committed.
+- When an AI runs the command, the output also asks it to tell its person that the board is there, and what for.
+- `STAYONLANE_BROWSER=off` (also when `CI` is set) opens nothing and starts nothing; `server` starts it without a browser window.
+- **From a button to the AI.** A button that needs the leader's AI leaves it a message, like team news (§17.2): the AI hears it with the next prompt or edit, and `brief` prints it for tools without hooks. An AI that's waiting in `plan review` gets the answer directly. stayonlane can't wake an AI that isn't working, so the page says to send it any message, like "go on".
+
+### 19.4 The project report, when the leader asks for it
+
+- There is no report until the leader presses **Create the report** on the board's Report page. Members read who can create it.
+- Their AI then runs `report write` (what to write, and the facts from git), writes `.team/report-draft.md`, shows it to the leader, and runs `report save`, which puts it on main as `.team/REPORT.md` for everyone.
+- The Report page then opens it, with the facts from git after the written part, to save as a PDF or copy. The leader can create it again. Who built what (§14.4) shows below it.
+- The page builds the report from plain text (headings, lists, paragraphs, bold). Nothing in it can become HTML.

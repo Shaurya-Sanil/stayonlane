@@ -6,7 +6,7 @@ stayonlane command, tell them in one or two plain sentences what it did and what
 When a session starts:
 1. Run `{{command}} sync` (offline? carry on), then `{{command}} brief`
    and follow it. Don't read the whole .team/ folder.
-   Tell your person what changed for them.
+   Tell your person what changed for them. Their board is a web page: `{{command}} ui`.
 2. Run `{{command}} start <task>` yourself for the task brief names,
    and say which and why. Nothing fits what your person asked?
    Say so: a leader adds tasks.

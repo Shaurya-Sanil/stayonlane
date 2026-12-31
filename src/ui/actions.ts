@@ -11,6 +11,8 @@ import { AI_HOOKS_APPROVE, describeAiHooks, installAiHooks } from '../core/ops/a
 import { hookLine, installHook } from '../core/ops/hooks.js';
 import { acceptItem, declineItem, propose, request } from '../core/ops/inbox.js';
 import { joinTeam, type JoinResult } from '../core/ops/join.js';
+import { approvePlan, askForPlanChange } from '../core/ops/plan.js';
+import { askForReport } from '../core/ops/project-report.js';
 import { newRound, pickPrototype } from '../core/ops/prototype.js';
 import { addLane, addMember, assignTask, newTask, type LeaderResult } from '../core/ops/leader.js';
 import { startTask, type StartResult } from '../core/ops/start.js';
@@ -31,6 +33,9 @@ export type Action =
   | { kind: 'join' }
   | { kind: 'accept' | 'decline'; itemId: string }
   | { kind: 'new-round' }
+  | { kind: 'approve-plan' }
+  | { kind: 'change-plan' }
+  | { kind: 'ask-report' }
   | { kind: 'pick'; slug: string };
 
 /** What the server knows that a request doesn't say. */
@@ -55,6 +60,12 @@ export function matchAction(pathname: string): Action | null {
       return { kind: 'join' };
     case '/api/prototypes':
       return { kind: 'new-round' };
+    case '/api/plan/approve':
+      return { kind: 'approve-plan' };
+    case '/api/plan/change':
+      return { kind: 'change-plan' };
+    case '/api/report':
+      return { kind: 'ask-report' };
   }
   const round = /^\/api\/prototypes\/([a-z0-9][a-z0-9-]*)\/pick$/.exec(pathname);
   if (round?.[1]) {
@@ -71,6 +82,10 @@ export function matchAction(pathname: string): Action | null {
   }
   return null;
 }
+
+/** An AI can't be woken up from here: it hears about a button with your next message. */
+const YOUR_AI_KNOWS =
+  'If your AI is waiting, it goes on by itself. If not, send it any message, like "go on".';
 
 /** Runs one action. `body` is the JSON the page sent (see api-types.ts). */
 export async function runAction(
@@ -210,6 +225,31 @@ export async function runAction(
       described.details.push(
         'Each person says "work on my part" to their AI: it starts its task and builds only in its folder.',
       );
+      return described;
+    }
+    case 'approve-plan': {
+      const approved = await approvePlan(repo, input.requiredText('key', 'the plan you read'));
+      if (approved.outcome === null) {
+        return result('Nothing applied.');
+      }
+      const described = teamChange(
+        'The plan is on.',
+        { outcome: approved.outcome, warnings: [] },
+        command,
+      );
+      described.details.push(YOUR_AI_KNOWS);
+      return described;
+    }
+    case 'change-plan': {
+      await askForPlanChange(repo, input.text('text'));
+      const described = result('Sent to your AI.');
+      described.details.push('The new plan shows up here when it has changed it.', YOUR_AI_KNOWS);
+      return described;
+    }
+    case 'ask-report': {
+      await askForReport(repo);
+      const described = result('Your AI makes the report next.');
+      described.details.push(YOUR_AI_KNOWS);
       return described;
     }
     case 'pick': {

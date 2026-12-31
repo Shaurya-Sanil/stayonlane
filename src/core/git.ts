@@ -98,6 +98,15 @@ export class GitError extends LanesError {
 }
 
 /**
+ * When an AI, a script or the board runs us, nobody sees a sign-in window: git
+ * would wait for it without a word. So it fails right away instead, and
+ * access.ts says how to sign in. In a person's own terminal the window opens.
+ */
+function nobodyToAsk(): Record<string, string> {
+  return process.stdin.isTTY ? {} : { GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' };
+}
+
+/**
  * Runs `git <args>` in `cwd`. Git's messages are forced to English (LC_ALL=C)
  * because we sometimes read them to understand what went wrong.
  */
@@ -111,7 +120,7 @@ export async function git(
     result = await runProgram('git', args, {
       cwd,
       ...(options.input !== undefined && { input: options.input }),
-      env: { LC_ALL: 'C', ...options.env },
+      env: { LC_ALL: 'C', ...nobodyToAsk(), ...options.env },
     });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {

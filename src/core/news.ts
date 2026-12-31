@@ -29,8 +29,9 @@ export interface NewsEntry {
  * change: something started, finished, was added or decided.
  * work: a teammate pushed more commits on their task. Nice to know, but not
  * worth interrupting an AI for: it waits for the next prompt.
+ * ask: you pressed a button on the board that is work for your AI (asks.ts).
  */
-export type NewsKind = 'clash' | 'merge' | 'change' | 'work';
+export type NewsKind = 'clash' | 'merge' | 'change' | 'work' | 'ask';
 
 /** The board as it was at the last check: what the next check compares with. */
 export interface Seen {

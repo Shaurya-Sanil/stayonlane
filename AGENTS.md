@@ -7,7 +7,7 @@ stayonlane command, tell them in one or two plain sentences what it did and what
 When a session starts:
 1. Run `node dist/cli/main.js sync` (offline? carry on), then `node dist/cli/main.js brief`
    and follow it. Don't read the whole .team/ folder.
-   Tell your person what changed for them.
+   Tell your person what changed for them. Their board is a web page: `node dist/cli/main.js ui`.
 2. Run `node dist/cli/main.js start <task>` yourself for the task brief names,
    and say which and why. Nothing fits what your person asked?
    Say so: a leader adds tasks.

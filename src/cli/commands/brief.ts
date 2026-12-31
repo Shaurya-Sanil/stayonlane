@@ -5,6 +5,8 @@ import { buildBrief, renderBrief } from '../../core/brief.js';
 import { budgetFor } from '../../core/budgets.js';
 import { findSameFiles } from '../../core/clashes.js';
 import { recentNews } from '../../core/news.js';
+import { pendingAsks } from '../../core/ops/asks.js';
+import { leaderStart } from '../../core/ops/start-stage.js';
 import { loadView, requireMe } from '../../core/ops/view.js';
 import { checksPage } from '../../core/github.js';
 import { openRepo, remoteUrl, type Repo } from '../../core/repo.js';
@@ -38,6 +40,8 @@ export async function run(args: string[], cwd: string): Promise<void> {
     othersClashes: sameFiles.others,
     inbox: view.inbox,
     checksUrl: await checksUrl(repo, view.team.config.settings),
+    start: await leaderStart(repo, view, me),
+    asks: await pendingAsks(repo, view.state, view.team.config.settings.command),
   });
 
   if (values.json) {

@@ -6,6 +6,7 @@ import type { Snapshot } from '../core/snapshot-types.js';
 import { ActionsProvider } from './components/Actions.js';
 import { Fix } from './components/bits.js';
 import { Header, pagesFor } from './components/Header.js';
+import { PlanReview } from './components/PlanReview.js';
 import { JoinPanel } from './components/Setup.js';
 import { TaskPanel } from './components/TaskPanel.js';
 import { capitalize } from './lib/board-view.js';
@@ -68,7 +69,13 @@ function Shell({ snapshot }: { snapshot: Snapshot }) {
         {page === 'prototypes' && <Prototypes snapshot={snapshot} />}
         {page === 'team' && <Team snapshot={snapshot} onOpen={openTask} />}
         {page === 'report' && <Report snapshot={snapshot} onOpen={openTask} />}
-        {page === 'hand-in' && <HandInPage snapshot={snapshot} />}
+        {/* An old link to a report nobody has created shows the Report page instead. */}
+        {page === 'hand-in' &&
+          (snapshot.written === null ? (
+            <Report snapshot={snapshot} onOpen={openTask} />
+          ) : (
+            <HandInPage snapshot={snapshot} />
+          ))}
       </main>
       {openedTask && (
         <TaskPanel snapshot={snapshot} task={openedTask} onOpen={openTask} onClose={closeTask} />
@@ -83,6 +90,8 @@ function Notices({ snapshot }: { snapshot: Snapshot }) {
     <>
       {/* Not joined yet: that comes first, here on any page, with a button. */}
       {snapshot.mode === 'local' && snapshot.me === null && <JoinPanel snapshot={snapshot} />}
+      {/* The whole group waits for this answer, so it's on every page too. */}
+      {snapshot.plan !== null && <PlanReview snapshot={snapshot} plan={snapshot.plan} />}
       {snapshot.warnings.map((warning) => (
         <div key={warning} className="notice notice-warning">
           {warning}

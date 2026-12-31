@@ -16,6 +16,7 @@ import { mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fetchRefs } from './download.js';
 import { LanesError } from './errors.js';
+import { remoteProblem } from './access.js';
 import { firstLine, git, gitValue } from './git.js';
 import { compareUrl } from './github.js';
 import { requireCommitIdentity } from './identity.js';
@@ -215,7 +216,7 @@ export async function fetchMain(
     // An empty remote (e.g. a brand-new GitHub repo): our push will create main.
     return { ok: true, reason: '' };
   }
-  return { ok: false, reason: `couldn't reach ${target.remote} (${firstLine(result.stderr)})` };
+  return { ok: false, reason: `couldn't reach ${target.remote} (${remoteProblem(result.stderr)})` };
 }
 
 /**
@@ -396,7 +397,7 @@ export function parsePushResult(code: number, stdout: string, stderr: string): P
   if (stdout.includes('[rejected]')) {
     return { result: 'behind' };
   }
-  return { result: 'offline', reason: `couldn't push (${firstLine(stderr)})` };
+  return { result: 'offline', reason: `couldn't push (${remoteProblem(stderr)})` };
 }
 
 /** Moves the local main branch forward to `commit`, never backwards. */

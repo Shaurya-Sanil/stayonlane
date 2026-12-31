@@ -10,7 +10,7 @@ import { sameAs, type ActionRequest } from '../lib/actions.js';
 import { ATTENTION_SHOWN, type AttentionItem, type AttentionKind } from '../lib/attention.js';
 import type { NextStep } from '../lib/next-step.js';
 import { count } from '../lib/board-view.js';
-import { CliText, CopyButton, SameAs } from './bits.js';
+import { CliText, SameAs } from './bits.js';
 import {
   CheckIcon,
   CrossingIcon,
@@ -26,8 +26,8 @@ import { ActionButton } from './TaskActions.js';
 interface Handlers {
   onOpen(taskId: string): void;
   onNewTask: ((lane?: string) => void) | null;
-  /** The invite message, for "Copy the invite" (null on the public site). */
-  invite?: string | null;
+  /** Opens the messages for people who haven't joined. */
+  onInvite?: (() => void) | undefined;
 }
 
 const ICONS: Record<AttentionKind, () => ReactNode> = {
@@ -47,7 +47,7 @@ export function AttentionList({
   calm = 'Nothing needs attention right now.',
   onOpen,
   onNewTask,
-  invite = null,
+  onInvite,
 }: Handlers & {
   items: AttentionItem[];
   title?: string;
@@ -86,7 +86,7 @@ export function AttentionList({
                   item={item}
                   onOpen={onOpen}
                   onNewTask={onNewTask}
-                  invite={invite}
+                  onInvite={onInvite}
                 />
               </li>
             );
@@ -106,7 +106,7 @@ function AttentionAction({
   item,
   onOpen,
   onNewTask,
-  invite = null,
+  onInvite,
 }: Handlers & { item: AttentionItem }) {
   const { action } = item;
   if (action === null) {
@@ -133,8 +133,14 @@ function AttentionAction({
           </button>
         )
       );
-    case 'copy-invite':
-      return invite && <CopyButton text={invite} label={action.label} />;
+    case 'invite':
+      return (
+        onInvite && (
+          <button type="button" className="button" onClick={onInvite}>
+            {action.label}
+          </button>
+        )
+      );
   }
 }
 

@@ -1,10 +1,12 @@
-// The invite (docs/SPEC.md sections 6.4 and 18.4): what a leader sends each person.
+// The invite (docs/SPEC.md sections 6.4 and 19.2): what a leader sends each person.
 // It gets pasted into group chats, so it must never carry a password or token.
 
 import { describe, expect, it } from 'vitest';
 import { repoPageUrl } from '../src/core/github.js';
-import { buildInvite, cloneLink, personInvites } from '../src/core/invite.js';
-import { DEFAULT_SETTINGS, type Team } from '../src/core/team.js';
+import { accessPage, cloneLink, hasWork, notJoined, personInvite } from '../src/core/invite.js';
+import { stageOf } from '../src/core/start-stage.js';
+import { DEFAULT_SETTINGS, type Member, type Team } from '../src/core/team.js';
+import type { MainTasks } from '../src/core/todo.js';
 
 describe('cloneLink', () => {
   it('turns any GitHub remote into its https link', () => {
@@ -40,7 +42,10 @@ const team: Team = {
   config: {
     version: 1,
     project: 'Campus Eats',
-    lanes: [],
+    lanes: [
+      { id: 'web', paths: ['src/pages/**', 'src/components/**'], owners: ['riya'], rules: [] },
+      { id: 'api', paths: ['server/**'], owners: ['shaurya'], rules: [] },
+    ],
     shared: [],
     settings: { ...DEFAULT_SETTINGS },
   },
@@ -49,69 +54,99 @@ const team: Team = {
     { id: 'riya', name: 'Riya Sharma', role: 'member', emails: [], github: 'riya-s' },
     { id: 'arjun', name: 'Arjun', role: 'member', emails: [] },
   ],
-  contracts: [],
+  contracts: [
+    { name: 'menu', provider: 'api', consumers: ['web'], summary: 'GET /menu -> dishes' },
+  ],
 };
 
-const ON_GITHUB = {
-  project: 'Campus Eats',
+const tasks: MainTasks = {
+  open: [
+    {
+      id: 'T-001',
+      title: 'Menu page',
+      lane: 'web',
+      owner: 'riya',
+      status: 'todo',
+      dependsOn: [],
+      contracts: [],
+      body: 'Goal: Students see what the canteen has today.\n',
+    },
+  ],
+  done: [],
+};
+
+const input = {
+  team,
+  tasks,
+  about: 'An app to order canteen food.\n\nA long second paragraph.',
   remoteUrl: 'https://riya:ghp_secret123@github.com/campus/campus-eats.git',
-  mainBranch: 'main',
 };
 
-describe('buildInvite', () => {
-  it('sends the group to the to-do list, and says where to give access', () => {
-    const invite = buildInvite(ON_GITHUB);
-    expect(invite.message).toBe(
-      [
-        "You're in the Campus Eats team on stayonlane. Two steps:",
-        "1. Accept the invite GitHub emails you (it's also on https://github.com/notifications).",
-        '2. Open the to-do list, find your name, and paste its prompt into your AI:',
-        '   https://github.com/campus/campus-eats/blob/main/TODO.md',
-      ].join('\n'),
+function member(id: string): Member {
+  const found = team.members.find((one) => one.id === id);
+  if (!found) {
+    throw new Error(`no member ${id}`);
+  }
+  return found;
+}
+
+describe('personInvite', () => {
+  const riya = personInvite(input, member('riya'));
+
+  it('says what we build, their part, how it fits, and holds the prompt', () => {
+    expect(riya).toMatchObject({ id: 'riya', name: 'Riya Sharma', github: 'riya-s' });
+    expect(riya.message).toContain(
+      "Hi Riya Sharma, you're in the Campus Eats team! We're building: An app to order canteen food.\n",
     );
-    expect(invite.message).not.toContain('secret');
-    expect(invite.message).toMatch(/^[\x20-\x7e\n]*$/); // Plain ASCII, like all CLI text.
-    expect(invite.cloneUrl).toBe('https://github.com/campus/campus-eats.git');
-    expect(invite.accessUrl).toBe('https://github.com/campus/campus-eats/settings/access');
+    expect(riya.message).toContain('Your part: web (src/pages, src/components)');
+    expect(riya.message).toContain('- Menu page: Students see what the canteen has today.');
+    expect(riya.message).toContain("- You use this from Shaurya's api: GET /menu -> dishes");
+    expect(riya.message).toContain('Also building: Shaurya (api)');
+    expect(riya.message).toContain('https://github.com/campus/campus-eats.git');
+    expect(riya.message).toContain('npx stayonlane join riya');
+    expect(riya.message).toMatch(/^[\x20-\x7e\n]*$/); // Plain ASCII, like all CLI text.
   });
 
-  it("says the repo isn't online yet when there's no remote", () => {
-    const invite = buildInvite({ project: 'Demo', remoteUrl: null, mainBranch: 'main' });
-    expect(invite.cloneUrl).toBeNull();
-    expect(invite.accessUrl).toBeNull();
-    expect(invite.message).toContain(
-      "1. Get the repo from your team leader (it isn't online yet).",
-    );
-    expect(invite.message).toContain('2. Open TODO.md in it, find your name');
+  it('never carries a token from the remote', () => {
+    expect(riya.message).not.toContain('secret');
   });
 
-  it('clones first on other hosts, with no GitHub access page', () => {
-    const invite = buildInvite({
-      project: 'Demo',
-      remoteUrl: 'git@gitlab.com:campus/menu.git',
-      mainBranch: 'main',
-    });
-    expect(invite.accessUrl).toBeNull();
-    expect(invite.message).toContain('1. Get the repo: git clone git@gitlab.com:campus/menu.git');
+  it("has no GitHub steps on another host, where they don't apply", () => {
+    const { message } = personInvite(
+      { ...input, remoteUrl: 'git@gitlab.com:campus/menu.git' },
+      member('riya'),
+    );
+    expect(message).toContain('git@gitlab.com:campus/menu.git');
+    expect(message).not.toContain("Accept GitHub's invite");
   });
 });
 
-describe('personInvites', () => {
-  it("gives each person who hasn't joined a message with their part of the list", () => {
-    const people = personInvites({ ...ON_GITHUB, mainBranch: 'trunk' }, team);
-    // Shaurya joined (his email is linked), so only Riya and Arjun get one.
-    expect(people.map((person) => [person.id, person.github])).toEqual([
-      ['riya', 'riya-s'],
-      ['arjun', null],
-    ]);
-    expect(people[0]?.message).toBe(
-      [
-        "Hi Riya Sharma, you're in the Campus Eats team. Two steps:",
-        "1. Accept the invite GitHub emails you (it's also on https://github.com/notifications).",
-        '2. Open your part of the to-do list, and paste its prompt into your AI:',
-        '   https://github.com/campus/campus-eats/blob/trunk/TODO.md#riya-sharma',
-      ].join('\n'),
+describe('who gets one', () => {
+  it("is people who haven't joined and have something to build", () => {
+    expect(notJoined(team).map(({ id }) => id)).toEqual(['riya', 'arjun']);
+    expect(hasWork(team, tasks, member('riya'))).toBe(true);
+    expect(hasWork(team, tasks, member('arjun'))).toBe(false);
+  });
+
+  it('knows the page where the leader gives access', () => {
+    expect(accessPage(input.remoteUrl)).toBe(
+      'https://github.com/campus/campus-eats/settings/access',
     );
+    expect(accessPage('git@gitlab.com:campus/menu.git')).toBeNull();
+  });
+});
+
+describe('stageOf: the order of a start', () => {
+  const folders = new Set(['src', 'src/pages', 'src/components', 'server']);
+
+  it('is the plan, then the skeleton, then ready', () => {
+    const empty = { ...team, config: { ...team.config, lanes: [] } };
+    expect(stageOf(empty, { open: [], done: [] }, new Set())).toEqual({ kind: 'plan' });
+    expect(stageOf(team, tasks, new Set())).toEqual({
+      kind: 'skeleton',
+      missing: ['src/pages', 'server'],
+    });
+    expect(stageOf(team, tasks, folders)).toEqual({ kind: 'ready' });
   });
 });
 

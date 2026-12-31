@@ -6,9 +6,9 @@
 //   isn't linked yet.
 
 import { useId, useState } from 'react';
-import type { Snapshot } from '../../core/snapshot-types.js';
+import type { Snapshot, SnapshotInvite } from '../../core/snapshot-types.js';
 import { isLeader, type ActionRequest } from '../lib/actions.js';
-import { count, initials } from '../lib/board-view.js';
+import { capitalize, count, initials } from '../lib/board-view.js';
 import { setupSteps, type SetupStep } from '../lib/setup.js';
 import { CliText, CopyButton, SameAs } from './bits.js';
 import { Dialog } from './Dialog.js';
@@ -51,7 +51,7 @@ export function SetupCard({ snapshot }: { snapshot: Snapshot }) {
                 </p>
               )}
             </div>
-            <StepAction snapshot={snapshot} step={step} onSeeInvite={() => setInviting(true)} />
+            <StepAction step={step} onSeeInvite={() => setInviting(true)} />
           </li>
         ))}
       </ol>
@@ -59,15 +59,7 @@ export function SetupCard({ snapshot }: { snapshot: Snapshot }) {
   );
 }
 
-function StepAction({
-  snapshot,
-  step,
-  onSeeInvite,
-}: {
-  snapshot: Snapshot;
-  step: SetupStep;
-  onSeeInvite(): void;
-}) {
+function StepAction({ step, onSeeInvite }: { step: SetupStep; onSeeInvite(): void }) {
   const { action } = step;
   if (action === null) {
     return null;
@@ -79,20 +71,16 @@ function StepAction({
       </div>
     );
   }
-  const invite = snapshot.invite;
   return (
-    invite && (
-      <div className="setup-action">
-        <CopyButton text={invite.message} label={action.label} className="button button-primary" />
-        <button type="button" className="link" onClick={onSeeInvite}>
-          See the message
-        </button>
-      </div>
-    )
+    <div className="setup-action">
+      <button type="button" className="button button-primary" onClick={onSeeInvite}>
+        {action.label}
+      </button>
+    </div>
   );
 }
 
-/** The invite, as `invite` prints it: what to send, and (on GitHub) where to give access. */
+/** Each person's own message, as `invite` prints it, and (on GitHub) where to give access. */
 export function InviteDialog({ snapshot, onClose }: { snapshot: Snapshot; onClose(): void }) {
   const invite = snapshot.invite;
   if (invite === null) {
@@ -101,40 +89,67 @@ export function InviteDialog({ snapshot, onClose }: { snapshot: Snapshot; onClos
   return (
     <Dialog title="Invite your group" onClose={onClose}>
       <div className="form">
-        <p>
-          Send this to your group, in a chat or an email. It says how to get the repo and join, in
-          about 5 minutes.
-        </p>
-        {invite.accessUrl !== null && isLeader(snapshot) && (
-          <p>
-            First give each teammate access to the repo on GitHub ("Add people"):{' '}
-            <a href={invite.accessUrl} target="_blank" rel="noreferrer">
-              open GitHub's access page
-            </a>
-            .
-          </p>
-        )}
-        {invite.cloneUrl === null && (
-          <div className="notice notice-warning">
-            This repo isn't online yet, so your group can't get it. Make an empty repo on GitHub,
-            then:{' '}
-            <code>git remote add origin &lt;its URL&gt; &amp;&amp; git push -u origin HEAD</code>
-          </div>
-        )}
-        <pre className="invite-message">{invite.message}</pre>
-        <SameAs command={`${snapshot.command} invite`} />
+        <InviteBody snapshot={snapshot} invite={invite} />
         <div className="form-buttons">
           <button type="button" className="button button-quiet" onClick={onClose}>
             Close
           </button>
-          <CopyButton
-            text={invite.message}
-            label="Copy the message"
-            className="button button-primary"
-          />
         </div>
       </div>
     </Dialog>
+  );
+}
+
+function InviteBody({ snapshot, invite }: { snapshot: Snapshot; invite: SnapshotInvite }) {
+  if (invite.blocked !== null) {
+    return (
+      <>
+        <p>{capitalize(invite.blocked.message)}</p>
+        {isLeader(snapshot) && (
+          <p className="muted">Your AI does the next step: send it &quot;go on&quot;.</p>
+        )}
+      </>
+    );
+  }
+  if (invite.people.length === 0) {
+    return <p>Everyone has joined. To invite someone new, add them on the Team page first.</p>;
+  }
+  return (
+    <>
+      {invite.accessUrl !== null && isLeader(snapshot) && (
+        <p>
+          First give each of them access on GitHub (&quot;Add people&quot;):{' '}
+          <a href={invite.accessUrl} target="_blank" rel="noreferrer">
+            open GitHub's access page
+          </a>
+          .
+        </p>
+      )}
+      <p>
+        Then send each person their own message. It says what they build and has the prompt for
+        their AI.
+      </p>
+      {invite.people.map((person) => (
+        <section key={person.id} className="invite-person">
+          <div className="section-head">
+            <h3>
+              {person.name}
+              {person.github !== null && <span className="muted small"> @{person.github}</span>}
+            </h3>
+            <CopyButton
+              text={person.message}
+              label={`Copy the message for ${person.name}`}
+              className="button button-primary"
+            />
+          </div>
+          <pre className="invite-message">{person.message}</pre>
+        </section>
+      ))}
+      {invite.withoutWork.length > 0 && (
+        <p className="muted">Not yet: {invite.withoutWork.join(', ')} (no work for them so far).</p>
+      )}
+      <SameAs command={`${snapshot.command} invite`} />
+    </>
   );
 }
 

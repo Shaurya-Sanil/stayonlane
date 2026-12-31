@@ -30,6 +30,8 @@ const env = {
   ...Object.fromEntries(outsideNpm),
   GIT_CONFIG_GLOBAL: emptyConfig,
   GIT_CONFIG_NOSYSTEM: '1',
+  // Never open a browser or leave a board running from this check.
+  STAYONLANE_BROWSER: 'off',
 };
 
 const say = (line) => process.stdout.write(`${line}\n`);

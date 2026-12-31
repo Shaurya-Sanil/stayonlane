@@ -45,6 +45,10 @@ export interface BriefInput {
   inbox?: InboxItem[];
   /** Where GitHub's checks run, when they merge tasks (merge: auto on GitHub); else null. */
   checksUrl?: string | null;
+  /** While the team starts, what the leader does next (ops/start-stage.ts), instead of the usual. */
+  start?: string | null;
+  /** What you asked your AI for on the board, not done yet. */
+  asks?: string[];
 }
 
 /** How long a finished task may wait for its check to merge it before brief says so. */
@@ -70,6 +74,8 @@ export function buildBrief({
   othersClashes = [],
   inbox = [],
   checksUrl = null,
+  start = null,
+  asks = [],
 }: BriefInput): BriefData {
   const command = team.config.settings.command;
   const myLanes = lanesOf(team, me.id);
@@ -150,7 +156,8 @@ export function buildBrief({
     inbox: inbox.filter((item) => canAccept(team, me, item)).length,
     // From main, like the board: a pick made after your task began still counts.
     directions: directions(team, me, board.rounds),
-    next: nextStep(team, me, current, yourTasks, freeTasks, pickNote(board, me)),
+    asks,
+    next: start ?? nextStep(team, me, current, yourTasks, freeTasks, pickNote(board, me)),
     command,
   };
 }
@@ -441,6 +448,10 @@ function briefParts(data: BriefData): Part[] {
       shorter: [],
       cutOrder: 0,
     });
+  }
+  if (data.asks.length > 0) {
+    // Never cut: your person pressed a button and is waiting for it.
+    parts.push({ lines: data.asks.map((ask) => `YOUR PERSON ASKED (on the board): ${ask}`) });
   }
   parts.push({ lines: [data.next] });
   return parts;

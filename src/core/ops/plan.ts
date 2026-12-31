@@ -2,8 +2,12 @@
 // the leader's answers become two drafts for their AI; the plan the AI fills
 // in is checked against main, then applied as one team change.
 
+import { createHash } from 'node:crypto';
 import { rm, writeFile } from 'node:fs/promises';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { Document, visit } from 'yaml';
+import { checkAccess } from '../access.js';
+import { askAi } from '../asks.js';
 import { LanesError } from '../errors.js';
 import { stringifyFrontmatter } from '../frontmatter.js';
 import { git } from '../git.js';
@@ -19,8 +23,11 @@ import {
   toDiskPath,
 } from '../paths.js';
 import { checkPlan, type PlanCheck, type PlanContext, type PlanMember } from '../plan.js';
+import { planPeople } from '../plan-view.js';
 import { SIZE_CHECKS, SIZE_PURPOSE, SIZE_TASKS, type ProjectSize } from '../size.js';
 import { atCommit, workingTree, type Repo } from '../repo.js';
+import type { SnapshotPlan } from '../snapshot-types.js';
+import { readState, writeState } from '../state.js';
 import { commitTeamChange, type ChangeSet, type TeamChangeOutcome } from '../team-commit.js';
 import { checkMemberId, loadTeam, type FileSource, type Member, type Team } from '../team.js';
 import { parseTask, taskIdFromName } from '../tasks.js';
@@ -28,6 +35,7 @@ import { fillTemplate } from '../templates.js';
 import { normalizeText } from '../text.js';
 import { editYaml } from '../yaml-io.js';
 import { appendLane, taskIdsOnBranches, writeMember, writeTask } from './leader.js';
+import { planChangeAsk } from './asks.js';
 import { loadFreshTeam, loadTeamAndMe, mainTarget, regenerate, requireLeader } from './shared.js';
 
 // ---------------------------------------------------------------------------
@@ -47,13 +55,31 @@ export interface PlanStart {
   me: Member;
   /** True if there's a .team/plan.yml already (the leader is asked before it's replaced). */
   draftExists: boolean;
+  /** Something to know before planning, e.g. that the repo isn't online yet. */
+  notes: string[];
 }
 
-/** Everything `plan` needs before it asks a question: leaders only. */
+/**
+ * Everything `plan` needs before it asks a question: leaders only, and git has
+ * to be signed in as someone who can push. Finding that out later means the
+ * plan sits on one computer while the group waits for it.
+ */
 export async function startPlan(repo: Repo): Promise<PlanStart> {
   const { team, me } = await loadTeamAndMe(repo);
   requireLeader(team, me, 'plan the work');
-  return { team, me, draftExists: (await workingTree(repo).read(PLAN_FILE)) !== null };
+  const access = await checkAccess(repo, team.config.settings.remote);
+  if (access.kind === 'login') {
+    throw new LanesError(`${access.reason}, so your group couldn't get the plan.`, access.fix);
+  }
+  const notes =
+    access.kind === 'no-remote'
+      ? [
+          "This repo isn't on GitHub yet. Make an empty one there and run: git remote add origin <its URL>. You can plan meanwhile, but not invite anyone.",
+        ]
+      : access.kind === 'offline'
+        ? [`Couldn't check your GitHub login (${access.reason}). You can plan meanwhile.`]
+        : [];
+  return { team, me, draftExists: (await workingTree(repo).read(PLAN_FILE)) !== null, notes };
 }
 
 /**
@@ -255,7 +281,6 @@ export async function checkPlanDraft(repo: Repo): Promise<PlanDraftCheck> {
   const text = await readDraft(repo, fresh.team);
   const branchTaskIds = await taskIdsOnBranches(repo, fresh.team);
   const context = await planContext(atCommit(repo, fresh.base), fresh.team, branchTaskIds);
-  context.folders = await foldersAt(repo, fresh.base);
   return {
     project: fresh.team.config.project,
     command: fresh.team.config.settings.command,
@@ -274,6 +299,8 @@ export interface ApplyPlanOptions {
    * can read the summary first. Returning false stops: nothing is applied.
    */
   confirm?: (draft: PlanDraftCheck) => Promise<boolean>;
+  /** The plan the leader said OK to on the board (planKey): a newer one isn't applied unread. */
+  expected?: string;
 }
 
 /**
@@ -293,9 +320,14 @@ export async function applyPlan(
   const project = fresh.team.config.project;
   const command = fresh.team.config.settings.command;
   const text = await readDraft(repo, fresh.team);
+  if (options.expected !== undefined && options.expected !== planKey(text)) {
+    throw new LanesError(
+      'the plan changed a moment ago, so nothing was applied.',
+      'read it again, then press "Looks good"',
+    );
+  }
   const branchTaskIds = await taskIdsOnBranches(repo, fresh.team);
   const context = await planContext(atCommit(repo, fresh.base), fresh.team, branchTaskIds);
-  context.folders = await foldersAt(repo, fresh.base);
   let check = checkPlan(text, context);
   if (options.confirm && !(await options.confirm({ project, command, check }))) {
     return { outcome: null, project, command, check };
@@ -319,7 +351,110 @@ export async function applyPlan(
   for (const draft of [PLAN_FILE, PLAN_REQUEST_FILE]) {
     await rm(toDiskPath(repo.root, draft), { force: true });
   }
+  await writeState(repo, { planNote: null });
   return { outcome, project, command, check };
+}
+
+// ---------------------------------------------------------------------------
+// plan review: the leader reads the plan on the board and answers there
+
+/** Names one exact plan, so an OK can't land on a newer one. */
+function planKey(text: string): string {
+  return createHash('sha256').update(normalizeText(text)).digest('hex').slice(0, 16);
+}
+
+/** The plan for the board, or null when there's none. Not ready = the AI is still at it. */
+export async function loadPlanView(repo: Repo): Promise<SnapshotPlan | null> {
+  const text = await workingTree(repo).read(PLAN_FILE);
+  if (text === null) {
+    return null;
+  }
+  const { planNote } = await readState(repo);
+  const view = { key: planKey(text), note: planNote };
+  try {
+    const fresh = await loadFreshTeam(repo, 'none');
+    const context = await planContext(atCommit(repo, fresh.base), fresh.team, []);
+    const check = checkPlan(text, context);
+    return {
+      ...view,
+      ready: true,
+      idea: check.plan.idea,
+      people: planPeople(check, fresh.team),
+      warnings: check.warnings,
+    };
+  } catch (error) {
+    if (error instanceof LanesError) {
+      return { ...view, ready: false, idea: '', people: [], warnings: [] };
+    }
+    throw error;
+  }
+}
+
+export type PlanAnswer =
+  | { kind: 'approved' }
+  | { kind: 'change'; text: string }
+  /** Nobody answered in time. */
+  | { kind: 'none' };
+
+/**
+ * Waits for the leader to answer on the board. Their AI runs this, so it can
+ * go on the moment they press a button, with nothing to relay in the chat.
+ */
+export async function waitForPlanAnswer(repo: Repo, waitMs: number): Promise<PlanAnswer> {
+  const until = Date.now() + waitMs;
+  await writeState(repo, { planNote: null, reviewUntil: new Date(until).toISOString() });
+  try {
+    for (;;) {
+      // Applying the plan deletes the draft.
+      if ((await workingTree(repo).read(PLAN_FILE)) === null) {
+        return { kind: 'approved' };
+      }
+      const { planNote } = await readState(repo);
+      if (planNote !== null) {
+        return { kind: 'change', text: planNote };
+      }
+      if (Date.now() >= until) {
+        return { kind: 'none' };
+      }
+      await sleep(500);
+    }
+  } finally {
+    await writeState(repo, { reviewUntil: null });
+  }
+}
+
+/** True while `plan review` is waiting: it hears the answer itself, so the news needn't say it. */
+async function isReviewWaiting(repo: Repo): Promise<boolean> {
+  const { reviewUntil } = await readState(repo);
+  return reviewUntil !== null && Date.now() < Date.parse(reviewUntil);
+}
+
+/** "Looks good" on the board: applies the plan, and tells the AI to go on. */
+export async function approvePlan(repo: Repo, expected: string): Promise<ApplyPlanResult> {
+  const waiting = await isReviewWaiting(repo);
+  const result = await applyPlan(repo, { expected });
+  if (!waiting) {
+    await askAi(
+      repo.commonDir,
+      `They said OK to the plan, and it's applied. Run "${result.command} brief" and do its Next line.`,
+    );
+  }
+  return result;
+}
+
+/** "Change something" on the board: the leader's words go to their AI. */
+export async function askForPlanChange(repo: Repo, text: string): Promise<void> {
+  const { team, me } = await loadTeamAndMe(repo);
+  requireLeader(team, me, 'change the plan');
+  if (text === '') {
+    throw new LanesError('say what should change.', 'write it in a sentence, then send it');
+  }
+  await readDraft(repo, team);
+  await writeState(repo, { planNote: text });
+  if (!(await isReviewWaiting(repo))) {
+    const { command } = team.config.settings;
+    await askAi(repo.commonDir, planChangeAsk(text, command));
+  }
 }
 
 /** "1 new member, 2 lanes, 1 contract, 5 tasks": only the parts there are some of. */
@@ -345,15 +480,6 @@ async function readDraft(repo: Repo, team: Team): Promise<string> {
     );
   }
   return text;
-}
-
-/** Every folder in a commit (none when there's no commit yet). */
-async function foldersAt(repo: Repo, rev: string | null): Promise<Set<string>> {
-  if (rev === null) {
-    return new Set();
-  }
-  const result = await git(repo.root, ['ls-tree', '-r', '-d', '--name-only', '-z', rev]);
-  return new Set(result.stdout.split('\0').filter((folder) => folder !== ''));
 }
 
 /** What the plan is checked against: the team, the task ids in use, and PROJECT.md. */

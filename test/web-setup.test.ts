@@ -30,17 +30,18 @@ describe('setupSteps', () => {
     expect(steps.map((step) => [step.kind, step.done])).toEqual([
       ['team', true],
       ['plan', true],
+      ['skeleton', true],
       ['join', false],
       ['start', false],
     ]);
-    expect(steps[2]).toEqual({
+    expect(steps[3]).toEqual({
       kind: 'join',
       done: false,
       title: 'Everyone joins: 1 of 3',
-      detail: 'Waiting for Riya Sharma and Arjun Mehta. Send them the invite.',
-      action: { kind: 'copy-invite', label: 'Copy the invite' },
+      detail: 'Waiting for Riya Sharma and Arjun Mehta. Send each of them their message.',
+      action: { kind: 'invite', label: 'Get the messages' },
     });
-    expect(steps[3]).toMatchObject({
+    expect(steps[4]).toMatchObject({
       title: 'Everyone with work starts a task: 0 of 2',
       detail:
         'Waiting for Riya Sharma and Arjun Mehta. Each presses Start on their own My work page.',
@@ -52,10 +53,14 @@ describe('setupSteps', () => {
     expect(setupSteps(empty)[1]).toEqual({
       kind: 'plan',
       done: false,
-      title: 'Plan the work: lanes and first tasks',
+      title: 'Plan the work: who builds what',
       detail:
-        "In a terminal, run `npx stayonlane plan`: it asks what you're building, then your AI splits the work. Or add lanes and tasks here by hand.",
-      action: { kind: 'copy', text: 'npx stayonlane plan', label: 'Copy the command' },
+        "Tell your AI what you're building and who's in. It splits the work and shows you the plan here, for your OK.",
+      action: {
+        kind: 'copy',
+        text: "Plan our project with stayonlane. First ask me what we're building and who's in the group.",
+        label: 'Copy what to tell your AI',
+      },
     });
     const asRiya = { ...empty, me: { id: 'riya', name: 'Riya Sharma', role: 'member' as const } };
     expect(setupSteps(asRiya)[1]).toMatchObject({
@@ -64,15 +69,34 @@ describe('setupSteps', () => {
     });
   });
 
+  it('has nothing to send while the starting code is missing', () => {
+    const steps = setupSteps(
+      early({
+        start: 'skeleton',
+        invite: {
+          people: [],
+          withoutWork: [],
+          blocked: { message: 'm', fix: 'f' },
+          accessUrl: null,
+        },
+      }),
+    );
+    expect(steps[2]).toMatchObject({ kind: 'skeleton', done: false });
+    expect(steps[3]).toMatchObject({
+      detail: 'Nothing to send yet: the steps above come first.',
+      action: null,
+    });
+  });
+
   it('puts "you" first in who the group waits for', () => {
     const asArjun = early({ me: { id: 'arjun', name: 'Arjun Mehta', role: 'member' } });
-    expect(setupSteps(asArjun)[3]?.detail).toBe(
+    expect(setupSteps(asArjun)[4]?.detail).toBe(
       'Waiting for you and Riya Sharma. Each presses Start on their own My work page.',
     );
   });
 
   it('has no buttons on the public site', () => {
-    const site = early({ mode: 'site', me: null, invite: null });
+    const site = early({ mode: 'site', me: null, invite: null, start: null });
     expect(setupSteps(site).map((step) => step.action)).toEqual([null, null, null, null]);
   });
 
@@ -122,8 +146,8 @@ describe('someone who has not joined', () => {
       kind: 'not-joined',
       tone: 'info',
       text: "Riya Sharma and Arjun Mehta haven't joined yet.",
-      who: 'Send each of them the invite: it says how to get the repo and join.',
-      action: { kind: 'copy-invite', label: 'Copy the invite' },
+      who: 'Send each of them their message: it says what they build and how to join.',
+      action: { kind: 'invite', label: 'Get the messages' },
       mine: true,
     });
   });

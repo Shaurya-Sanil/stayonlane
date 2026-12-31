@@ -12,7 +12,9 @@ import type {
   AcceptBody,
   AddLaneBody,
   AddMemberBody,
+  ApprovePlanBody,
   AssignBody,
+  ChangePlanBody,
   DeclineBody,
   InboxBody,
   JoinBody,
@@ -34,7 +36,10 @@ export type ActionRequest =
   | { kind: 'decline'; itemId: string; body: DeclineBody }
   | { kind: 'join'; body: JoinBody }
   | { kind: 'new-round'; body: NewRoundBody }
-  | { kind: 'pick'; slug: string; body: PickBody };
+  | { kind: 'pick'; slug: string; body: PickBody }
+  | { kind: 'approve-plan'; body: ApprovePlanBody }
+  | { kind: 'change-plan'; body: ChangePlanBody }
+  | { kind: 'ask-report' };
 
 /** Where the request goes (relative, like every address the page uses). */
 export function endpoint(request: ActionRequest): string {
@@ -62,6 +67,12 @@ export function endpoint(request: ActionRequest): string {
       return './api/prototypes';
     case 'pick':
       return `./api/prototypes/${request.slug}/pick`;
+    case 'approve-plan':
+      return './api/plan/approve';
+    case 'change-plan':
+      return './api/plan/change';
+    case 'ask-report':
+      return './api/report';
   }
 }
 
@@ -270,6 +281,13 @@ function commandWords(request: ActionRequest): string[] {
         '--why',
         arg(request.body.why, '"<what makes it the one>"'),
       ];
+    case 'approve-plan':
+      return ['plan', 'apply'];
+    // These two go to the leader's AI. In a terminal, this is what it would run.
+    case 'change-plan':
+      return ['plan', 'review'];
+    case 'ask-report':
+      return ['report', 'write'];
   }
 }
 

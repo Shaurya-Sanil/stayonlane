@@ -64,6 +64,10 @@ const tasks: MainTasks = {
 
 const GITHUB = 'campus/campus-eats';
 
+/** The AI asks what the person wants before it builds: their part gets their own touch. */
+const ASK_FIRST =
+  '3. Tell me in a few sentences what I am building and how it fits with the others, and ask me how I want it to look and work.';
+
 describe('TODO.md', () => {
   it('shows each person their part, their prompt and their tasks', () => {
     const text = todoFileText(null, { team, tasks, githubPath: GITHUB });
@@ -85,8 +89,9 @@ describe('TODO.md', () => {
         '```text',
         "I'm Shaurya (shaurya) on the Campus Eats team, and you're my AI. We use stayonlane.",
         "1. If this folder isn't the repo yet: git clone https://github.com/campus/campus-eats.git and work in it. It needs Node.js 22.20+ and git; if one is missing, tell me how to install it.",
-        '2. Run: npx stayonlane join shaurya',
-        '3. Read AGENTS.md and follow it: build my tasks one at a time (start, build, done), and carry on until none are left.',
+        "2. Run: npx stayonlane join shaurya   Our team's board opens in my browser: tell me it's there and what I can do on it.",
+        ASK_FIRST,
+        '4. Read AGENTS.md and follow it: build my tasks one at a time (start, build, done), showing me each one, until none are left.',
         '```',
         '',
         '- Next: T-004 Orders API',
@@ -100,8 +105,9 @@ describe('TODO.md', () => {
         '```text',
         "I'm Riya Sharma (riya) on the Campus Eats team, and you're my AI. We use stayonlane.",
         "1. If this folder isn't the repo yet: git clone https://github.com/campus/campus-eats.git and work in it. It needs Node.js 22.20+ and git; if one is missing, tell me how to install it.",
-        '2. Run: npx stayonlane join riya',
-        '3. Read AGENTS.md and follow it: build my tasks one at a time (start, build, done), and carry on until none are left.',
+        "2. Run: npx stayonlane join riya   Our team's board opens in my browser: tell me it's there and what I can do on it.",
+        ASK_FIRST,
+        '4. Read AGENTS.md and follow it: build my tasks one at a time (start, build, done), showing me each one, until none are left.',
         '```',
         '',
         "- Next: T-002 Menu page. A page that lists today's dishes with their prices.",
@@ -131,9 +137,12 @@ describe('TODO.md', () => {
 
   it('says what to do when there is nothing yet, or nothing ready', () => {
     const empty = todoFileText(null, { team, tasks: { open: [], done: [] }, githubPath: null });
-    expect(empty).toContain('- No tasks yet: your leader adds them.');
+    // No prompt before the plan: in a trial it was sent early, and led to nothing.
+    expect(empty).toContain("Nothing to do yet: the work isn't planned.");
+    expect(empty).not.toContain('Paste this into your AI');
+
     // Off GitHub, nobody can guess the link: the AI is told to clone the repo.
-    expect(empty).toContain(
+    expect(todoFileText(null, { team, tasks, githubPath: null })).toContain(
       "1. If this folder isn't the repo yet: clone this repo and work in it.",
     );
 

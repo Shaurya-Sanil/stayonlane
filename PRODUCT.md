@@ -80,7 +80,7 @@ Success: a group splits the work on day one, each person's AI stays in its own p
 2. **Evidence, not ranking:** numbers come from git and are never turned into a leaderboard.
 3. **Point to the next step:** every empty or stuck state says what to do next (a command to copy, or a button).
 4. **Don't rebuild GitHub:** link to pull requests, reviews and Pages instead of copying them.
-5. **Respect people's machines and AI credits:** fast, light, offline, nothing that runs in the background.
+5. **Respect people's machines and AI credits:** fast, light, offline. The board is the one thing that runs in the background: on this computer only, and it stops when nobody uses it.
 
 ## Accessibility & Inclusion
 

@@ -187,7 +187,8 @@ export async function checkCommit(root: string, messageFile: string): Promise<Co
     }
   }
 
-  const unnoted = sharedWithoutNote(team, files, text);
+  // The skeleton lays out the shared files too: that's what it's for.
+  const unnoted = settingUp ? [] : sharedWithoutNote(team, files, text);
   if (unnoted.length > 0) {
     result.warnings.push({
       message: `this commit changes shared files without a note: ${unnoted.join(', ')}.`,

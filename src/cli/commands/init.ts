@@ -106,14 +106,15 @@ export async function run(args: string[], cwd: string): Promise<void> {
   const command = newTeamCommand();
   // The whole start is the leader's (and their AI's): the group is invited
   // last, once there's work waiting for each of them.
-  say('Next steps: (you or your AI can do each one)');
+  say('Next steps: (in this order; you or your AI can do each one)');
   say(
     `  1. Plan the work:  ${command} plan   (it asks what you're building and who's in your group)`,
   );
   say(
     `     Your AI can run it too: ${command} member add <id> --name "Their Name" --github <user> for each person, then ${command} plan --idea "<what you're building>"`,
   );
-  say('  2. Your AI follows .team/plan-request.md: it fills in the plan and builds the skeleton.');
-  say(`  3. Apply the plan:  ${command} plan apply`);
-  say(`  4. Send each person their own message:  ${command} invite`);
+  say('  2. Your AI follows .team/plan-request.md: it splits the work.');
+  say(`  3. You say OK to the plan on your board:  ${command} plan review`);
+  say('  4. Your AI builds the skeleton, so everyone can start at once.');
+  say(`  5. Send each person their own message:  ${command} invite   (not before: it refuses)`);
 }

@@ -3,7 +3,8 @@
 import { findMarkedFiles, generateFiles } from '../generate.js';
 import { LanesError } from '../errors.js';
 import { fetchRefs } from '../download.js';
-import { firstLine, gitValue } from '../git.js';
+import { remoteProblem } from '../access.js';
+import { gitValue } from '../git.js';
 import { gitEmail, missingEmailError, resolveMe } from '../identity.js';
 import { TEAM_FILE } from '../paths.js';
 import { atCommit, listRefs, remoteUrl, workingTree, type Repo } from '../repo.js';
@@ -134,7 +135,7 @@ export async function fetchEverything(
   const result = await fetchRefs(repo, ['--prune', remote]);
   return result.code === 0
     ? { ok: true, reason: '' }
-    : { ok: false, reason: `couldn't reach ${remote} (${firstLine(result.stderr)})` };
+    : { ok: false, reason: `couldn't reach ${remote} (${remoteProblem(result.stderr)})` };
 }
 
 /** Where main lives: from team.yml on disk if there is one, else a good guess. */
