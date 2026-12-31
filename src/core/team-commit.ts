@@ -277,18 +277,36 @@ export async function newerMain(
 }
 
 /** Builds a commit = base + changes, using a temporary index so the user's files are untouched. */
-async function buildCommit(
+/** How `ci` builds a merge: from the merged tree, with both parents, as GitHub's bot. */
+export interface CommitShape {
+  /** The tree to start from, instead of base's. */
+  startTree?: string;
+  /** The parents, instead of just base. */
+  parents?: string[];
+  /** Extra environment for git, e.g. who the author is. */
+  env?: Record<string, string>;
+}
+
+/**
+ * Builds a commit on top of `base` with `changes`, without touching your
+ * files or your branch (a temporary index file). Null when nothing changed.
+ */
+export async function buildCommit(
   repo: Repo,
   base: string | null,
   changes: FileChanges,
   message: string,
+  shape: CommitShape = {},
 ): Promise<string | null> {
   const indexFile = path.join(repo.commonDir, 'stayonlane', `index-${process.pid}`);
   await mkdir(path.dirname(indexFile), { recursive: true });
-  const env = { GIT_INDEX_FILE: indexFile };
+  const env = { ...shape.env, GIT_INDEX_FILE: indexFile };
 
   try {
-    await git(repo.root, base === null ? ['read-tree', '--empty'] : ['read-tree', base], { env });
+    const start = shape.startTree ?? base;
+    await git(repo.root, start === null ? ['read-tree', '--empty'] : ['read-tree', start], {
+      env,
+    });
 
     const entries: string[] = [];
     const removals: string[] = [];
@@ -314,11 +332,20 @@ async function buildCommit(
     }
 
     const tree = await gitValue(repo.root, ['write-tree'], { env });
-    if (base !== null && tree === (await gitValue(repo.root, ['rev-parse', `${base}^{tree}`]))) {
+    const parents = shape.parents ?? (base === null ? [] : [base]);
+    // A merge is a commit even when the tree doesn't change; anything else isn't.
+    const unchanged =
+      shape.parents === undefined &&
+      base !== null &&
+      tree === (await gitValue(repo.root, ['rev-parse', `${base}^{tree}`]));
+    if (unchanged) {
       return null; // The change was already there.
     }
-    const parents = base === null ? [] : ['-p', base];
-    return await gitValue(repo.root, ['commit-tree', tree, ...parents, '-m', message]);
+    return await gitValue(
+      repo.root,
+      ['commit-tree', tree, ...parents.flatMap((parent) => ['-p', parent]), '-m', message],
+      { env },
+    );
   } finally {
     await rm(indexFile, { force: true });
   }

@@ -62,6 +62,8 @@ export interface BriefData {
   changes: string[];
   /** "you (T-014) and Riya (T-012 Login page) both changed src/api.ts" */
   sameFiles: string[];
+  /** Your finished tasks that GitHub's check hasn't merged after 15 minutes (merge: auto). */
+  notMerged: string[];
   /** For leaders: "Riya (T-012 Login page) and Arjun (T-013 Navbar) both changed src/api.ts" */
   beforeMerging: string[];
   /** Inbox items you can accept (you lead, or own their lane). */

@@ -177,6 +177,13 @@ const COMMANDS = new Map<string, CommandEntry>([
     },
   ],
   [
+    'ci',
+    {
+      summary: 'what GitHub runs on each push: checks a task and merges it when done',
+      load: () => import('./commands/ci.js'),
+    },
+  ],
+  [
     'hooks',
     {
       summary: 'hooks install: check each commit against the lanes (join does it for you)',

@@ -1409,7 +1409,7 @@ Hi Riya Sharma, you're in the Campus Eats team. Two steps:
 
 **`settings.merge`:** `auto` (what `init` writes): `ci` merges a finished task that passes. `leader` (a team from before 0.3, or a leader's choice): `ci` only checks, `done` opens the pull request as before, and a leader merges.
 
-**The workflow,** `.github/workflows/stayonlane.yml`, is a generated file (§3; it's ours whole, like the Antigravity rules). It runs on every push to `lanes/**` and to the main branch, on GitHub's computers:
+**The workflow,** `.github/workflows/stayonlane.yml`, is a generated file (§3; it's ours whole, like the Antigravity rules). A team gets it once it has a size (every team from 0.3 on); an older team works as before until it sets one. It runs on every push to `lanes/**` and to the main branch, on GitHub's computers:
 
 ```yaml
 # stayonlane: generated from .team/team.yml; edit that instead
@@ -1451,7 +1451,7 @@ jobs:
 5. All passed, `done` has run, and `merge` is `auto`: it merges the branch into main with `--no-ff`, message `Merge T-012: Login page`, refreshes `TODO.md` in the same commit, and pushes. Main moved meanwhile: it fetches and tries again, up to 5 times. The commit's author is `github-actions[bot]`.
 6. Passed but `done` hasn't run: `Checked: all good. It merges when you run done.` Merge `leader`: `Passed. A leader merges the pull request.`
 
-It prints each check as one line (`Passed:` / `Failed:` with its fix) and writes the same lines to the run's summary (`GITHUB_STEP_SUMMARY`). It exits 1 when a check fails, so GitHub marks the run failed and emails whoever pushed.
+It prints each check as one line (`Passed:`, `Failed:` with a `Fix:` line, or `Skipped:`), then what happened, and writes the same lines to the run's summary (`GITHUB_STEP_SUMMARY`). The build's output comes first, for the log. Off GitHub (run by hand, or in tests) commits are made as you; on GitHub, as `github-actions[bot]`. It exits 1 when a check fails, so GitHub marks the run failed and emails whoever pushed.
 
 **`ci` on main:** refreshes `TODO.md`, so a pull request merged by a person, or a push to main, updates it too. If the file changed, it commits `team: refresh TODO.md` and pushes (retrying like a merge).
 
