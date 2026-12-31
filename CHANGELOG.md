@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.0-beta.3
 
-Step 3 of the simpler stayonlane.
+Step 3 of the simpler stayonlane. Try it with `npx stayonlane@beta init`. A plain install still gets 0.2.0.
 
 - **Requests pop up with Yes, No and Let's talk.** On the board of whoever decides, above every page, and in their AI chat.
 - **The answer comes back by itself.** The AI of the person who asked hears it, with the reason or the task to start, and it pops up on their board.
