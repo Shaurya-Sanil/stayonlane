@@ -129,5 +129,8 @@ function untilUnused(server: UiServer, folder: string): Promise<void> {
           }
         });
     }, LOOK_EVERY_MS);
+    // While the board runs, its server keeps the program alive. Once that's
+    // stopped, this timer shouldn't: the program stayed in memory for hours.
+    timer.unref();
   });
 }
