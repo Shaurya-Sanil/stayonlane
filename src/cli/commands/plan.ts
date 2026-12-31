@@ -4,7 +4,6 @@
 
 import { parseArgs } from 'node:util';
 import { LanesError, UsageError } from '../../core/errors.js';
-import { buildInvite } from '../../core/invite.js';
 import {
   applyPlan,
   checkPlanDraft,
@@ -16,8 +15,8 @@ import {
 } from '../../core/ops/plan.js';
 import { PLAN_FILE, PLAN_REQUEST_FILE } from '../../core/paths.js';
 import type { PlanCheck, PlanMember } from '../../core/plan.js';
-import { openRepo, remoteUrl, workingTree } from '../../core/repo.js';
-import { loadTeam, type Member, type Team } from '../../core/team.js';
+import { openRepo } from '../../core/repo.js';
+import type { Member, Team } from '../../core/team.js';
 import { plainStyle, slugify, type TextStyle } from '../../core/text.js';
 import { ID_PATTERN } from '../../core/yaml-io.js';
 import { parseOrExplain } from '../args.js';
@@ -25,7 +24,8 @@ import { offerBoard } from '../board-offer.js';
 import { reportTeamChange, say, sayDone, warn } from '../output.js';
 import { ask, canAsk, confirm } from '../prompt.js';
 import { terminalStyle } from '../style.js';
-import { printInvite } from './invite.js';
+import { loadInvites } from '../../core/ops/invite.js';
+import { printInvites } from './invite.js';
 import { askSize, checkSize } from '../size-question.js';
 import type { ProjectSize } from '../../core/size.js';
 
@@ -121,15 +121,8 @@ async function apply(cwd: string, yes: boolean): Promise<void> {
   reportTeamChange(result.outcome, result.command);
   say();
   if (result.check.newMembers.length > 0) {
-    // The moment the group can join: hand the leader the message to send.
-    const { config } = await loadTeam(workingTree(repo));
-    printInvite(
-      buildInvite({
-        project: config.project,
-        command: config.settings.command,
-        remoteUrl: await remoteUrl(repo, config.settings.remote),
-      }),
-    );
+    // The moment the group can join: hand the leader what to send each person.
+    printInvites(await loadInvites(repo));
   } else {
     say(`Next: teammates see the new tasks after: ${result.command} sync`);
   }

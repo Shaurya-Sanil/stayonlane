@@ -1,13 +1,15 @@
-// The invite: the one message a leader sends the group so everyone can join
-// (docs/SPEC.md section 6.4). Pure functions: the caller reads the remote URL.
+// The invite (docs/SPEC.md sections 6.4 and 18.4): what the leader sends so
+// people can join. Each person gets their own message, linking to their part
+// of TODO.md, where the prompt for their AI is. Pure functions: the caller
+// reads the remote URL and the team.
 
-// The one place the minimum Node version lives. That file has no imports of its
-// own (main.ts checks the version before loading anything), so using it here is safe.
-import { MIN_NODE_VERSION } from '../cli/node-version.js';
 import { githubRepoPath } from './github.js';
+import { TODO_FILE } from './paths.js';
+import type { Member, Team } from './team.js';
+import { todoAnchors } from './todo.js';
 
 export interface Invite {
-  /** The message to send, ready to paste into a chat. Plain ASCII. */
+  /** One message for the whole group ("find your name"), ready to paste. Plain ASCII. */
   message: string;
   /** What teammates clone, or null when the repo has no remote yet. */
   cloneUrl: string | null;
@@ -17,20 +19,78 @@ export interface Invite {
 
 export interface InviteInput {
   project: string;
-  /** How to run stayonlane in this team, e.g. "npx stayonlane". */
-  command: string;
   /** The remote's URL as git has it (may hold a password or token), or null. */
   remoteUrl: string | null;
+  /** The team's main branch, where TODO.md lives. */
+  mainBranch: string;
 }
 
-export function buildInvite({ project, command, remoteUrl }: InviteInput): Invite {
-  const cloneUrl = remoteUrl === null ? null : cloneLink(remoteUrl);
-  const repoPath = remoteUrl === null ? null : githubRepoPath(remoteUrl);
+/** The message for one person who hasn't joined yet. */
+export interface PersonInvite {
+  id: string;
+  name: string;
+  /** Their GitHub username, so the leader knows whom to give access; null if not known. */
+  github: string | null;
+  message: string;
+}
+
+/** Where people accept GitHub's invite, if the email doesn't come. */
+const GITHUB_NOTIFICATIONS = 'https://github.com/notifications';
+
+export function buildInvite(input: InviteInput): Invite {
+  const repoPath = input.remoteUrl === null ? null : githubRepoPath(input.remoteUrl);
   return {
-    message: inviteMessage(project, command, cloneUrl),
-    cloneUrl,
+    message: [
+      `You're in the ${input.project} team on stayonlane. Two steps:`,
+      ...steps(input, null),
+    ].join('\n'),
+    cloneUrl: input.remoteUrl === null ? null : cloneLink(input.remoteUrl),
     accessUrl: repoPath === null ? null : `https://github.com/${repoPath}/settings/access`,
   };
+}
+
+/** A message for each teammate who hasn't joined yet (no email linked), in team order. */
+export function personInvites(input: InviteInput, team: Team): PersonInvite[] {
+  const anchors = todoAnchors(team);
+  return notJoined(team).map((member) => ({
+    id: member.id,
+    name: member.name,
+    github: member.github ?? null,
+    message: [
+      `Hi ${member.name}, you're in the ${input.project} team. Two steps:`,
+      ...steps(input, anchors.get(member.id) ?? null),
+    ].join('\n'),
+  }));
+}
+
+/** People who are on the team but haven't run join: join is what links an email. */
+export function notJoined(team: Team): Member[] {
+  return team.members.filter((member) => member.emails.length === 0);
+}
+
+/**
+ * The two steps: get access to the repo, then open the to-do list and paste
+ * the prompt. On GitHub the list is a link (to the person's part, given an
+ * anchor); elsewhere they clone first and open the file.
+ */
+function steps(input: InviteInput, anchor: string | null): string[] {
+  const repoPath = input.remoteUrl === null ? null : githubRepoPath(input.remoteUrl);
+  if (repoPath !== null) {
+    const todo = `https://github.com/${repoPath}/blob/${input.mainBranch}/${TODO_FILE}`;
+    return [
+      `1. Accept the invite GitHub emails you (it's also on ${GITHUB_NOTIFICATIONS}).`,
+      anchor === null
+        ? '2. Open the to-do list, find your name, and paste its prompt into your AI:'
+        : '2. Open your part of the to-do list, and paste its prompt into your AI:',
+      `   ${anchor === null ? todo : `${todo}#${anchor}`}`,
+    ];
+  }
+  return [
+    input.remoteUrl === null
+      ? "1. Get the repo from your team leader (it isn't online yet)."
+      : `1. Get the repo: git clone ${cloneLink(input.remoteUrl)}`,
+    `2. Open ${TODO_FILE} in it, find your name, and paste its prompt into your AI.`,
+  ];
 }
 
 /**
@@ -58,34 +118,4 @@ export function cloneLink(remoteUrl: string): string {
     }
   }
   return url;
-}
-
-/** The folder `git clone <link>` makes: the link's last part, without ".git". */
-export function cloneFolder(cloneUrl: string): string {
-  const last =
-    cloneUrl
-      .replace(/[\\/]+$/, '')
-      .split(/[\\/:]/)
-      .pop() ?? '';
-  return last.replace(/\.git$/i, '') || 'the repo';
-}
-
-function inviteMessage(project: string, command: string, cloneUrl: string | null): string {
-  // "22.20.0" reads better as "22.20".
-  const node = MIN_NODE_VERSION.replace(/\.0$/, '');
-  const getRepo =
-    cloneUrl === null
-      ? "2. Get the repo from your team leader (it isn't online yet)."
-      : `2. Get the repo:   git clone ${cloneUrl}`;
-  const join =
-    cloneUrl === null
-      ? `3. Join the team:  in the repo's folder, run  ${command} join`
-      : `3. Join the team:  cd ${cloneFolder(cloneUrl)}   then   ${command} join`;
-  return [
-    `You're in the ${project} team on stayonlane. To join (about 5 minutes):`,
-    `1. Install Node.js ${node} or newer (https://nodejs.org) and git.`,
-    getRepo,
-    join,
-    `It shows your part and your first task. To see the team's board:  ${command} ui`,
-  ].join('\n');
 }

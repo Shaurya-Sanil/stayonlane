@@ -169,8 +169,8 @@ export function buildSnapshot({
       mode === 'local'
         ? buildInvite({
             project: team.config.project,
-            command: team.config.settings.command,
             remoteUrl,
+            mainBranch: team.config.settings.mainBranch,
           })
         : null,
     repoUrl: repoPageUrl(remoteUrl),

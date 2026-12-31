@@ -19,8 +19,10 @@ import { LanesError } from './errors.js';
 import { firstLine, git, gitValue } from './git.js';
 import { compareUrl } from './github.js';
 import { requireCommitIdentity } from './identity.js';
-import { atCommit, isAncestor, listRefs, remoteUrl, type Repo } from './repo.js';
-import type { FileSource } from './team.js';
+import { ARCHIVE_DIR, TASKS_DIR, TEAM_FILE, TODO_FILE } from './paths.js';
+import { atCommit, isAncestor, listRefs, preload, remoteUrl, type Repo } from './repo.js';
+import { loadTeam, type FileSource } from './team.js';
+import { readMainTasks, todoFileText, todoGithubPath } from './todo.js';
 
 /** Path -> new content, or null to delete the file. */
 export type FileChanges = Map<string, string | null>;
@@ -118,6 +120,7 @@ export async function commitTeamChange(
     if (files.changes.size === 0) {
       return { kind: 'no-change' };
     }
+    await refreshTodo(repo, files, url);
     const commit = await buildCommit(repo, base, files.changes, request.message);
     if (commit === null) {
       return { kind: 'no-change' };
@@ -157,6 +160,47 @@ export async function commitTeamChange(
 
 // ---------------------------------------------------------------------------
 // The steps
+
+/**
+ * Brings TODO.md (docs/SPEC.md section 18.3) up to date inside a team change:
+ * whatever the change did to tasks, members or lanes, the list shows it in
+ * the same commit. Task branches never write it, so it can't conflict.
+ */
+async function refreshTodo(repo: Repo, files: ChangeSet, url: string | null): Promise<void> {
+  if ((await files.read(TEAM_FILE)) === null) {
+    return; // No team (yet): nothing to list.
+  }
+  const team = await loadTeam(files);
+  const existing = await files.read(TODO_FILE);
+  const text = todoFileText(existing, {
+    team,
+    tasks: await readMainTasks(await taskFiles(repo, files)),
+    githubPath: todoGithubPath(url),
+  });
+  if (text !== existing) {
+    files.write(TODO_FILE, text);
+  }
+}
+
+/**
+ * The task files as the change leaves them. Read in one go from the base
+ * commit (a team has dozens of finished tasks, and one git process each would
+ * be slow on Windows), with the change's own edits on top.
+ */
+async function taskFiles(repo: Repo, files: ChangeSet): Promise<FileSource> {
+  if (files.baseRev === null) {
+    return files;
+  }
+  const view = new ChangeSet(await preload(repo, files.baseRev, [TASKS_DIR, ARCHIVE_DIR]));
+  for (const [file, content] of files.changes) {
+    if (content === null) {
+      view.remove(file);
+    } else {
+      view.write(file, content);
+    }
+  }
+  return view;
+}
 
 /** Downloads the remote's main (no changes to your files). Fails softly when offline. */
 export async function fetchMain(
