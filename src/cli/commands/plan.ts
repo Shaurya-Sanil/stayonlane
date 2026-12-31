@@ -120,9 +120,11 @@ async function apply(cwd: string, yes: boolean): Promise<void> {
   sayDone(`Applied the plan for ${result.project}.`);
   reportTeamChange(result.outcome, result.command);
   say();
-  if (result.check.newMembers.length > 0) {
-    // The moment the group can join: hand the leader what to send each person.
-    printInvites(await loadInvites(repo));
+  // The moment the group can join: hand the leader what to send each person
+  // who hasn't joined yet, whether the plan added them or member add did.
+  const invites = await loadInvites(repo);
+  if (invites.people.length > 0) {
+    printInvites(invites);
   } else {
     say(`Next: teammates see the new tasks after: ${result.command} sync`);
   }
@@ -253,7 +255,9 @@ export async function askAndWrite(cwd: string, flags: PlanFlags = {}): Promise<v
   }
   await writePlanDraft(repo, answers);
 
-  say();
+  if (flags.idea === undefined) {
+    say(); // A gap after the questions.
+  }
   const people = answers.members.length;
   sayDone(
     `Wrote ${PLAN_FILE} (${people} ${people === 1 ? 'person' : 'people'}) and ${PLAN_REQUEST_FILE}.`,

@@ -52,7 +52,9 @@ export interface TodoInput {
 
 /** The GitHub path of a remote URL, for TodoInput (null when there's no GitHub remote). */
 export function todoGithubPath(remoteUrl: string | null): string | null {
-  return remoteUrl === null ? null : githubRepoPath(remoteUrl);
+  // Lowercase: GitHub links ignore case, and two clones (or GitHub's runner)
+  // may spell the remote differently, but must all write the same TODO.md.
+  return remoteUrl === null ? null : (githubRepoPath(remoteUrl)?.toLowerCase() ?? null);
 }
 
 /** TODO.md with our block at the top, keeping whatever the team wrote below it. */

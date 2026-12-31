@@ -19,10 +19,13 @@ export function wantsWorkflow(settings: Settings): boolean {
 /** The workflow for these settings, run with stayonlane `version` (major.minor is kept). */
 export function workflowText(settings: Settings, version: string): string {
   const [major = '0', minor = '0'] = version.split('.');
+  // "0.3" picks up every 0.3.x fix. A beta isn't in that range: "beta" is
+  // npm's tag for the newest one, so a fixed beta reaches the check too.
+  const pin = version.includes('-') ? 'beta' : `${major}.${minor}`;
   // A team that runs stayonlane from its own checkout (like stayonlane's own
   // repo) builds it first; everyone else gets it from npm.
   const run = settings.command.startsWith('npx ')
-    ? [`      - run: npx --yes stayonlane@${major}.${minor} ci`]
+    ? [`      - run: npx --yes stayonlane@${pin} ci`]
     : ['      - run: npm ci', '      - run: npm run build', `      - run: ${settings.command} ci`];
   return [
     WORKFLOW_HEADER,

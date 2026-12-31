@@ -39,4 +39,12 @@ jobs:
           fi
       - run: npm ci
       # prepublishOnly (package.json) runs every check and the package test first.
-      - run: npm publish
+      # A beta (v0.3.0-beta.0) goes out under the "beta" tag, so a plain
+      # "npm install stayonlane" keeps getting the last real release.
+      - name: Publish
+        run: |
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            npm publish --tag beta
+          else
+            npm publish
+          fi

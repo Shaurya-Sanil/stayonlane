@@ -11,6 +11,7 @@ import { slugify } from '../../core/text.js';
 import { parseOrExplain, splitList } from '../args.js';
 import { reportTeamChange, say, sayDone } from '../output.js';
 import { ask, canAsk, confirm } from '../prompt.js';
+import { newTeamCommand } from '../../core/version.js';
 import { askSize, checkSize } from '../size-question.js';
 import { installHooks } from './hooks.js';
 
@@ -90,9 +91,9 @@ export async function run(args: string[], cwd: string): Promise<void> {
   });
 
   sayDone(`Set up stayonlane for "${project}". You are the leader (${memberId}).`);
-  reportTeamChange(outcome, DEFAULT_SETTINGS.command);
+  reportTeamChange(outcome, newTeamCommand());
   if (values['no-hooks'] !== true) {
-    await installHooks(repo, DEFAULT_SETTINGS.command);
+    await installHooks(repo, newTeamCommand());
   }
   say();
   if (interactive && (await confirm('Plan lanes and tasks for your group with your AI now?'))) {
@@ -102,7 +103,7 @@ export async function run(args: string[], cwd: string): Promise<void> {
     await askAndWrite(cwd);
     return;
   }
-  const command = DEFAULT_SETTINGS.command;
+  const command = newTeamCommand();
   // The whole start is the leader's (and their AI's): the group is invited
   // last, once there's work waiting for each of them.
   say('Next steps: (you or your AI can do each one)');
