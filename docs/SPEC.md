@@ -35,6 +35,8 @@
   plan.yml, plan-request.md   drafts from `plan`, never committed (§13)
 AGENTS.md                     generated block between markers + your own text
 prototypes/<round>/<id>/      one person's prototype; only they edit it (§16)
+TODO.md                       generated block: each person's tasks and the prompt for their AI (§18.3)
+.github/workflows/stayonlane.yml   generated: checks every push, merges what passes (§18.6)
 <lane home>/AGENTS.md         tiny generated lane block (lanes with `notes` only)
 .github/CODEOWNERS, .github/pull_request_template.md   generated (§3.5)
 .agents/rules/stayonlane-lane-<id>.md   generated for Antigravity (§3.6)
@@ -1288,3 +1290,165 @@ When unfinished tasks of two people change the same file, both AIs hear it: `SAM
 **Right at the edit, not at the next check.** An AI can edit, commit and push within the minute between two checks (the first trial with four AIs showed it). So each check also saves which files teammates' unfinished tasks change. After every edit or command of an AI, its hook compares that list with what `git status` says you changed. Only when a file is on both does it look properly, without downloading anything. What this can't see is work your teammate hasn't pushed, or pushed since the last check: that's found at the next check.
 
 **The leader hears it too, before merging:** `BEFORE YOU MERGE: Riya (T-012 Login page) and Arjun (T-013 Navbar) both changed src/api.ts`. Leaders merge other people's work, so they'd be the one to meet the conflict. Both the news and the leader's `brief` say it (at most 3 pairs there). Members don't hear about clashes between others.
+
+## 18. A quick start, a todo list, checks on push (Phase 10)
+
+Shaurya's own two-person trial (2026-12-25) took 2 hours for a small website and wasn't finished (PLAN Phase 10 has the evidence). This section answers what went wrong: the setup ran long and the invite came before the plan; the plan made people wait for each other; heavy testing went onto every task; and every task waited for the leader to merge it. The leader does the whole start, each person reads their part in `TODO.md` and gives its prompt to their AI, and every push is checked, then merged when it passes.
+
+```
+leader (alone)   init, plan           size, idea, people          -> plan request
+leader's AI      fills plan.yml, builds the skeleton on main, plan check
+leader           plan apply           one commit: lanes, tasks, TODO.md
+leader           invite               one message per person -> their part of TODO.md
+each person      pastes the prompt    their AI clones, joins, builds, runs done
+GitHub           stayonlane ci        checks every push; merges a finished task that passes
+```
+
+### 18.1 Project size: `settings.size`
+
+```yaml
+settings:
+  size: quick      # quick | normal | careful
+  merge: auto      # auto | leader (18.6)
+```
+
+| | `quick` | `normal` | `careful` |
+|---|---|---|---|
+| For | an afternoon or a hackathon | a week or two | a month or more, or graded work |
+| Tasks per person (plan request) | 1 to 3, each under an hour of an AI's work | 2 to 4, each a few hours | 2 to 4, each a day or two |
+| `brief`'s Checks line | Build it and try it once. No test suite, extra reviewer or screen-size checks unless the acceptance asks for them. | Build it, and run the tests for what you changed. | Build it, add tests for new logic and run them all; if it has a screen, try it on a phone and a laptop. |
+| `ci` runs (18.6) | the build | the build and the tests | the build and the tests |
+
+- `init` asks `How big is this project? quick (an afternoon or a hackathon), normal (a week or two), careful (a month or more)`, default `quick`, or takes `--size`. It writes `size` and `merge: auto` into `team.yml`.
+- A team without `size` (made before 0.3) works as before: no Checks line, tasks "a day or two". `plan` asks the size (or takes `--size`) and writes it into `plan.yml`; `plan apply` saves it in `settings.size`.
+- `brief` prints `Checks (<size>): <the line above>` after the Rules line. It's never cut. The plan request tells the AI not to add testing, review or CI steps beyond the size to RULES.md or to tasks: `ci` already checks every push.
+
+### 18.2 A plan nobody waits on
+
+- **The skeleton comes first.** The plan request tells the leader's AI not to make a scaffold or setup task. Instead it builds the skeleton itself before the plan is applied: the stack's starter files, each lane's folder with a placeholder, and the shared files every lane needs (the package file, a layout or router with a place for each lane). It commits that as `setup: skeleton` on main and pushes, before anyone is invited. The commit hook accepts `setup:` messages like `team:` ones.
+- **`plan check` problem:** a person's first task in the plan (the first one listed with them as owner) depends on a task owned by someone else: `line 40: task "Menu page": it's riya's first task and waits on "Menu API" (shaurya's): nobody's first task may wait on someone else. Let both build against a contract, or give riya another task first.` Unowned tasks don't count.
+- **`plan check` warning:** a lane's folder (its home, §3.2) isn't on main yet: `lane web: src/pages isn't on main yet. Have your AI build the skeleton (see .team/plan-request.md) before you invite anyone.`
+- **`plan` without a terminal:** `plan --idea "<a sentence or two>" [--size <size>]` writes the drafts without asking anything. The people are the team's members (add them first with `member add`), with no kind of work given. So the leader's AI can run the whole start.
+
+### 18.3 `TODO.md`
+
+A generated block at the top of `TODO.md` in the repo root, between HTML-comment markers (text outside the block is the team's own). It shows each person their tasks and the one prompt they give their AI:
+
+````markdown
+<!-- stayonlane:start (generated: edit .team/ instead) -->
+# To do: Campus Eats
+
+Find your name, copy the prompt into your AI, and it does the rest. stayonlane updates this list when work lands in main.
+
+People: [Shaurya](#shaurya) | [Riya Sharma](#riya-sharma)
+
+## Riya Sharma
+
+Your part: web (src/pages/**, src/components/**)
+
+Paste this into your AI:
+
+```text
+I'm Riya Sharma (riya) on the Campus Eats team, and you're my AI. We use stayonlane.
+1. If this folder isn't the repo yet: git clone https://github.com/campus/campus-eats.git and work in it. It needs Node.js 22.20+ and git; if one is missing, tell me how to install it.
+2. Run: npx stayonlane join riya
+3. Read AGENTS.md and follow it: build my tasks one at a time (start, build, done), and carry on until none are left.
+```
+
+- Next: T-002 Menu page. A page that lists today's dishes with their prices.
+- Then: T-005 Cart (after T-004, Shaurya's)
+- Done: T-001
+<!-- stayonlane:end -->
+````
+
+- **People** are in team order. A heading is the person's name, and the link is GitHub's anchor for it (lowercase, spaces to `-`, other punctuation dropped).
+- **Tasks** come from main: open tasks in `tasks/`, finished ones in `archive/`. Next is the first open task of theirs whose dependencies are all done; Then lists the others, with what they wait on. Tasks with no owner are listed last, under "Anyone in the lane can take these". In-progress claims live on task branches (§5.2), so `TODO.md` doesn't show them: `brief` does, and the prompt sends the AI there.
+- **The clone link** is the GitHub https link (§6.4) of `settings.remote`. It's the same from every clone, so the file comes out the same wherever it's written. On other hosts the line says `clone this repo` without a link.
+- **Who writes it:** every team change (§5.2), as part of the same commit, and `ci` on main (18.6). Never a task branch: two people finishing at once can't conflict over it. It's not part of `generate` or `check`, which look at task branches too: like `site`, it's a view of main.
+
+### 18.4 A message for each person: `invite`
+
+`invite` prints one message per teammate who hasn't joined yet, so the leader knows exactly what to send to whom:
+
+```
+First give each of them access on GitHub ("Add people"): https://github.com/campus/campus-eats/settings/access
+  Riya Sharma (GitHub: riya-s)
+
+Send each person their own message:
+
+--- To Riya Sharma ---
+Hi Riya Sharma, you're in the Campus Eats team. Two steps:
+1. Accept the invite GitHub emails you (it's also on https://github.com/notifications).
+2. Open your part of the to-do list, and paste its prompt into your AI:
+   https://github.com/campus/campus-eats/blob/main/TODO.md#riya-sharma
+--- end ---
+```
+
+- Teammates without a GitHub username in their member file are listed as `(no GitHub username yet)`.
+- Off GitHub, step 1 is `Get the repo: git clone <link>` and step 2 is `Open TODO.md in it, find your name, and paste its prompt into your AI.`
+- Everyone joined: `Everyone has joined.` Nobody but you has an open task: `Warning: nobody else has a task yet, so they'd join to nothing.` with `Fix: <cmd> plan`; the messages still follow.
+- The snapshot's invite (§12.1, for the board's Copy button) is one message for the whole group with the same two steps, saying "find your name".
+
+### 18.5 What the AI is told
+
+- **AGENTS.md (§3.1):** "finished" means the task does what its goal and acceptance say and passes the checks `brief` names, if any. Step 8's `done` "pushes it; then it's checked and merged, or it says what to do". It stays under its 600-token budget.
+- **The prompt** (18.3) is the same for all of a person's tasks, so it's pasted once.
+
+### 18.6 Checks on push: `ci` and its workflow
+
+**`settings.merge`:** `auto` (what `init` writes): `ci` merges a finished task that passes. `leader` (a team from before 0.3, or a leader's choice): `ci` only checks, `done` opens the pull request as before, and a leader merges.
+
+**The workflow,** `.github/workflows/stayonlane.yml`, is a generated file (§3; it's ours whole, like the Antigravity rules). It runs on every push to `lanes/**` and to the main branch, on GitHub's computers:
+
+```yaml
+# stayonlane: generated from .team/team.yml; edit that instead
+name: stayonlane
+on:
+  push:
+    branches: ['lanes/**', main]
+permissions:
+  contents: write
+concurrency:
+  group: stayonlane-${{ github.ref }}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - run: npx --yes stayonlane@0.3 ci
+```
+
+- `permissions: contents: write` lets the run push its merge to main. A workflow's `permissions` key adjusts the repository's default token, which is read-only for new repositories (GitHub's docs, checked 2026-12-31). No setting and no GitHub Pro are needed: GitHub's own auto-merge and branch protection need Pro on private repositories, so `ci` merges by itself instead.
+- One concurrency group per branch: a newer push to a branch replaces an older one waiting. Merges from two branches at once are handled by retrying the push (below), because one group for all branches would cancel waiting runs.
+- `stayonlane@<major.minor>` is the installed version. A team whose `settings.command` isn't `npx ...` (like this repo's `node dist/cli/main.js`) gets `npm ci`, `npm run build` and `<command> ci` instead.
+- Pushes made by the run itself don't start the workflow again (GitHub's docs), so a merge can't loop.
+
+**`ci` on a task branch** (`GITHUB_REF_NAME`, or the current branch when run by hand):
+
+1. The team and its rules come from main as fetched, never from the branch, so a branch can't give itself a lane.
+2. The task is the branch's (`lanes/<id>-*`); its file on the branch gives the owner and whether `done` has run.
+3. The quick checks, on `git diff <merge base>...HEAD`:
+   - every changed file is in the owner's lanes, shared, or in no lane (§9);
+   - in `.team/`, only the task's own file changed, and nobody changed `TODO.md` or the workflow;
+   - merging into main wouldn't conflict (`git merge-tree`, §14.6).
+4. The build, only when the quick checks pass: with a `package.json` at the root that has a `build` script, `npm ci` (or `npm install` without a lockfile) then `npm run build`; for `normal` and `careful`, also `npm test` when there's a real `test` script. Its output goes to the log. No `package.json`, or no `build` script: skipped, and the summary says so.
+5. All passed, `done` has run, and `merge` is `auto`: it merges the branch into main with `--no-ff`, message `Merge T-012: Login page`, refreshes `TODO.md` in the same commit, and pushes. Main moved meanwhile: it fetches and tries again, up to 5 times. The commit's author is `github-actions[bot]`.
+6. Passed but `done` hasn't run: `Checked: all good. It merges when you run done.` Merge `leader`: `Passed. A leader merges the pull request.`
+
+It prints each check as one line (`Passed:` / `Failed:` with its fix) and writes the same lines to the run's summary (`GITHUB_STEP_SUMMARY`). It exits 1 when a check fails, so GitHub marks the run failed and emails whoever pushed.
+
+**`ci` on main:** refreshes `TODO.md`, so a pull request merged by a person, or a push to main, updates it too. If the file changed, it commits `team: refresh TODO.md` and pushes (retrying like a merge).
+
+### 18.7 `done`, when the check merges
+
+With `merge: auto` and a GitHub remote, `done`:
+
+- runs the quick checks of 18.6 step 3 first, against main as just fetched. A failure is an Error with its fix, and nothing is committed: `T-012 changes files in Arjun's lane: src/api/menu.ts. Fix: git checkout origin/main -- src/api/menu.ts && git commit -m "T-012: leave api to its owner"   (or ask the owner: <cmd> request api "<what>")`;
+- pushes as before, and opens no pull request: `Pushed. GitHub checks T-012 and merges it into main by itself, in a minute or two: https://github.com/<owner>/<repo>/actions`.
+
+Off GitHub, or with `merge: leader`, `done` works as in §6.1. `brief` says when one of your finished tasks has waited more than 15 minutes since its last push without being merged: `T-012 is finished but not merged yet: its check may have failed. See https://github.com/<owner>/<repo>/actions`.

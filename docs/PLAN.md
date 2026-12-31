@@ -205,7 +205,26 @@ Started 2026-12-13. npm still has 0.1.0 from 2026-12-06, from before the map, in
       - In windows from 721 to about 910 px wide, "Sync now" was pushed out of sight. The top bar now takes a second row there.
 2. [x] **T-062 the tool's name in the top bar** (Shaurya's idea): "on stayonlane", small, under the project's name.
 3. [x] **T-063 a link to the repo in the hand-in report** (Shaurya's idea): "Code:" under the title, on the page, in the file and in `site`, for repos on GitHub.
-4. [ ] **T-064 0.2.0 and the trial kit:** the version, fresh screenshots, docs/TRIAL.md and an "I tried it" form.
+4. [x] **T-064 0.2.0 and the trial kit:** the version, fresh screenshots, docs/TRIAL.md and an "I tried it" form.
     - **Automatic team news** (Shaurya, 2026-12-24; no task id yet): the board and each person's AI hear about teammates' work by themselves, with a same-file warning (SPEC §17). Built, tested and merged into main on 2026-12-24. Checked with the real Claude Code and Codex against a fake model; not yet inside Antigravity, and not yet with four real people.
     - **First trial with four AIs** (2026-12-24, Claude Code on Sonnet, one computer): all 8 tasks of a small app built and merged, and every AI passed the news on. Three weak spots, fixed on the same branch: the same-file warning came after the push (it now comes right at the edit when the teammate's change is known here), the leader wasn't told before merging, and new-task news didn't say whose task it was.
-5. [ ] **T-065 publish 0.2.0:** Shaurya turns on trusted publishing on npmjs.com, then a v0.2.0 tag publishes it from GitHub.
+5. [x] **T-065 publish 0.2.0:** Shaurya turns on trusted publishing on npmjs.com, then a v0.2.0 tag publishes it from GitHub.
+   - Published on 2026-12-25 from 07619f7, with provenance. Checked from npm with an empty cache: npx, a global install, a two-person flow and the board page.
+
+## Phase 10: a quick start, a todo list, checks on push [new]
+
+Shaurya's own trial (2026-12-25, two of their accounts, a small company website) took 2 hours and wasn't finished. What the git history and both AI chats showed:
+
+- 24 minutes of setup before any code, and the invite went out before there was a plan, so the teammate joined a team with nothing to do;
+- the plan made people take turns: the teammate waited 23 minutes for the leader's scaffold task, and all three of his pages waited for the leader's design task (`plan check` has no rule against it);
+- heavy testing from the leader's own setup checklist (a fresh tester agent on every task, three screen sizes) went into RULES.md, and stayonlane passed it to every task: 9 to 13 minutes per task, on a site that size;
+- every task needed a pull request that only the leader merges, so the leader kept relaying "T-002 is merged, next is T-005" by hand, and three pull requests were still waiting at the end.
+
+Shaurya's direction (2026-12-31): the leader does the whole start alone, then is told what to send to whom; each person sees their work on a todo page and sends that prompt to their AI; every push is checked; no extra overhead. Decided with them: the todo page is a `TODO.md` in the repo (private, free on every GitHub plan, no setup), and work that passes the check is merged by itself. Details in SPEC §18. A flow diagram for three people: https://claude.ai/artifact/2fAYzJQQTeLQYLYWTomGD2
+
+1. [ ] **T-066 docs:** this plan, SPEC §18.
+2. [ ] **T-067 project size, and a plan nobody waits on:** `settings.size` (quick, normal, careful), asked by `init` and `plan`; the plan request sizes the tasks by it, has the leader's AI build the skeleton before anyone is invited, and adds no testing beyond the size; `brief` gets a Checks line; `plan --idea` without a terminal; `plan check` refuses a first task that waits on someone else, and warns when the skeleton isn't on main.
+3. [ ] **T-068 TODO.md and a message for each person:** `TODO.md` on main with one prompt per person, written by every team change; `invite` prints one message per person that links to their part of it, and warns when nobody has work yet.
+4. [ ] **T-069 checks on push, and merging when they pass:** a generated `.github/workflows/stayonlane.yml` runs `ci` on every push: files in the owner's lanes, team files left alone, no conflict with main, the project builds; a finished task that passes is merged into main with TODO.md refreshed. `settings.merge` (auto or leader); `done` runs the same quick checks first and opens no pull request when the check merges.
+5. [ ] **T-070 three-person run, timed:** three fresh AIs (Sonnet, after Shaurya's OK) build a small site with the new flow from an empty repo. Fix what it finds; put the real times on the flow page.
+6. [ ] **T-071 finish:** README, TRIAL.md, CHANGELOG, the package test.
