@@ -2,6 +2,7 @@
 
 import { parseArgs } from 'node:util';
 import { UsageError } from '../../core/errors.js';
+import { describeCatchUp } from '../../core/ops/catch-up.js';
 import { startOwn, startTask, type StartResult } from '../../core/ops/start.js';
 import { openRepo } from '../../core/repo.js';
 import { parseOrExplain, requireArg } from '../args.js';
@@ -10,8 +11,9 @@ import { say, sayDone, warn } from '../output.js';
 export const usage = `Usage: stayonlane start <task>      e.g. stayonlane start T-012
        stayonlane start "<what>" [--lane <lane>]
 
-Claims a task and switches to its branch (lanes/<task>). The claim is pushed
-so your teammates see it. If the task is already yours, it just switches.
+Claims a task on your own branch (lanes/<your id>), with everyone's latest work
+in it. The claim is pushed so your teammates see it. If the task is already
+yours, it just switches.
 
 Want to add something of your own to your part? Say what, in a few words:
 stayonlane start "Photo gallery". Nobody has to add a task or say yes first.
@@ -41,6 +43,13 @@ export async function run(args: string[], cwd: string): Promise<void> {
   sayDone(headline(result));
   if (result.carriedChanges) {
     say(`Your uncommitted changes came along to ${result.branch}.`);
+  }
+  const { note, warning } = describeCatchUp(result.caughtUp, result.settings);
+  if (note !== null) {
+    say(note);
+  }
+  if (warning !== null) {
+    warn(warning.message, warning.fix);
   }
   reportPush(result);
 

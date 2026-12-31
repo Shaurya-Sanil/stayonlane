@@ -1,24 +1,21 @@
 // `stayonlane sync`: catch up with the team (docs/SPEC.md section 6.1).
 // Downloads everything, moves your main forward (only ever a fast-forward,
-// never a rebase), shares team changes you made offline, and says what's new
-// since you last heard, in at most 10 lines (the team news, section 17).
+// never a rebase), brings it into your branch, shares team changes you made
+// offline, and says what's new since you last heard, in at most 10 lines (the
+// team news, section 17).
 
-import { loadBoard } from '../board.js';
+import { branchMember } from '../branches.js';
 import { capLines } from '../changes.js';
 import { firstLine, git, gitValue } from '../git.js';
+import { gitEmail } from '../identity.js';
 import { TERMINAL, changeNews, markRead, readNews, unreadBy, withHow } from '../news.js';
-import { ARCHIVE_DIR, CONTRACTS_DIR, TEAM_DIR } from '../paths.js';
 import { isAncestor, listRefs, remoteUrl, workingTree, type Repo } from '../repo.js';
 import { openPullRequestBranch, pushCommit } from '../team-commit.js';
 import { loadTeam, type Settings } from '../team.js';
 import { recordChanges } from './news.js';
 import { fetchEverything, mainTarget } from './shared.js';
-import {
-  compareWithMain,
-  isTaskBranch,
-  requireNothingUnfinished,
-  type MainCheck,
-} from '../git-help.js';
+import { requireNothingUnfinished } from '../git-help.js';
+import { catchUp, type CatchUp } from './catch-up.js';
 
 export type MainUpdate =
   | { kind: 'up-to-date' }
@@ -35,10 +32,8 @@ export interface SyncResult {
   main: MainUpdate;
   /** What changed, at most 10 lines. */
   changes: string[];
-  /** On your task branch: things on main that your task depends on. */
-  taskHints: string[];
-  /** On your task branch: how it stands against main (null elsewhere). */
-  yourBranch: MainCheck | null;
+  /** On your branch: what it got from the team (null elsewhere). */
+  yourBranch: CatchUp | null;
 }
 
 /** How long `sync` waits when an automatic check is running at the same moment. */
@@ -51,7 +46,6 @@ export async function syncRepo(repo: Repo): Promise<SyncResult> {
   const nothing = {
     main: { kind: 'up-to-date' } as const,
     changes: [],
-    taskHints: [],
     yourBranch: null,
   };
 
@@ -70,6 +64,8 @@ export async function syncRepo(repo: Repo): Promise<SyncResult> {
   }
 
   const main = await updateMain(repo, settings, url);
+  const email = await gitEmail(repo);
+  const me = team.members.find((member) => email !== null && member.emails.includes(email));
   const changes = await changeNews(repo.commonDir, LOCK_WAIT_MS, async (news) => {
     news.offlineUntil = null;
     await recordChanges(repo, news);
@@ -82,8 +78,10 @@ export async function syncRepo(repo: Repo): Promise<SyncResult> {
     offlineReason: null,
     main,
     changes: capLines(changes ?? [], `${settings.command} status`),
-    taskHints: await hintsForYourTask(repo, settings),
-    yourBranch: isTaskBranch(repo.branch) ? await compareWithMain(repo, settings) : null,
+    yourBranch:
+      me !== undefined && branchMember(repo.branch) === me.id
+        ? await catchUp(repo, settings, me.id)
+        : null,
   };
 }
 
@@ -91,7 +89,7 @@ export async function syncRepo(repo: Repo): Promise<SyncResult> {
 // Main
 
 /** Brings local main and the remote's main together, without rewriting anything. */
-async function updateMain(repo: Repo, settings: Settings, url: string): Promise<MainUpdate> {
+export async function updateMain(repo: Repo, settings: Settings, url: string): Promise<MainUpdate> {
   const { remote, mainBranch: branch } = settings;
   const localRef = `refs/heads/${branch}`;
   const remoteRef = `refs/remotes/${remote}/${branch}`;
@@ -171,43 +169,4 @@ async function pushPending(
 
 async function countCommits(repo: Repo, from: string, to: string): Promise<number> {
   return Number(await gitValue(repo.root, ['rev-list', '--count', `${from}..${to}`]));
-}
-
-/**
- * On your task branch: things on main that your task depends on and your
- * branch doesn't have yet. It looks at the branch, not at what this sync
- * brought: an automatic check may have downloaded it an hour ago.
- */
-async function hintsForYourTask(repo: Repo, settings: Settings): Promise<string[]> {
-  if (!isTaskBranch(repo.branch)) {
-    return [];
-  }
-  const board = await loadBoard(repo, settings);
-  const current = board.tasks.find((entry) => entry.branch === repo.branch);
-  const watched = current?.task.dependsOn.length || current?.task.contracts.length;
-  if (!current || !watched || board.mainRev === null) {
-    return [];
-  }
-  // Three dots: what main changed since your branch left it.
-  const { stdout } = await git(
-    repo.root,
-    ['diff', '--name-only', '-z', `HEAD...${board.mainRev}`, '--', `${TEAM_DIR}/`],
-    { allowFailure: true },
-  );
-  const missing = new Set(stdout.split('\0'));
-  const hints: string[] = [];
-  for (const id of current.task.dependsOn) {
-    const dependency = board.tasks.find((entry) => entry.task.id === id);
-    if (dependency?.state === 'done' && missing.has(`${ARCHIVE_DIR}/${dependency.fileName}`)) {
-      hints.push(
-        `${id} ${dependency.task.title} is done on main, and ${current.task.id} depends on it.`,
-      );
-    }
-  }
-  for (const contract of current.task.contracts) {
-    if (missing.has(`${CONTRACTS_DIR}/${contract}.md`)) {
-      hints.push(`contract ${contract} changed on main, and ${current.task.id} uses it.`);
-    }
-  }
-  return hints;
 }

@@ -12,7 +12,6 @@ export const MAX_CHANGE_LINES = 10;
 /** What we need to know about the board as it was. A Board fits, and so does the saved one. */
 export interface BoardBefore {
   tasks: { task: { id: string; owner?: string }; state: TaskState }[];
-  rounds: { slug: string; picked?: string }[];
 }
 
 /** Task changes between two boards: new tasks, claims, reviews, done, reassignments. */
@@ -34,32 +33,6 @@ export function describeTaskChanges(
     if (line !== null) {
       lines.push(line);
     }
-  }
-  return lines;
-}
-
-/**
- * New picks in prototype rounds. A pick changes what every AI builds, so it
- * comes first in "What changed" (the real run showed a sync that only said
- * the prototype tasks were done).
- */
-export function describeRoundChanges(
-  before: BoardBefore,
-  after: Board,
-  me: Member | null,
-  team: Team,
-): string[] {
-  const old = new Map(before.rounds.map((round) => [round.slug, round]));
-  const lines: string[] = [];
-  for (const round of after.rounds) {
-    const picked = round.picked;
-    const was = old.get(round.slug)?.picked;
-    if (picked === undefined || picked === was) {
-      continue;
-    }
-    const whose = me !== null && picked === me.id ? 'your' : `${displayName(team, picked)}'s`;
-    const changed = was === undefined ? '' : ' changed';
-    lines.push(`Direction (${round.title})${changed}: the team picked ${whose} prototype`);
   }
   return lines;
 }

@@ -14,7 +14,7 @@
 | Task | One unit of work inside one lane. One file in `.team/tasks/`. |
 | Contract | An agreement between lanes (API shape, shared type, component props). One file in `.team/contracts/`. |
 | Shared file | A file every lane may need to touch (`package.json`, lockfile, router). Listed in `team.yml`. Edited using the shared-file protocol (§9). |
-| Board | All tasks with their live status: main's files with the teammates' task branches laid over them (§5.3). |
+| Board | All tasks with their live status: main's files with the teammates' branches laid over them (§5.3). |
 
 ## 2. Data format
 
@@ -31,10 +31,8 @@
   tasks/T-012-login-page.md   one file per open task
   archive/T-009-signup.md     finished tasks; agents never read these
   inbox/<member>-<slug>.md    ideas and requests waiting for a decision (§14.5)
-  prototypes/<round>.md       prototype rounds: who's in, the brief, the pick (§16)
   plan.yml, plan-request.md   drafts from `plan`, never committed (§13)
 AGENTS.md                     generated block between markers + your own text
-prototypes/<round>/<id>/      one person's prototype; only they edit it (§16)
 TODO.md                       generated block: each person's tasks and the prompt for their AI (§18.3)
 .github/workflows/stayonlane.yml   generated: checks every push, merges what passes (§18.6)
 <lane home>/AGENTS.md         tiny generated lane block (lanes with `notes` only)
@@ -42,7 +40,7 @@ TODO.md                       generated block: each person's tasks and the promp
 .agents/rules/stayonlane-lane-<id>.md   generated for Antigravity (§3.6)
 ```
 
-Per-clone state lives in `<git common dir>/stayonlane/state.json` and is never committed **[refines brief: replaces `.team/state/`]**. It holds `lastUpdateAt` (written by `update`, §15.1). Next to it, `news.json` holds the team news (§17).
+Per-clone state lives in `<git common dir>/stayonlane/state.json` and is never committed **[refines brief: replaces `.team/state/`]**. Next to it, `news.json` holds the team news (§17).
 
 ### 2.2 `team.yml`
 
@@ -121,7 +119,7 @@ Acceptance:
 
 | Field | Required | Rules |
 |---|---|---|
-| `id` | yes | `T-` followed by 3 or more digits. Unique across `tasks/`, `archive/` and task branches. New id = highest seen + 1 (on collision, `check` reports it). |
+| `id` | yes | `T-` followed by 3 or more digits. Unique across `tasks/`, `archive/` and everyone's branches. New id = highest seen + 1 (on collision, `check` reports it). |
 | `title` | yes | 1-80 characters |
 | `lane` | yes | an existing lane id |
 | `owner` | no | member id. Empty means unassigned. |
@@ -129,7 +127,6 @@ Acceptance:
 | `depends_on` | no | task ids |
 | `contracts` | no | contract names |
 | `from` | no | the member whose idea this task was (§14.5). Set by `inbox accept`. |
-| `prototype` | no | the prototype round this task is for (§16). Set by `prototype new`. |
 
 The whole file must stay within 300 tokens. There are no dates or authors in it, because git records those (`from` is whose idea it was, not who wrote the file).
 
@@ -162,41 +159,41 @@ The block only mentions commands that exist in the installed version. This is th
 # Team workflow
 This repo is built by a team. Each person and their AI owns a lane.
 You keep the team's records for your person, without asking first. After each
-stayonlane command, tell them in one or two plain sentences what it did and what's next.
+stayonlane command, tell them in a sentence what it did and what's next.
 
 When a session starts:
 1. Run `npx stayonlane sync` (offline? carry on), then `npx stayonlane brief`
-   and follow it. Don't read the whole .team/ folder.
-   Tell your person what changed for them.
+   and follow it. Don't read the whole .team/ folder. Tell your person
+   what changed for them. Their board: `npx stayonlane ui`.
 2. Run `npx stayonlane start <task>` yourself for the task brief names,
-   and say which and why. Nothing fits what your person asked?
-   Say so: a leader adds tasks.
+   and say which. Extras on their own part need nobody's OK: do it in the task
+   you're on, or `npx stayonlane start "<what>"`. Anything else?
+   Ask the leader: `npx stayonlane request "<what>"`.
 
 While you work:
-3. Only edit files in your lane (brief lists them). Need a change elsewhere?
-   Run `npx stayonlane request <lane> "<what>"` yourself, and tell your person.
-4. Never edit .team/contracts/ or .team/RULES.md. If they need to change,
-   run `npx stayonlane propose "<what>"` yourself, and tell your person.
-5. Shared files (brief lists them): smallest possible edit, append instead of reordering,
+3. Your lane (brief lists it) is your person's: ask how they want it. They edit by
+   hand too: keep their changes, and commit them with yours. Someone else's lane?
+   Stop, say whose it is, and offer to ask: `npx stayonlane request <lane> "<what>"`.
+4. Never edit .team/contracts/ or .team/RULES.md: `request` the change.
+5. Shared files (brief lists them): smallest edit, append, don't reorder,
    and add "shared: <file>" to the commit message.
 6. Commit as you go and push (`git push`), so the team sees your progress.
-   Start every commit message with the task ID, e.g. `T-012: add login form`.
+   Start commit messages with the task ID: `T-012: add login form`.
 7. "Team news from stayonlane" may show up by itself: tell your person what matters
-   to them. If it never does, run `npx stayonlane news` after each push. SAME FILE means
+   to them. If not, run `npx stayonlane news` after each push. SAME FILE means
    a teammate changed that file too: stop editing it, and tell your person first.
 
 When the task is finished (it does what its goal and acceptance say, and passes the
-checks brief names; with no Checks line, the repo's own checks, if it has any):
-8. Run `npx stayonlane done` (it pushes and opens the pull request, or says how),
-   then `npx stayonlane update`. Show your person the update as it is, so they can
-   paste it into the group chat.
-   Stopping before that (blocked, or the session ends)? Commit, push, run
-   `npx stayonlane update` and show it, and say what's left.
+checks brief names, or the repo's own if it names none):
+8. Run `npx stayonlane done` (also when your person says "share it"). It asks how each
+   requirement was met: check, then answer honestly, also what's missing. It puts the
+   work on main (or opens a pull request) and updates your copy. Tell your person.
+   Stopping earlier (blocked, session over)? Commit, push, and say what's left.
 
-The team's decisions are for people: don't run assign, task new, inbox accept or
-decline, member add or remove, lane add, prototype new or pick, or merge pull
-requests, unless your person asks you to.
-Rules: .team/RULES.md. Read the sections brief names, or the ones your change needs.
+The team's decisions are for people: don't run assign, task new, inbox accept,
+decline or talk, hooks allow, member add or remove, lane add, or merge pull requests,
+unless your person asks you to.
+Rules: .team/RULES.md, the sections brief names, or those you need.
 <!-- stayonlane:end -->
 ```
 
@@ -311,33 +308,32 @@ Use the useAuth() hook for all session access.
 
 ### 5.1 Branches
 
-Each task gets one branch, `lanes/<id>-<slug>` (e.g. `lanes/T-012-login-page`), created from the tip of `<remote>/<mainBranch>`.
+Each person has one branch, `lanes/<member id>` (e.g. `lanes/riya`), for all their tasks (§22.1).
 
 ### 5.2 Who commits where
 
 **Team changes** (`init`, `member add`, `lane add`, `task new`, `assign`, `join`) produce one commit that contains only the `.team/` and generated files they changed. The commit message starts with `team:`.
 
 1. The commit is built on top of the latest main (fetched first) with git plumbing and a temporary index, so your working files, staged work and current branch are never touched. If main is checked out, it then fast-forwards to the new commit.
-2. It is pushed to main. If someone pushed first (or at the same moment: git reports a failed ref lock or "incorrect old value", and whatever the wording, a refused push is retried if main moved on the remote meanwhile), the change is recomputed on the new main and pushed again, up to 3 times. If main is protected, the same commit is pushed to `lanes/team-<what>` instead and the PR link is printed. Your local main never diverges, because it only moves forward to what the remote accepted.
+2. It is pushed to main. If someone pushed first (or at the same moment: git reports a failed ref lock or "incorrect old value", and whatever the wording, a refused push is retried if main moved on the remote meanwhile), the change is recomputed on the new main and pushed again, up to 3 times. If main is protected, the same commit is pushed to `team/<what>` instead and the PR link is printed. Your local main never diverges, because it only moves forward to what the remote accepted.
 3. With no remote or no network, the commit stays local and the next `sync` pushes it.
 
 `join` reads the team from the freshly fetched main, not from your files, so it works in a clone made before `init` or before the leader added you. Without an id and with no terminal to ask in, it exits with code 2 and lists the members not linked yet.
 
-**Task progress** (`start`, `done`) is a normal commit of the task file on the task branch, followed by `git push -u`. This is how teammates see claims without anything being pushed to main **[refines brief]**.
+**Task progress** (`start`, `done`) is a normal commit of the task file on the person's own branch, followed by `git push -u`. This is how teammates see claims without anything being pushed to main **[refines brief]**.
 
-### 5.3 The board: main plus task branches
+### 5.3 The board: main plus everyone's branch
 
 `status` and `brief` work out each task's live state with no network call. The first matching source in this list wins:
 
 1. The task is in `archive/` on main: **done**.
-2. A task branch `lanes/<id>-*` exists, either local or fetched from the remote. Its copy of the task file is the live state. If it says `done`, the board shows **in review**, because the PR isn't merged yet.
+2. A person's branch, local or fetched, has the task as theirs: in progress, or, when it's in `archive/` there, **in review**. A branch also carries copies of everyone else's tasks; only what it says about its own person counts.
 3. The task file on main.
 
 Some consequences:
 
 - Merging the PR archives the task. No follow-up commit is needed **[refines brief]**.
-- If a PR is closed and its branch deleted, the task goes back to `todo` on its own.
-- Two different members' branches for one task are shown as a warning on the board.
+- Two people who both started one task are shown as a warning on the board.
 
 Reads take three rounds of git processes: `rev-parse`; then `config`, `for-each-ref` and an `ls-tree` of each copy of main, side by side; then one `cat-file --batch` for every file content. A `merge-base` is added only when the local and remote main differ. On Windows each git process costs about 30-40 ms to start, so rounds matter more than the process count. `npm run bench` measures it.
 
@@ -365,23 +361,23 @@ The general form is `stayonlane <command> [args] [--dry-run] [--json] [-h|--help
 | `member remove <id>` | L | Takes someone off the team (Phase 8): deletes `members/<id>.yml`, takes them out of lanes they share, and leaves their to-do tasks with no owner. Refuses, with a fix, while they have a task in progress (main's owner counts over an old branch claim) or are a lane's only owner, and for yourself. Git history keeps their commits. | team change |
 | `lane add <id> --paths "a/**,b/**" --owner riya [--notes T] [--rules A,B]` | L | Adds the lane to team.yml, warns if it overlaps another lane, then regenerates. | team change |
 | `task new "<title>" --lane L [--owner M] [--goal T] [--depends T-009] [--contracts C]` | L | Writes `tasks/T-NNN-slug.md` with a Goal/Acceptance template and prints its path. | team change |
-| `assign <task> <member> [--force]` | L | Sets `owner`. Fetches task branches first, then refuses if the task is in progress on someone else's branch, unless `--force`. Warns if the member doesn't own the lane. | team change |
+| `assign <task> <member> [--force]` | L | Sets `owner`. Fetches everyone's branch first, then refuses if the task is in progress on someone else's branch, unless `--force`. Warns if the member doesn't own the lane. | team change |
 | `join [<member-id>] [--new --name N]` | all | Links your git email to a member: picks from a list, or creates your own member file with `--new`. The list ends with "I'm not on the list (add me)", which asks your name and does the same as `--new`. When your git name matches one member who hasn't joined (the full name, or else a first name only one of them has), Enter picks them. Running it again does nothing and is safe. Prints your lanes, your tasks, and the next command, then points to the board (§6.4). | team change |
-| `start <task>` | all | Fetches (`--prune`). Checks the task is yours or unassigned and isn't claimed by anyone else. Creates the task branch from the newest main, sets `in-progress` and `owner`, then commits `T-012: start` (only the task file) and pushes with `-u`. If the branch is already yours, it switches to it. If someone else claimed it but the leader has since assigned it to you (`assign --force`), it continues their branch with `T-012: start (taking over from <id>)`. Uncommitted changes come along when git allows it, and it says so. Warns about unfinished `depends_on`, a lane that isn't yours, and an offline start. Accepts `T-012`, `t-12` or `12`. | task branch |
+| `start <task>` | all | Fetches (`--prune`). Checks the task is yours or unassigned and isn't claimed by anyone else. Switches to your own branch (made from the newest main the first time) and brings the team's latest work into it (§22.2), sets `in-progress` and `owner`, then commits `T-012: start` (only the task file) and pushes with `-u`. If you already started it, it only switches. If someone else claimed it but the leader has since assigned it to you (`assign --force`), it's yours, committed as `T-012: start (taking over from <id>)`, and it says which branch their work is on. Uncommitted changes come along when git allows it, and it says so. Warns about unfinished `depends_on`, a lane that isn't yours, and an offline start. Accepts `T-012`, `t-12` or `12`. | your branch |
 | `brief [--json]` | all, mainly AIs | Prints this person's context in at most 500 tokens (§6.2). Read-only, no network. | none |
 | `status [--all] [--json]` | all | Prints the board grouped as todo / in progress / in review, plus a done count, the staleness line, and warnings. | none |
-| `sync` | all | Runs `git fetch --prune`. On main it fast-forwards. On a task branch it only fast-forwards your local main, and tells you if main changed something your task depends on (`Fix: git merge origin/main`). Prints what's new since you last heard, at most 10 lines (§17), and pushes any pending team commits. If main changed on both sides, it changes nothing and prints the merge fix (`git pull --no-rebase && git push`). Being offline is an error (exit 1), since nothing was synced. | maybe pushes |
-| `done [<task>] [--no-pr]` | task owner | Requires a clean working tree. Sets `status: done`, moves the file to `archive/`, commits `T-012: done` and pushes. Opens the PR with `gh` if it's installed and logged in (only tried for GitHub remotes); otherwise prints the compare URL, or for other hosts says to open a PR by hand. Untracked files count as uncommitted. Warns if the branch has no commits besides the claim. Running it again re-pushes and re-checks the PR. Lists the tasks that waited on this one, and ends with the `update` hint (§15.2). | task branch |
+| `sync` | all | Runs `git fetch --prune`. On main it fast-forwards. On your own branch it fast-forwards your local main and brings the team's latest work into your branch (§22.2). Prints what's new since you last heard, at most 10 lines (§17), and pushes any pending team commits. If main changed on both sides, it changes nothing and prints the merge fix (`git pull --no-rebase && git push`). Being offline is an error (exit 1), since nothing was synced. | maybe pushes |
+| `done [<task>] [--met "1: <how>"] [--missing "2: <why>"] [--no-wait] [--no-pr]` | task owner | Requires a clean working tree, and an answer for every requirement (§22.3). Sets `status: done`, moves the file to `archive/`, commits `T-012: done` and pushes. Opens the PR with `gh` if it's installed and logged in (only tried for GitHub remotes); otherwise prints the compare URL, or for other hosts says to open a PR by hand. Untracked files count as uncommitted. Warns if there's nothing on the branch besides the task. When GitHub's check merges (§18.7), it waits for that and updates your copy. Running it again changes the answers you give and pushes. Lists the tasks that waited on this one (§15.2). | your branch |
 | `generate [--check]` | all | Rewrites the generated files from `.team/` and lists what changed. Doesn't commit. With `--check` it writes nothing and exits 1 if anything is out of date. **[refines brief: new command]** | none |
 
-Phase 2 added two commands for the web UI, both specified in §12: `ui [--port N] [--no-open]` serves the pages on this computer, with buttons that make the same commits as the commands above, and `site [--out _site]` exports them as a read-only website.
+Phase 2 added the web UI, specified in §12: `ui [--port N] [--no-open]` serves the pages on this computer, with buttons that make the same commits as the commands above.
 
 Phase 3 adds `plan`, `plan check` and `plan apply [--yes]`, specified in §13: the leader describes the app and the group, their AI splits the work, and stayonlane checks the split and applies it.
 
 ### 6.2 `brief` output (target at most 500 tokens; this one is about 220)
 
 ```
-You: Riya (riya) | lanes: auth | branch: lanes/T-012-login-page
+You: Riya (riya) | lanes: auth | branch: lanes/riya
 Task T-012 Login page [in-progress]
   Goal: Email + password login form that calls POST /api/login.
   Acceptance: shows validation errors inline; stores token per api-auth
@@ -396,7 +392,7 @@ News from your team: RULES.md (Naming); new task T-015 for you
 Next: commit as "T-012: <what>"; when finished run `npx stayonlane done`.
 ```
 
-How the current task is chosen: the task named by the current `lanes/<id>-*` branch; otherwise your only in-progress task; otherwise a list of your todo tasks with `Fix: npx stayonlane start T-013`. When you have no tasks, it lists the unassigned tasks in your lanes. "News from your team" is what changed in the last 24 hours, from the news log (§17), so `brief` needs no network. When your task and a teammate's both change a file, a `SAME FILE:` line says so, and it's never cut. A leader also gets a `BEFORE YOU MERGE:` line when two teammates' tasks do (§17.3).
+How the current task is chosen: your in-progress task (the newest when there are more; the others follow as "Also started"); otherwise a list of your todo tasks with `Fix: npx stayonlane start T-013`. When you have no tasks, it lists the unassigned tasks in your lanes. "News from your team" is what changed in the last 24 hours, from the news log (§17), so `brief` needs no network. When your task and a teammate's both change a file, a `SAME FILE:` line says so, and it's never cut. A leader also gets a `BEFORE YOU MERGE:` line when two teammates' tasks do (§17.3).
 
 ### 6.3 Later phases (specified in detail when each phase starts)
 
@@ -442,7 +438,7 @@ It shows your part and your first task. To see the team's board:  npx stayonlane
   Color is added (with Node's `util.styleText`) only when that output stream is a terminal. `NO_COLOR` or `NODE_DISABLE_COLORS` turns it off, and `FORCE_COLOR` turns it on. AI tools, pipes and CI get plain text, so tokens don't change. Core never colors anything: the CLI does.
 - An error is always two lines and exits with code 1:
   ```
-  Error: T-012 is already in progress by Arjun (branch lanes/T-012-login-page).
+  Error: T-012 is already in progress by Arjun (branch lanes/arjun).
   Fix: npx stayonlane status   (then pick another task, or ask your leader to reassign it)
   ```
 - Warnings start with `Warning:` and exit with code 0. Bad usage prints the command's usage and exits with code 2. `check --commit` exits with 3 when a strict lane violation blocks a commit (§14.3).
@@ -552,14 +548,13 @@ One React app, built ahead of time with Vite into `dist/web/`. React and Vite ar
 | Command | What it does |
 |---|---|
 | `ui [--port N] [--no-open]` | Serves the app at `http://127.0.0.1:<port>` (4848, or a free port if that's taken), opens the browser, and runs until Ctrl+C. You can read and make changes. |
-| `site [--out _site]` | Writes the app plus a snapshot of the data into one `index.html`, read-only. Open it from disk, or publish it with GitHub Pages or any static host. |
 
 ### 12.1 Snapshot
 
-Everything the page shows comes from one JSON object, built by `buildSnapshot` in core: `version`, `project`, `mode` (`local` or `site`), `me`, `branch`, `members` (id, name, role, github, lanes, and `joined`: whether they've run `join`, as true or false, never the email), `lanes`, `shared`, `tasks` (id, title, lane, owner, state, branch, file, goal, acceptance, dependsOn, contracts, lastCommitAt and lastCommitSubject: the time and first line of the newest commit on the task branch), `brief` (the same data as `brief --json`), `fetchedAt`, `warnings`, `command`, `invite` (§6.4: `message`, `cloneUrl`, `accessUrl`; null on the site, which is for people outside the team), `about` and `stack` (what `.team/PROJECT.md` says we're building, and its Stack lines; §14.4), `report` (§14.4: per member, out-of-lane commits, each task's start and finish times, and the first and last commit), `lastUpdateAt` (§15.4; null on the site), and `prototypes` (§16.7).
+Everything the page shows comes from one JSON object, built by `buildSnapshot` in core: `version`, `project`, `mode` (`local`, or `report` for the saved project report), `me`, `branch`, `members` (id, name, role, github, lanes, and `joined`: whether they've run `join`, as true or false, never the email), `lanes`, `shared`, `tasks` (id, title, lane, owner, state, branch, file, goal, acceptance, dependsOn, contracts, lastCommitAt and lastCommitSubject: the time and first line of the newest commit on the task branch), `brief` (the same data as `brief --json`), `fetchedAt`, `warnings`, `command`, `invite` (§6.4: `message`, `cloneUrl`, `accessUrl`; null on the site, which is for people outside the team), `about` and `stack` (what `.team/PROJECT.md` says we're building, and its Stack lines; §14.4), `report` (§14.4: per member, out-of-lane commits, each task's start and finish times, and the first and last commit), `lastUpdateAt` (§15.4; null on the site), and `prototypes` (§16.7).
 
 - It never contains emails, because the site is public.
-- In `site` mode, `me` and `brief` are null and the page shows no buttons.
+- In `report` mode, `me` and `brief` are null and the page shows no buttons.
 - The browser code imports the snapshot's types from a file with no imports of its own, so no Node code can end up in the page.
 
 ### 12.2 Pages
@@ -604,7 +599,7 @@ Everything the page shows comes from one JSON object, built by `buildSnapshot` i
 - **Team:** members with their role, lanes and current task, and "hasn't joined yet" for those who haven't. "Invite your group" opens the invite (§6.4) with a Copy button, and for leaders on GitHub, the link to give access. Lanes and shared files are on the Lanes page.
 - **Which one are you?** (`ui`, when your git email isn't linked yet), at the top of every page: one row per member (those who haven't joined first, "already joined" on the others) with "This is me", and "Not on the list? Your name" with "Add me". It's `join <id>` or `join --new --name "<name>"` (`POST /api/join`), and it also installs the lane check, like `join`.
 - **The header** says who the page thinks you are ("You: Riya Sharma"), since that decides which buttons you see.
-- **The hand-in report** (`#/hand-in`, also in `site`; Phase 6): Report's "Make the hand-in report" opens it. It has no tab of its own (Report stays lit). The same facts as `report --hand-in` (§14.4), from `handIn(snapshot)` in core, drawn as a document: a sheet with the title block, then What we built, Who owned what (a table with each lane's bullet), How the parts fit together, Each person's part, Timeline and How we worked, ending with the "Made from the repo's git history" line. With PROJECT.md still empty, What we built says how to fill it. Above the sheet:
+- **The hand-in report** (`#/hand-in`; Phase 6): Report's "Make the hand-in report" opens it. It has no tab of its own (Report stays lit). The same facts as `report --hand-in` (§14.4), from `handIn(snapshot)` in core, drawn as a document: a sheet with the title block, then What we built, Who owned what (a table with each lane's bullet), How the parts fit together, Each person's part, Timeline and How we worked, ending with the "Made from the repo's git history" line. With PROJECT.md still empty, What we built says how to fill it. Above the sheet:
   - **Save as PDF:** the browser's print window. Print styles show only the sheet, black on white whatever the theme, keep headings and a person's name with what follows, and the page title (so the PDF's name) is "<project> - hand-in report";
   - **Copy for Google Docs or Word:** puts HTML (headings, lists, tables with borders written inline, no lane-bullet letters, the title block as "Team: ..." lines) and the markdown as plain text on the clipboard, so it pastes formatted. If the browser refuses, it says to select and copy by hand;
   - in `ui` only, the command for the same text: `report --hand-in --out hand-in.md`.
@@ -628,7 +623,6 @@ Everything the page shows comes from one JSON object, built by `buildSnapshot` i
 | Sync now | everyone | `sync` |
 | This is me, Add me | someone not joined yet | `join <id>`, `join --new --name "<name>"` (and the lane check, like `join`) |
 | Copy the invite | everyone on the team | `invite` (copies its message; nothing is committed) |
-| Start a round, Pick this direction | leaders, on Prototypes (§16.7) | `prototype new`, `prototype pick` |
 
 - Each button calls the same core function as its command. So it makes the same commit, gives the same errors, and the page shows the error's message and its fix.
 - Each action also shows the equivalent command, so the UI teaches the CLI.
@@ -650,10 +644,7 @@ Everything the page shows comes from one JSON object, built by `buildSnapshot` i
 
 ### 12.5 Static export
 
-- The output is one `index.html` with everything inside: the snapshot as `<script type="application/json">` (`<` is escaped, so the data can't end the tag early), and the JavaScript and CSS in `<script>` and `<style>` tags (with `</script` and `<!--` escaped the same way). It loads no other files, so it works opened from disk (`file://`) and under any GitHub Pages sub-path.
-- `site` leaves a marker file, `.stayonlane-site`, and refuses to write into an existing folder without one, so it never overwrites your files.
-- If the folder is inside the repo and not in `.gitignore`, `site` says so: git would see it as new files, and `done` would wait for them.
-- The snapshot includes `fetchedAt`. It's build output and never committed, so the no-timestamps rule (§2.6) doesn't apply.
+Removed in 0.3.0-beta.4 (docs/SIMPLER.md). The code and this section's text are in git history.
 
 ## 13. Plan the work with your AI (Phase 3) [refines brief §5: `init` asked for lanes]
 
@@ -867,7 +858,7 @@ People
   Meera              design   nothing in progress (1 to do)
 ```
 
-- **Last commit** is the committer date of the task branch's tip: the newest of the local and remote copies. It comes from the `for-each-ref` that the board already runs (`%(committerdate:unix)`), so `status` makes no extra git call.
+- **Last commit** is the committer date of the tip of the person's branch: the newest of the local and remote copies. It comes from the `for-each-ref` that the board already runs (`%(committerdate:unix)`), so `status` makes no extra git call.
 - **Quiet:** an in-progress task whose last commit is older than `settings.quietAfter` (default `3d`; `<n>h` or `<n>d`, so a hackathon can use `6h`). It's a nudge to talk, never a verdict.
 - **`--json` fields:**
   - each task gains `lastCommitAt` (ISO time, or null) and `quiet`;
@@ -949,7 +940,7 @@ Commits from emails no member has: dev@laptop.local (3)
 Fix: ask that person to run: npx stayonlane join   (already joined? run npx stayonlane sync, then report again)
 ```
 
-- **Source:** one `git log --no-merges --numstat` over the main branch and every task branch, local and remote. Each commit is counted once.
+- **Source:** one `git log --no-merges --numstat` over the main branch and everyone's branch, local and remote. Each commit is counted once.
   - Only commits since `.team/team.yml` was created count: code from before had no lanes to stay in.
   - `team:` commits are counted apart, as "team changes". Commits that only touch `.team/` (like `T-012: start`) are bookkeeping and aren't counted.
   - A commit is "in own lanes" if every file is in your lanes or in no lane, "in shared files" if it touches a shared file, and "in other lanes" if any file is in a lane you don't own. The out-of-lane list shows one line per lane per commit, at most 10.
@@ -1009,7 +1000,7 @@ Fix: ask that person to run: npx stayonlane join   (already joined? run npx stay
   - it deletes the item.
 
   The task's owner is `--owner`. Without it, an idea goes to whoever proposed it, and a request stays open. The details become the goal, on one line. The commit message is `team: accept <item> as T-0xx`. A decline's is `team: decline <item>`, plus `Reason: <text>` when there is one.
-- **`inbox`** reads the items on main (the newer of your main and the last fetched one), so it works on a task branch too. Like `status` it's offline: `sync` first for the latest.
+- **`inbox`** reads the items on main (the newer of your main and the last fetched one), so it works on your own branch too. Like `status` it's offline: `sync` first for the latest.
 
   ```
   Inbox: 2 items (as of last fetch: 5m ago; refresh: npx stayonlane sync)
@@ -1036,10 +1027,10 @@ Every place a git beginner gets stuck ends in an Error and a Fix with commands t
 | Situation | Where | What it says |
 |---|---|---|
 | A merge half done (`MERGE_HEAD`) | `start`, `done`, `sync` (and their buttons) | Error: `a merge isn't finished yet: src/a.ts still has conflicts.` Fix: `in each file, keep the right lines and delete the <<<<<<< ======= >>>>>>> markers; then git add -A && git commit --no-edit   (or undo it: git merge --abort), then run: <the command>`. Once nothing conflicts, the error drops the file part and the fix starts at `git add -A`. A rebase, cherry-pick or revert half done gets the same, with its own `--continue` and `--abort`. |
-| Your task branch would conflict with main | `sync`, `done` | Warning: `origin/main has 2 new commits, and your branch would conflict with it in: src/a.ts.` Fix: `git merge origin/main, fix those files, then: git add -A && git commit --no-edit` (`done` adds `; then run: <cmd> done`). `done` still finishes: it's a warning, so the pull request can also be fixed on GitHub. |
-| Main moved on, with no conflict | `sync` (on a task branch) | `origin/main has 3 new commits; your branch merges cleanly (nothing to do).` |
+| Your branch would conflict with main | `sync`, `done` | Warning: `origin/main has 2 new commits, and your branch would conflict with it in: src/a.ts.` Fix: `git merge origin/main, fix those files, then: git add -A && git commit --no-edit` (`done` adds `; then run: <cmd> done`). `done` still finishes: it's a warning, so the pull request can also be fixed on GitHub. |
+| Main moved on, with no conflict | `sync`, `start`, `done` | Brought into your branch: `Your copy has the team's latest work now (3 new commits).` (§22.2) |
 | Uncommitted work blocks a switch | `start` | (already there) commit, or `git stash` |
-| Not on a task branch | `done` | (already there) `start <task>`. A detached HEAD is named: `you're not on any branch (git calls this a "detached HEAD").` |
+| Not on your own branch | `done` | (already there) `start <task>`. A detached HEAD is named: `you're not on any branch (git calls this a "detached HEAD").` |
 | A leader has no tasks to do | `brief`, `join` | `Next: add a task: <cmd> task new "<title>" --lane <lane>   (or plan the work: <cmd> plan)`, not "ask Shaurya" when you are Shaurya. Members are told to ask the *other* leaders. |
 
 - The half-done check runs first, so `done` never commits conflict markers and `start` never switches branches in the middle of a merge. It's one `git rev-parse --git-path` call, so each worktree's own merge is found.
@@ -1049,22 +1040,21 @@ Every place a git beginner gets stuck ends in an Error and a Fix with commands t
 
 - **Board:** a progress bar (overall and per lane, "web 1 of 2"), a "last commit 3h ago" line on in-progress cards, and a "no commits for N days" badge on quiet ones (§14.1).
 - **Team:** each person's current task and their last commit. A quiet task adds who to check in with ("check in with Arjun"; "commit what you have" when it's yours): a nudge, not blame.
-- **Ideas** (its own tab since T-040, also in `site`). The tab shows a count of the inbox items *you* can decide. One line under the title says what it's for: anyone can suggest an idea or ask another lane for a change, and a leader or the lane's owner makes each one a task or declines it.
+- **Ideas** (its own tab since T-040). The tab shows a count of the inbox items *you* can decide. One line under the title says what it's for: anyone can suggest an idea or ask another lane for a change, and a leader or the lane's owner makes each one a task or declines it.
   - **Inbox:** each item with its kind, lane, who sent it and its details. In `ui`:
     - anyone who has joined can add an idea or a request ("Propose an idea"; the form can also ask another lane);
     - "Make it a task" for whoever may accept it (§14.5), with a lane and an owner to pick (an idea defaults to whoever had it);
     - "Decline" (or "Withdraw", for your own item) with an optional reason.
 
-    `site` shows it read-only.
-- **Report** (also in `site`):
+- **Report:**
   - **Who built what:** the table from `report` (§14.4), the out-of-lane commits for their owners to look at, and, in `ui` only, the emails no member has.
   - **Your part, for the demo:** one card per person, yours first. Each card shows the lanes and their paths, finished tasks with their goals, the task in progress, ideas that became tasks, contracts, and the numbers. It ends with the command for the same text (`report --me --md`).
 - **My work:** the inbox items waiting for you, in Needs you (§12.2).
 - **The snapshot (§12.1) gains:**
   - `tasks[].from`;
   - `contracts` (name, provider, consumers, summary);
-  - `inbox`, read from main like the `inbox` command, so an idea added from a task branch still shows. Each item has `canAccept` and `canDecline`, always false on the site;
-  - `report` (`members`, `outOfLane`, `unknownAuthors`). `unknownAuthors` is always empty on the site, because it holds emails. Each `outOfLane` commit has `at`, its commit time, from the same `git log` (`%cI`): the Lanes page flags only the last 7 days, and the Report keeps them all.
+  - `inbox`, read from main like the `inbox` command, so an idea added from any branch still shows. Each item has `canAccept` and `canDecline`;
+  - `report` (`members`, `outOfLane`, `unknownAuthors`). `unknownAuthors` holds emails, so it's only on your own computer. Each `outOfLane` commit has `at`, its commit time, from the same `git log` (`%cI`): the Lanes page flags only the last 7 days, and the Report keeps them all.
 - **New API routes** (§12.4), each the same as its command:
   - `POST /api/inbox` with `kind` `idea` or `request` (`propose`, `request`);
   - `POST /api/inbox/<item>/accept` with optional `owner` and `lane` (`inbox accept`);
@@ -1077,31 +1067,9 @@ Every place a git beginner gets stuck ends in an Error and a Fix with commands t
 
 People forget `start`, `sync` and `done`; their AI doesn't. In Phase 7 the AI does the bookkeeping and tells its person what it did, and each person gets a short update about their part to paste into the group chat.
 
-### 15.1 `update [--json]`
+### 15.1 `update`
 
-Prints your update for the group, since your last one. The first time it covers the last 24 hours. Read-only for the repo, no network (run `sync` first for the latest):
-
-```
-Riya Sharma (web), update for Campus Eats since 10:30 today:
-- Done: T-002 Menu page.
-- Now: T-005 Order page (last commit "T-005: order form", 2h ago).
-- Next: T-006 Profile page; T-007 Help page; and 1 more.
-- Waiting on: T-004 Orders API (Arjun Mehta, in progress).
-- Ready for others: Arjun Mehta can start T-009 Menu search (it waited on T-002).
-- Waiting for a decision: my idea "Dark mode".
-
-Paste it into your group chat. Your next update starts from here.
-```
-
-- Each line appears only when it has something; with nothing at all, one line says "Nothing finished or in progress yet."
-- **Done:** your tasks that are done or in review, finished inside the window, in the order they were finished. The finish time is the latest `T-012: done` commit (the report's task dates, §14.4), so a task waiting to merge counts and says "(waiting to merge)".
-- **Now:** your in-progress tasks, with the newest commit on the branch. **Next:** your todo tasks by number, two named.
-- **Waiting on:** unfinished tasks that your open tasks list in `depends_on`.
-- **Ready for others:** someone else's todo task that waited on a task you finished in the window, once all of its dependencies are done or in review. While one of them still waits to merge, it says "can start T-005 Order emails once T-004 is merged", as `done` does.
-- **Waiting for a decision:** your ideas and requests still in the inbox.
-- The window starts at `lastUpdateAt` in `state.json` (§2.1), which `update` writes after printing, so it's kept per computer and never committed. A time in the future (a changed clock) is ignored. `sync` and `update` each keep the other's field.
-- `--json` prints the same as data (`project`, `member`, `since`, `firstTime`, `done`, `now`, `next`, `waitingOn`, `readyForOthers`, `asked`) and adds no hint line.
-- The logic is pure (`src/core/update.ts`), so the board shows the same text.
+Removed in 0.3.0-beta.4 (docs/SIMPLER.md). The code and this section's text are in git history.
 
 ### 15.2 "It's ready" lines
 
@@ -1109,8 +1077,6 @@ Paste it into your group chat. Your next update starts from here.
   - "Arjun Mehta's T-009 Menu search was waiting on this: it can go ahead once this is merged."
   - "Your T-010 ..." when it's yours, and "T-010 Reviews (no owner yet)" when nobody has it.
   - "... waits on this and on T-004." when something else still holds it back.
-
-  It always ends with `Share your update: <command> update   (paste it into your group chat)`.
 - **The team news** (§17: `sync`, the AI hooks, brief and My work) say who finished a task, "T-001 Signup API is done (Riya Sharma)", so an AI passing it on never has to guess. When one of *your* unfinished tasks waits on it, they add "your T-002 can start now", "your T-002 still waits on T-004", or "your T-002 was waiting on it" when it's already in progress: "T-001 Signup API is done (Riya Sharma; your T-002 can start now)". So the next AI session hears it and tells its person.
 - Finished means done or in review, as on the board. A dependency the board doesn't know counts as unfinished.
 
@@ -1122,124 +1088,19 @@ The block every AI reads first now makes it the team's record keeper:
 - **When a session starts:** `sync` (carrying on if offline), then `brief`, and it tells its person what changed for them. After that, news reaches the AI by itself (§17.2), with the "(your T-006 can start now)" notes (§15.2).
 - **Picking up work:** it runs `start` itself for the task brief names, and says which and why. When nothing fits what its person asked for, it says so: adding tasks is a leader's decision.
 - **While working:** only its lane. It runs `request` and `propose` itself (they only add to the inbox, where people decide), and tells its person. Commits start with the task id, and it pushes as it goes, so teammates see the progress (and a task doesn't look quiet when it isn't).
-- **When finished** (it does what its goal and acceptance say, and passes the checks `brief` names; with no Checks line, the repo's own checks, if it has any): `done`, which pushes and opens the pull request or says how, then `update`, and it shows the update as it is, for its person to paste into the group chat.
-- **Stopping early** (blocked on another lane, or the session ends): it commits, pushes, runs `update`, shows it, and says what's left. So a person always has something to share, finished or not.
-- **Decisions stay with people:** it doesn't run `assign`, `task new`, `inbox accept` or `decline`, `member add` or `remove`, `lane add`, `prototype new` or `pick`, or merge pull requests, unless its person asks.
+- **When finished,** or when its person says "share it": `done`. It checks and answers each requirement honestly (§22.3), and tells its person the result.
+- **Stopping early** (blocked on another lane, or the session ends): it commits, pushes, and says what's left.
+- **Decisions stay with people:** it doesn't run `assign`, `task new`, `inbox accept` or `decline`, `member add` or `remove`, `lane add`, or merge pull requests, unless its person asks.
 - **Rules:** the RULES.md sections brief names, or, when it names none, the ones its change needs.
 - It stays ASCII and under the 600-token budget (`check` enforces it); a test pins the order of the commands. `generate` brings an existing repo's block up to date, and the Antigravity lane rules (§3.6) say the same about `request`.
 
-### 15.4 Updates on the board [refines §12]
+### 15.4 Updates on the board
 
-- **My work:** "Your update for the group", after the current task. It shows your update since your last `update` on this computer (the snapshot's `lastUpdateAt`), as it will be pasted, with Copy and "Same as: `<command> update`". Copying doesn't move the window: only the command does.
-- **Team:** "Updates, last 24 hours", after the members. One block per person with news (a task finished, or a commit, in the last 24 hours), in team order, then "Nothing new from ..." for everyone else, and "Copy all" for one group summary. It's on the site too.
-- The text is `renderUpdate` (§15.1) from the same core code, so the board, the site and the terminal say the same thing. An update is as of the snapshot's `generatedAt`, so an exported site's "last 24 hours" are the 24 hours before it was made.
-- The text uses the body font in a sunken block, like the invite: a message, not code.
-- **The snapshot (§12.1) gains `lastUpdateAt`:** ISO time or null; always null on the site.
+Removed in 0.3.0-beta.4 (docs/SIMPLER.md). The code and this section's text are in git history.
 
-## 16. Prototypes: each person's part, in their own style (Phase 8)
+## 16. Prototypes (Phase 8)
 
-Trying out directions used to need everyone in a room. In a prototype round, each person's AI builds a quick prototype of **that person's own part**, in their own feel and style, as a page that opens in a browser. The leader looks at them together and picks the direction, and from then on every AI's brief says to follow it. (Shaurya's choices, 2026-12-13: own part, own style; a page in a browser; every AI follows the pick.)
-
-### 16.1 The round file
-
-`.team/prototypes/<round>.md`, written by `prototype new` and `prototype pick`:
-
-```markdown
----
-title: First look
-members: [arjun, riya]
-started: 2026-12-13T10:00:00.000Z
-picked: riya
-why: Clear, and it works on a phone
----
-Your part, your style.
-```
-
-| Field | Required | Rules |
-|---|---|---|
-| `title` | yes | 1-60 characters (the tasks are "Prototype: <title>", within 80) |
-| `members` | yes | at least one member id; each gets a task |
-| `started` | no | ISO time; the newest round comes first. A round without one counts as the oldest. |
-| `picked` | no | one of `members`: the team's direction |
-| `why` | no | the leader's reason, 1-200 characters; every brief carries it |
-
-The body is the brief: what to try, at most 300 characters, because every prototype task carries it. The round slug is the title's slug (30 characters at most). `check` reports a round file that doesn't parse, and members who aren't on the team; brief and status skip a broken one.
-
-The board reads rounds from main, in the same git call as the task files (§5.3). So a pick reaches a teammate who is mid-task with their next `sync`, without merging main into their branch.
-
-### 16.2 Commands
-
-| Command | Who | What it does | Commits / pushes |
-|---|---|---|---|
-| `prototype new "<title>" [--brief "<what to try>"] [--for a,b]` | L | Writes the round file, and one task per person in their first lane, owned by them, with `prototype: <round>`. By default everyone who owns a lane is in, in member-id order. Refuses a round that exists, a member who isn't on the team, or one with no lane. | team change |
-| `prototype pick <round> <member> --why "<reason>"` | L | Sets `picked` and `why`. Refuses unless `prototypes/<round>/<member>/index.html` is on main: "Fix: merge their pull request first (T-002), then pick again". Picking again changes the direction. | team change |
-| `prototype [list] [--json]` | all | Each round, newest first: each person's task and state, in the board's words (no task, to do, in progress, in review, done: merged, with its folder), then the direction, or how to pick once one is merged. Read-only, no network. | none |
-
-### 16.3 The prototype task
-
-Brief only shows a task's Goal and Acceptance, so they say everything:
-
-```
-Goal: Prototype your part (web) in your own style, for "First look". Your part, your style. Only in prototypes/first-look/riya/, as a page that opens in a browser.
-Acceptance:
-- prototypes/first-look/riya/index.html opens with a double-click: plain HTML, CSS and JS, no build or packages, made-up data
-- It shows your part as a page (a part with no screen, like an API, shows what it returns)
-- prototypes/first-look/riya/note.md says in 2-3 sentences what you tried and why
-- Nothing else in the repo changes (start and done updating the task file is fine)
-```
-
-It's an ordinary task otherwise: `start`, commits, `done`, `update`. Because a round comes before building:
-
-- brief lists your open prototype tasks first, so Next suggests one;
-- on a prototype task, `start` and brief give only its folder as your files;
-- while a round you're in has no pick, Next adds a note when it suggests a real task: `Next: npx stayonlane start T-004   (the "First look" round has no pick yet: its direction may change this task)`.
-
-### 16.4 Whose folder it is
-
-- `prototypes/<round>/<member>/**` belongs to that member alone, whatever team.yml says, as long as they're on the team. `lanesForPath` adds it as a lane `prototypes` owned by them, so the commit hook, `check` and `done` warn about someone else's prototype like someone else's lane, and the report counts it.
-- The fix for that warning says "or leave it: that's their prototype, and yours goes in prototypes/<round>/<your id>/", not `request`: a prototype is one person's take.
-- On a prototype task, brief's "Your files" is only that folder.
-
-### 16.5 The direction in brief
-
-Once a round is picked, every member's brief gains a line before "Next:":
-
-```
-Direction (First look): the team picked Riya Sharma's prototype, and every part follows it. Before you build, read prototypes/first-look/riya/ and its note.md and match its feel (in a part with no screen, its wording); tell your person how. Why: Clear, and it works on a phone
-```
-
-- "your prototype" when it's your own. At most 2 lines: the picks of the newest rounds.
-- It's the last part cut when brief is over budget, and the shorter version drops the "Why".
-- `brief --json` has it as `directions` (round, title, member, name, folder, why).
-- `sync`'s "What changed" says so, before any task changes: `Direction (First look): the team picked Riya Sharma's prototype`, or `Direction (First look) changed: ...` when the leader picks again.
-
-### 16.6 Showing a prototype
-
-The board shows a prototype from **main** once its `index.html` is there, else, in `ui` only, from its **task branch** while the task is in review (the pushed copy first: it's what the pull request shows), so the leader can look before merging. Prototypes are always read from git, never from the folder's files.
-
-- `ui` serves `/prototypes/<round>/<member>/<file>` from that commit. Ids are lowercase letters, digits and dashes; the file is plain path segments (no `..`, no backslashes) of a text type: html, htm, css, js, mjs, json, svg, md, txt. Anything else is a 404. It needs no token: it's a page for a frame.
-- It's sent with `Content-Security-Policy: sandbox allow-scripts; frame-ancestors 'self'`, and the board's frame has `sandbox="allow-scripts"` too. So a teammate's code runs, but in an opaque origin, even opened in its own tab: it can't read the board's page or its token, so it can't use the API. Only the board may frame it.
-- The snapshot's `prototypes` (§12.1): the rounds, newest first, each with `slug`, `title`, `brief`, `started`, `picked`, `why`, and one entry per member: `member`, `taskId`, `state`, `folder`, `shownFrom` (`main`, `branch` or null), `page` (the relative address of its index.html, or null) and `note` (its note.md, cut at 600 characters).
-
-### 16.7 The Prototypes page [refines §12.2]
-
-A tab after Ideas, on `ui` and the site.
-
-- One section per round, newest first: its title and brief, then a hint while nothing is picked ("Look at them side by side, then pick the one the team follows" for leaders, "a leader picks the direction" for others).
-- One card per person, in the round's order:
-  - the live preview: the page at half size in a 4:3 box, as on a screen twice as wide, in the sandboxed frame;
-  - or, without a page, why: not started, its AI is building it, or on the site "It shows here once it is merged";
-  - their name and lane chips, their task's state badge (the task's own shapes and words) and id;
-  - "Shown from its branch: it isn't merged yet" when it is;
-  - their note.md, as plain text (a heading on its first line is dropped: the card already says whose it is);
-  - Open full size, and for leaders, once it's on main, **Pick this direction** (or "Pick this one instead"), which asks why.
-- The picked card has the 2px ink border, a filled "The team's direction" label and "Why: ...", and says every teammate's brief follows its folder.
-- No rounds yet: what a round is and what happens after, with **Start a round** for leaders (title, what to try, and who: everyone with a lane, checked) and "Same as:" the command; others see the command a leader runs.
-
-### 16.8 The site and the hand-in report
-
-- **`site`** copies each merged prototype's text files, from main's commit, into `prototypes/<round>/<member>/` next to `index.html`, so the frames work on GitHub Pages and from disk. Prototypes still in review aren't on the site.
-- **The hand-in report** (§14.4) has a "Prototypes" section before the timeline when there are rounds, oldest first: the brief, one line per person ("made, in prototypes/first-look/riya/." plus their note on one line; "made, waiting to merge"; "still building"; "not started"), and the direction with its reason, or "not picked yet". It's evidence of everyone's ideas, not a contest.
+Removed in 0.3.0-beta.4 (docs/SIMPLER.md). The code and this section's text are in git history.
 
 ## 17. Team news: everyone stays in sync by itself
 
@@ -1250,7 +1111,7 @@ Teammates' work reaches the board and each person's AI without anyone pressing "
 - **It only downloads.** Unlike `sync`, it never moves main, touches a file or pushes, so it's safe while someone is working.
 - **Each reader remembers how far it has read:** the terminal (`sync` and `news`), and every AI session. One reader never uses up news another hasn't heard. A new AI session goes on where the last reader stopped. The log keeps the last 50 lines and 20 readers.
 - **What it reports:**
-  - changed rules, contracts, lanes, members and settings, and prototype picks;
+  - changed rules, contracts, lanes, members and settings;
   - tasks added (and for whom), started, in review, done or given to someone else;
   - ideas and requests that you can decide;
   - more commits pushed on a teammate's task;
@@ -1293,7 +1154,7 @@ While the page is visible, it sends `POST /api/refresh` every 10 seconds. The se
 
 ### 17.3 Two people in one file
 
-When unfinished tasks of two people change the same file, both AIs hear it: `SAME FILE: you (T-014) and Riya (T-012 Login page) both changed src/api.ts`. It counts commits on task branches (by task id) and, for you, edits you haven't committed yet. Shared files and `.team/` don't count. It's said once per file, and `brief` repeats it while it's true. The AI is told to stop editing that file and tell its person.
+When unfinished tasks of two people change the same file, both AIs hear it: `SAME FILE: you (T-014) and Riya (T-012 Login page) both changed src/api.ts`. It counts commits on everyone's branch and, for you, edits you haven't committed yet. Shared files and `.team/` don't count. It's said once per file, and `brief` repeats it while it's true. The AI is told to stop editing that file and tell its person.
 
 **Right at the edit, not at the next check.** An AI can edit, commit and push within the minute between two checks (the first trial with four AIs showed it). So each check also saves which files teammates' unfinished tasks change. After every edit or command of an AI, its hook compares that list with what `git status` says you changed. Only when a file is on both does it look properly, without downloading anything. What this can't see is work your teammate hasn't pushed, or pushed since the last check: that's found at the next check.
 
@@ -1375,7 +1236,7 @@ I'm Riya Sharma (riya) on the Campus Eats team, and you're my AI. We use stayonl
 - **People** are in team order (by member id, as everywhere). A heading is the person's name, and the link is GitHub's anchor for it (lowercase, spaces to `-`, other punctuation dropped; a repeated name gets `-1`, as on GitHub).
 - **Tasks** come from main: open tasks in `tasks/`, finished ones in `archive/`, in id order. Next is the first open task of theirs whose dependencies are all done, with its goal; Then lists the others, with what they wait on (`after T-004, Shaurya's`, or `yours`). When every one of them waits: `Next: nothing yet: each of your tasks waits on another one.` No tasks at all: `No tasks yet: your leader adds them.` Tasks with no owner are listed last, under "Anyone in the lane can take these", with their lane. In-progress claims live on task branches (§5.2), so `TODO.md` doesn't show them: `brief` does, and the prompt sends the AI there.
 - **The clone link** is the GitHub https link (§6.4) of `settings.remote`. It's the same from every clone, so the file comes out the same wherever it's written. On other hosts the line says `clone this repo` without a link.
-- **Who writes it:** every team change (§5.2), as part of the same commit (whatever the change is: `task new`, `assign`, `join`...), and `ci` on main (18.6). Never a task branch: two people finishing at once can't conflict over it. It's not part of `generate` or `check`, which look at task branches too: like `site`, it's a view of main.
+- **Who writes it:** every team change (§5.2), as part of the same commit (whatever the change is: `task new`, `assign`, `join`...), and `ci` on main (18.6). Never someone's branch: two people finishing at once can't conflict over it. It's not part of `generate` or `check`, which look at those too: like `site`, it's a view of main.
 
 ### 18.4 A message for each person: `invite`
 
@@ -1441,16 +1302,16 @@ jobs:
 - `stayonlane@<major.minor>` is the installed version (a beta: `stayonlane@beta`, npm's tag for the newest beta; a team set up by a beta also gets `command: npx stayonlane@beta`, since plain npx finds the last real release). A team whose `settings.command` isn't `npx ...` (like this repo's `node dist/cli/main.js`) gets `npm ci`, `npm run build` and `<command> ci` instead.
 - Pushes made by the run itself don't start the workflow again (GitHub's docs), so a merge can't loop.
 
-**`ci` on a task branch** (`GITHUB_REF_NAME`, or the current branch when run by hand):
+**`ci` on someone's branch** (`GITHUB_REF_NAME`, or the current branch when run by hand):
 
 1. The team and its rules come from main as fetched, never from the branch, so a branch can't give itself a lane.
-2. The task is the branch's (`lanes/<id>-*`); its file on the branch gives the owner and whether `done` has run.
+2. The person is the branch's (`lanes/<member id>`). Their tasks that are in `archive/` there, and not like that on main, are what `done` shared.
 3. The quick checks, on `git diff <merge base>...HEAD`:
    - every changed file is in the owner's lanes, shared, or in no lane (§9);
-   - in `.team/`, only the task's own file changed, and nobody changed `TODO.md` or the workflow;
+   - in `.team/`, only the person's own task files changed, and nobody changed `TODO.md` or the workflow;
    - merging into main wouldn't conflict (`git merge-tree`, §14.6).
 4. The build, only when the quick checks pass: with a `package.json` at the root that has a `build` script, `npm ci` (or `npm install` without a lockfile) then `npm run build`; for `normal` and `careful`, also `npm test` when there's a real `test` script. Its output goes to the log. No `package.json`, or no `build` script: skipped, and the summary says so.
-5. All passed, `done` has run, and `merge` is `auto`: it merges the branch into main with `--no-ff`, message `Merge T-012: Login page`, refreshes `TODO.md` in the same commit, and pushes. Main moved meanwhile: it fetches and tries again, up to 5 times. The commit's author is `github-actions[bot]`.
+5. All passed, `done` has run, and `merge` is `auto`: it puts the work on main as one commit in the person's name (§22.4), with `TODO.md` refreshed in it, and pushes. Main moved meanwhile: it fetches and tries again, up to 5 times.
 6. Passed but `done` hasn't run: `Checked: all good. It merges when you run done.` Merge `leader`: `Passed. A leader merges the pull request.`
 
 It prints each check as one line (`Passed:`, `Failed:` with a `Fix:` line, or `Skipped:`), then what happened, and writes the same lines to the run's summary (`GITHUB_STEP_SUMMARY`). The build's output comes first, for the log. Off GitHub (run by hand, or in tests) commits are made as you; on GitHub, as `github-actions[bot]`. It exits 1 when a check fails, so GitHub marks the run failed and emails whoever pushed.
@@ -1462,7 +1323,8 @@ It prints each check as one line (`Passed:`, `Failed:` with a `Fix:` line, or `S
 With `merge: auto` and a GitHub remote, `done`:
 
 - runs the quick checks of 18.6 step 3 first, against main as just fetched. A failure is an Error with its fix, and nothing is committed: `T-012 changes files in Arjun's lane: src/api/menu.ts. Fix: git checkout origin/main -- src/api/menu.ts && git commit -m "T-012: leave api to its owner"   (or ask the owner: <cmd> request api "<what>")`;
-- pushes as before, and opens no pull request: `Pushed. GitHub checks T-012 and merges it into main by itself, in a minute or two: https://github.com/<owner>/<repo>/actions`.
+- pushes as before, and opens no pull request: `Pushed. GitHub checks T-012 and merges it into main by itself, in a minute or two: https://github.com/<owner>/<repo>/actions`;
+- then waits for it (§22.4).
 
 Off GitHub, or with `merge: leader`, `done` works as in §6.1. `brief` says when one of your finished tasks has waited more than 15 minutes since its last push without being merged: `T-012 is finished but not merged yet: its check may have failed. See https://github.com/<owner>/<repo>/actions`.
 
@@ -1508,7 +1370,7 @@ The message holds everything: what the project is, their part, their tasks with 
 
 - Everything in your lane is yours to change, by hand or with your AI, planned or not. While you're on a task, extras go in with it.
 - **`start "<what>" [--lane <lane>]`** starts something nobody planned: it adds a task in your own lane, owned by you, and starts it. No leader is needed. `--lane` only matters if you own more than one. Someone else's lane is refused, with `request` as the fix. A word that starts with a number or `T-` is still read as a task id, so a typo doesn't become a task.
-- Edits you made by hand before starting come along to the task branch, as for every `start`.
+- Edits you made by hand before starting come along to your branch, as for every `start`.
 - With nothing planned, `brief` tells the AI to ask what its person would like to add. It no longer sends them to the leader, unless they own no lane.
 - My work has **Make it yours**: one field and a button, or, while you're on a task, a line that says extras go in with it.
 - AGENTS.md tells the AI to ask how its person wants their part, and to keep and commit what they edited by hand.
@@ -1558,3 +1420,38 @@ Someone wants something new, or a change in a part that isn't theirs. Their AI a
 - On the asker's board the answer pops up until they press OK (this browser remembers), for at most a day.
 - Taking your own item back tells nobody.
 - An AI that has stopped can't be woken (§19.3): it hears the answer when its person writes to it.
+
+## 22. Share it (Phase 11, step 4) [refines §5, §6.1, §12, §15.3, §18.6, §18.7]
+
+"Share it" is `done`: the button says so on the board, and an AI runs it when its person says it.
+
+### 22.1 One branch each
+
+- Everyone works on `lanes/<member id>`, for all their tasks. `start` makes it from the newest main the first time and switches to it after that. It's never deleted.
+- Changes to a protected main wait on `team/<what>` branches, so they can't be mistaken for a person's.
+- Before 0.3.0-beta.4 each task had its own branch (`lanes/T-012-login-page`). One with a task that isn't done gives a warning with how to continue: start the task, then merge the old branch.
+- With more than one task started, `brief` is about the newest and lists the others, and `done` asks which one is finished.
+
+### 22.2 Catching up
+
+`start`, `sync` and `done` bring the team's latest work into your branch: first your branch as it is on GitHub, then main.
+
+- It only merges, and only when git can do it without help: `git merge-tree` looks first. With a conflict nothing changes, and it names the files and the commands.
+- Changes that aren't committed stay as they are. If git won't merge because of them, it says so.
+- A task you had started that a leader gave to someone else: your branch takes main's version of its file.
+
+### 22.3 Requirements get an answer
+
+- A task's requirements are the list under `Acceptance:` in its file (lines that start with `TODO` don't count).
+- `done` refuses until each has an answer, and lists them with numbers: `--met "1: <how>"` or `--missing "2: <why>"`.
+- Missing is allowed. The answer is written under the requirement in the task's file, as `  Met: <how>` or `  Missing: <why>`, and Needs attention on the board shows what's missing, to its owner and the leaders.
+- To answer it later: build it, commit, and run `done <task>` again.
+- On the board, Share it has a line for each requirement: a tick for met, and how, or what's missing.
+
+### 22.4 One commit on main
+
+- `ci` (§18.6) puts the work on main as **one commit with one parent**: `T-001: Login page`, by the person who built it, with the answers in its message. The last line, `Shared-from: <commit>`, says what it was made from.
+- It then adds a merge commit to the person's branch that has both as parents. Without it, git would see main's new commit as someone else's change to the same lines, and the next share would conflict with this one. If the person pushed more meanwhile, that stays on top.
+- `report` counts the work once: commits that a `Shared-from` line covers aren't added up again.
+- `done` looks every 5 seconds, for at most 100 seconds, whether main has it. Then it updates your main and your branch, so the next task starts from everyone's newest work. Not there yet: it says where to look, and `sync` brings it later. `--no-wait` doesn't wait.
+- With `merge: leader`, or off GitHub, `done` opens the pull request or says how, as before, and a leader merges.

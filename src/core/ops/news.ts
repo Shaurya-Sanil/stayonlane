@@ -6,7 +6,7 @@
 // file and never pushes, so it can run by itself while someone is working.
 
 import { loadBoard, type Board } from '../board.js';
-import { describeRoundChanges, describeTaskChanges } from '../changes.js';
+import { describeTaskChanges } from '../changes.js';
 import {
   describeClash,
   describeOthersClash,
@@ -30,7 +30,7 @@ import {
   type NewsLine,
   type Seen,
 } from '../news.js';
-import { ARCHIVE_DIR, PROTOTYPES_DIR, TASKS_DIR, TEAM_DIR } from '../paths.js';
+import { ARCHIVE_DIR, TASKS_DIR, TEAM_DIR } from '../paths.js';
 import { remoteUrl, workingTree, type Repo } from '../repo.js';
 import { loadTeam, type Member, type Team } from '../team.js';
 import { describeAnswers } from './answers.js';
@@ -188,9 +188,7 @@ async function describeChanges(
       task: { id, ...(owner !== null && { owner }) },
       state,
     })),
-    rounds: seen.rounds.map(({ slug, picked }) => ({ slug, ...(picked !== null && { picked }) })),
   };
-  const rounds = board.rounds.filter(({ slug }) => byOthers.has(`${PROTOTYPES_DIR}/${slug}.md`));
   return [
     ...(
       await describeFileChanges(
@@ -200,7 +198,6 @@ async function describeChanges(
         board.mainRev,
       )
     ).map(change),
-    ...describeRoundChanges(before, { ...board, rounds }, me, team).map(change),
     ...describeTaskChanges(
       before,
       board,
@@ -298,6 +295,7 @@ function describeProgress(team: Team, me: Member | null, board: Board, seen: See
       task.owner === undefined ||
       task.owner === me?.id ||
       before.lastCommit === commitKey(lastCommitAt, lastCommitSubject) ||
+      subject === '' ||
       BOOKKEEPING.test(subject)
     ) {
       continue;
@@ -372,7 +370,6 @@ function remember(
       state,
       lastCommit: commitKey(lastCommitAt, lastCommitSubject),
     })),
-    rounds: board.rounds.map(({ slug, picked }) => ({ slug, picked: picked ?? null })),
     inbox: inbox.map(({ id }) => id),
     clashes: [
       ...new Set([

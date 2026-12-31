@@ -21,7 +21,7 @@ export interface NextStep {
   task: SnapshotTask | null;
 }
 
-/** Your next step, or null where there's no "you" (the public site, or before `join`). */
+/** Your next step, or null where there's no "you" (before `join`). */
 export function nextStep(snapshot: Snapshot): NextStep | null {
   const { brief } = snapshot;
   if (snapshot.mode !== 'local' || snapshot.me === null || brief === null) {
@@ -84,18 +84,25 @@ export function nextStep(snapshot: Snapshot): NextStep | null {
 /** The step for one of your tasks, or null when there's nothing to press for it. */
 function stepFor(snapshot: Snapshot, task: SnapshotTask): NextStep | null {
   if (task.state === 'in-review') {
-    return {
-      kind: 'review',
-      text: `${task.title} is waiting for review.`,
-      detail: 'If reviewers ask for changes, make them on its branch and push.',
-      task,
-    };
+    return snapshot.autoMerge
+      ? {
+          kind: 'review',
+          text: `${task.title} is on its way to the team.`,
+          detail: 'GitHub checks it, then puts it on main by itself.',
+          task,
+        }
+      : {
+          kind: 'review',
+          text: `${task.title} is waiting for review.`,
+          detail: 'If reviewers ask for changes, make them and share it again.',
+          task,
+        };
   }
   if (canFinish(snapshot, task)) {
     return {
       kind: 'done',
       text: `Keep building ${task.title} with your AI.`,
-      detail: `Commit as \`${task.id}: what you did\`. When it works, press Done.`,
+      detail: `Commit as \`${task.id}: what you did\`. When it works, press Share it.`,
       task,
     };
   }
@@ -106,16 +113,16 @@ function stepFor(snapshot: Snapshot, task: SnapshotTask): NextStep | null {
       text: `Start ${task.id} ${task.title}.`,
       detail:
         task.owner === null
-          ? 'It becomes yours, and this folder switches to its own branch.'
-          : 'This folder switches to its own branch.',
+          ? "It becomes yours, and you get everyone's latest work."
+          : "You get everyone's latest work, on your own branch.",
       task,
     };
   }
   if (start === 'switch') {
     return {
       kind: 'switch',
-      text: `Switch back to ${task.title}.`,
-      detail: "This folder is on another branch; switching brings back this task's files.",
+      text: `Go back to ${task.title}.`,
+      detail: "This folder isn't on your own branch; switching brings your work back.",
       task,
     };
   }

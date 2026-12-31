@@ -12,8 +12,6 @@ export const ARCHIVE_DIR = '.team/archive';
 export const CONTRACTS_DIR = '.team/contracts';
 /** The ideas inbox (docs/SPEC.md section 14.5): one file per idea or request. */
 export const INBOX_DIR = '.team/inbox';
-/** Prototype rounds (docs/SPEC.md section 16): one file per round. */
-export const PROTOTYPES_DIR = '.team/prototypes';
 export const RULES_FILE = '.team/RULES.md';
 export const PROJECT_FILE = '.team/PROJECT.md';
 /** Drafts from `stayonlane plan` (docs/SPEC.md section 13): never committed. */

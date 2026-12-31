@@ -6,7 +6,7 @@
 
 import { useId, useState, type ReactNode } from 'react';
 import type { Snapshot } from '../../core/snapshot-types.js';
-import { sameAs, type ActionRequest } from '../lib/actions.js';
+import { sameAs, type ActionRequest, unanswered } from '../lib/actions.js';
 import { ATTENTION_SHOWN, type AttentionItem, type AttentionKind } from '../lib/attention.js';
 import type { NextStep } from '../lib/next-step.js';
 import { count } from '../lib/board-view.js';
@@ -36,6 +36,7 @@ const ICONS: Record<AttentionKind, () => ReactNode> = {
   quiet: QuietIcon,
   decide: RequestIcon,
   review: ReviewIcon,
+  missing: QuietIcon,
   'not-joined': PersonIcon,
   'empty-lane': PlusIcon,
   stray: CrossingIcon,
@@ -194,9 +195,21 @@ function NextAction({
     case 'start':
       return task && run({ kind: 'start', taskId: task.id }, `Start ${task.id}`);
     case 'switch':
-      return task && run({ kind: 'start', taskId: task.id }, 'Switch to its branch');
+      return task && run({ kind: 'start', taskId: task.id }, 'Switch to your branch');
     case 'done':
-      return task && run({ kind: 'done', taskId: task.id }, 'Done');
+      // With requirements to answer first, the button opens them.
+      return (
+        task &&
+        (unanswered(task) ? (
+          <div className="next-action">
+            <button type="button" className="button button-primary" onClick={() => onOpen(task.id)}>
+              Share it
+            </button>
+          </div>
+        ) : (
+          run({ kind: 'done', taskId: task.id, body: { answers: [] } }, 'Share it')
+        ))
+      );
     case 'review':
       return (
         task && (

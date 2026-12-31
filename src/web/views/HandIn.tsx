@@ -12,15 +12,12 @@ import {
   builtWithLine,
   connectionWords,
   dateRange,
-  directionLine,
   FACTS_NOTE,
   formatDay,
   handIn,
   ideaNote,
   madeByLine,
   numbersLine,
-  PROTOTYPES_NOTE,
-  prototypeLine,
   renderHandIn,
   shortDay,
   teamChangesLine,
@@ -61,7 +58,7 @@ export function HandInPage({ snapshot }: { snapshot: Snapshot }) {
           Save as PDF opens the print window: pick &quot;Save as PDF&quot; as the printer. Copy
           keeps the headings and tables when you paste.
         </p>
-        {/* For the team; the read-only site is for people without a terminal. */}
+        {/* For the team. */}
         {snapshot.mode === 'local' && (
           <SameAs command={`${snapshot.command} report --hand-in --out hand-in.md`} />
         )}
@@ -174,29 +171,6 @@ function Sheet({ snapshot, report }: { snapshot: Snapshot; report: HandIn }) {
       {report.people.map((person) => (
         <PersonPart key={person.id} person={person} />
       ))}
-
-      {report.prototypes.length > 0 && (
-        <>
-          <h2>Prototypes</h2>
-          <p>{PROTOTYPES_NOTE}</p>
-          {report.prototypes.map((round) => (
-            <section key={round.title} className="hand-in-week">
-              <h3>{round.title}</h3>
-              {round.brief !== '' && <p>{round.brief}</p>}
-              <ul>
-                {round.made.map((made) => (
-                  <li key={made.name}>
-                    <strong>{made.name}:</strong> {prototypeLine(made)}
-                  </li>
-                ))}
-                <li>
-                  <strong>Direction:</strong> {directionLine(round)}
-                </li>
-              </ul>
-            </section>
-          ))}
-        </>
-      )}
 
       <h2>Timeline</h2>
       {report.timeline.length === 0 && <p>No tasks finished yet.</p>}

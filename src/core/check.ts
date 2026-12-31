@@ -19,11 +19,9 @@ import { globsMayOverlap, lanesForPath, overlapWarning } from './lanes.js';
 import { readHook } from './ops/hooks.js';
 import { readInbox } from './inbox.js';
 import { loadView } from './ops/view.js';
-import { readRounds } from './prototypes.js';
 import { RULES_FILE, TASKS_DIR, TEAM_FILE } from './paths.js';
 import { workingTree, type Repo } from './repo.js';
 import { displayName, type Team } from './team.js';
-import { taskIdFromName } from './tasks.js';
 import { fillTemplate } from './templates.js';
 import { estimateTokens, splitSections } from './text.js';
 import path from 'node:path';
@@ -86,24 +84,6 @@ export async function checkTeam(repo: Repo): Promise<CheckResult> {
     }
     result.errors.push({ message: error.message, fix: error.fix });
   }
-  // The same for prototype rounds; and each round's people must be on the team.
-  try {
-    for (const round of await readRounds(source)) {
-      for (const id of round.members.filter(
-        (member) => !team.members.some((m) => m.id === member),
-      )) {
-        result.warnings.push({
-          message: `prototype round ${round.slug} lists "${id}", who isn't a team member.`,
-          fix: `remove ${id} from "members" in .team/prototypes/${round.slug}.md, then commit`,
-        });
-      }
-    }
-  } catch (error) {
-    if (!(error instanceof LanesError)) {
-      throw error;
-    }
-    result.errors.push({ message: error.message, fix: error.fix });
-  }
 
   const changes = await generateFiles(team, source, await findMarkedFiles(repo, null));
   if (changes.size > 0) {
@@ -151,7 +131,7 @@ export async function checkTeam(repo: Repo): Promise<CheckResult> {
       if (unnoted.length > 0) {
         result.warnings.push({
           message: `your branch changes shared files with no "shared: <file>" note in its commits: ${unnoted.join(', ')}.`,
-          fix: `mention it in your next commit, e.g.: git commit --allow-empty -m "${taskIdFromName(repo.branch) ?? 'T-000'}: shared: ${unnoted[0] ?? ''}"`,
+          fix: `mention it in your next commit, e.g.: git commit --allow-empty -m "<task>: shared: ${unnoted[0] ?? ''}"`,
         });
       }
     }

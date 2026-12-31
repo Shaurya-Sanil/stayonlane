@@ -75,18 +75,10 @@ export interface JoinBody {
   name?: string;
 }
 
-/** POST /api/prototypes: like `prototype new "<title>" [--brief] [--for a,b]`. */
-export interface NewRoundBody {
-  title: string;
-  brief?: string;
-  /** Who makes one; leave it out for everyone who owns a lane. */
-  members?: string[];
-}
-
-/** POST /api/prototypes/<round>/pick: like `prototype pick <round> <member> --why "<reason>"`. */
-export interface PickBody {
-  member: string;
-  why: string;
+/** POST /api/tasks/<id>/done: like `done <id> --met "1: ..." --missing "2: ..."`. */
+export interface DoneBody {
+  /** One per requirement, in order. How it was met may stay empty; why it's missing may not. */
+  answers: { met: boolean; text: string }[];
 }
 
 /** POST /api/plan/approve: the leader's "Looks good", like `plan apply`. */

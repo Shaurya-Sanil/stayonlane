@@ -218,28 +218,26 @@ describe('team simulation', () => {
     }
   });
 
-  it('teammates claim tasks with start, on task branches', async () => {
+  it('teammates claim tasks with start, each on their own branch', async () => {
     const riya = await cli(world.riya, 'start', 'T-001');
-    expect(riya.stdout).toContain('Started T-001 Login page on branch lanes/T-001-login-page.');
-    expect(riya.stdout).toContain(
-      'Your teammates can see your claim (pushed lanes/T-001-login-page).',
-    );
+    expect(riya.stdout).toContain('Started T-001 Login page on branch lanes/riya.');
+    expect(riya.stdout).toContain('Your teammates can see your claim (pushed lanes/riya).');
     expect(riya.stdout).toContain('(your files: src/auth/**)');
-    expect(await gitIn(world.riya, 'branch', '--show-current')).toBe('lanes/T-001-login-page');
+    expect(await gitIn(world.riya, 'branch', '--show-current')).toBe('lanes/riya');
 
-    // The claim is a commit of only the task file, on the task branch. Main is untouched.
-    const claimed = 'lanes/T-001-login-page:.team/tasks/T-001-login-page.md';
+    // The claim is a commit of only the task file, on her branch. Main is untouched.
+    const claimed = 'lanes/riya:.team/tasks/T-001-login-page.md';
     expect(await gitIn(world.remote, 'show', claimed)).toContain('status: in-progress');
     expect(await gitIn(world.remote, 'show', 'main:.team/tasks/T-001-login-page.md')).toContain(
       'status: todo',
     );
-    expect(
-      await gitIn(world.remote, 'log', '-1', '--format=%s %an', 'lanes/T-001-login-page'),
-    ).toBe('T-001: start Riya');
+    expect(await gitIn(world.remote, 'log', '-1', '--format=%s %an', 'lanes/riya')).toBe(
+      'T-001: start Riya',
+    );
 
     // Arjun types the id loosely, and on his autocrlf=true clone nothing is left uncommitted.
     const arjun = await cli(world.arjun, 'start', '2');
-    expect(arjun.stdout).toContain('Started T-002 Navbar on branch lanes/T-002-navbar.');
+    expect(arjun.stdout).toContain('Started T-002 Navbar on branch lanes/arjun.');
     expect(await gitIn(world.arjun, 'status', '--porcelain')).toBe('');
   });
 
@@ -254,25 +252,21 @@ describe('team simulation', () => {
     expect(assigned.code).toBe(1);
     expect(assigned.stderr).toContain('Error: T-003 is assigned to Riya.');
     // Arjun is still on his own branch.
-    expect(await gitIn(world.arjun, 'branch', '--show-current')).toBe('lanes/T-002-navbar');
+    expect(await gitIn(world.arjun, 'branch', '--show-current')).toBe('lanes/arjun');
   });
 
   it('running start again just switches back to the branch', async () => {
     await gitIn(world.riya, 'switch', '-q', 'main');
     const again = await cli(world.riya, 'start', 'T-001');
-    expect(again.stdout).toContain(
-      'T-001 Login page is already yours. Switched to lanes/T-001-login-page.',
-    );
-    expect(await gitIn(world.riya, 'branch', '--show-current')).toBe('lanes/T-001-login-page');
+    expect(again.stdout).toContain('T-001 Login page is already yours. Switched to lanes/riya.');
+    expect(await gitIn(world.riya, 'branch', '--show-current')).toBe('lanes/riya');
     // No second claim commit.
     expect(await gitIn(world.riya, 'log', '-1', '--format=%s')).toBe('T-001: start');
   });
 
   it('brief gives each person their own context, within budget', async () => {
     const riya = await cli(world.riya, 'brief');
-    expect(riya.stdout).toContain(
-      'You: Riya (riya) | lanes: auth | branch: lanes/T-001-login-page',
-    );
+    expect(riya.stdout).toContain('You: Riya (riya) | lanes: auth | branch: lanes/riya');
     expect(riya.stdout).toContain('Task T-001 Login page [in-progress]');
     expect(riya.stdout).toContain('  Goal: Email + password login form.');
     expect(riya.stdout).toContain('Lane notes: src/auth/AGENTS.md');
@@ -341,12 +335,10 @@ describe('team simulation', () => {
 
   it('done archives the task on its branch and points to the pull request', async () => {
     const riya = await cli(world.riya, 'done');
-    expect(riya.stdout).toContain('Marked T-001 Login page as done (moved to .team/archive/).');
-    expect(riya.stdout).toContain('Pushed lanes/T-001-login-page.');
+    expect(riya.stdout).toContain('Marked T-001 Login page as done.');
+    expect(riya.stdout).toContain('Pushed lanes/riya.');
     // The test remote isn't GitHub, so there's no link: just the instruction.
-    expect(riya.stdout).toContain(
-      'Next: open a pull request from lanes/T-001-login-page into main.',
-    );
+    expect(riya.stdout).toContain('Next: open a pull request from lanes/riya into main.');
     expect(riya.stderr).toBe('');
 
     const branchFiles = await gitIn(
@@ -354,7 +346,7 @@ describe('team simulation', () => {
       'ls-tree',
       '-r',
       '--name-only',
-      'lanes/T-001-login-page',
+      'lanes/riya',
       '.team/',
     );
     expect(branchFiles).toContain('.team/archive/T-001-login-page.md');
@@ -362,7 +354,7 @@ describe('team simulation', () => {
 
     // Running it again is safe: nothing new to commit.
     const again = await cli(world.riya, 'done');
-    expect(again.stdout).toContain('T-001 Login page was already marked done on this branch.');
+    expect(again.stdout).toContain('T-001 Login page was already marked done.');
 
     await cli(world.arjun, 'done', 'T-002', '--no-pr');
   });
@@ -375,7 +367,7 @@ describe('team simulation', () => {
     expect((await cli(world.leader, 'status')).stdout).toContain('In review (2)');
 
     // What GitHub's "Merge pull request" button does: a merge commit on main.
-    for (const branch of ['lanes/T-001-login-page', 'lanes/T-002-navbar']) {
+    for (const branch of ['lanes/riya', 'lanes/arjun']) {
       await gitIn(
         world.leader,
         'merge',
@@ -487,7 +479,10 @@ describe('team simulation', () => {
         '  src/auth/Login.tsx (lane auth, owner Riya)',
     );
 
-    const done = await cli(world.arjun, 'done', '--no-pr');
+    // The plan gave this task a requirement, so done asks about it.
+    const asked = await runCli(world.arjun, 'done', '--no-pr');
+    expect(asked.stderr).toContain('  1. Uses the useAuth() hook');
+    const done = await cli(world.arjun, 'done', '--no-pr', '--met', '1: Profile.tsx calls it');
     expect(done.stderr).toContain('Say so in the pull request, so Riya can review those files.');
   });
 

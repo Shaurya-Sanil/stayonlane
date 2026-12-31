@@ -44,7 +44,7 @@ Each step is usable by itself. No new features in between.
 1. **A right start (built, SPEC §19):** login check, plan, your OK, skeleton, then the message. The board opens by itself. The report is made when the leader asks.
 2. **Freedom on your page, a stop before someone else's (built, SPEC §20).**
 3. **Ask and answer (built, SPEC §21),** on the board and in both AI chats.
-4. **Share it:** one branch each, requirements answered, clean history. Then the deletions.
+4. **Share it (built, SPEC §22):** one branch each, requirements answered, one clean commit per share. `prototype`, `site` and `update` are gone.
 
 **Checked (2026-12-31, their docs):** Claude Code, Codex and Antigravity can all stop an edit before it happens.
 

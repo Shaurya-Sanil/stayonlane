@@ -21,8 +21,6 @@ export interface Task {
   contracts: string[];
   /** The member whose idea this task was (from the ideas inbox). */
   from?: string;
-  /** The prototype round this task makes a prototype for (docs/SPEC.md section 16). */
-  prototype?: string;
   /** The markdown under the header: Goal, Acceptance, notes. */
   body: string;
 }
@@ -64,7 +62,7 @@ export function taskFileName(id: string, title: string): string {
   return `${id}-${slugify(title)}.md`;
 }
 
-/** "T-012-login-page.md" or a branch "lanes/T-012-login-page" -> "T-012" */
+/** "T-012-login-page.md" or an old branch "lanes/T-012-login-page" -> "T-012" */
 export function taskIdFromName(name: string): string | null {
   const match = /(?:^|\/)(T-\d{3,})(?:-|\.md$|$)/.exec(name);
   return match ? (match[1] ?? null) : null;
@@ -72,11 +70,6 @@ export function taskIdFromName(name: string): string | null {
 
 export function taskPath(fileName: string, archived = false): string {
   return `${archived ? ARCHIVE_DIR : TASKS_DIR}/${fileName}`;
-}
-
-/** The git branch for a task file: "T-012-login-page.md" -> "lanes/T-012-login-page". */
-export function taskBranch(fileName: string): string {
-  return `lanes/${fileName.replace(/\.md$/, '')}`;
 }
 
 export function parseTask(text: string, file: string): Task {
@@ -116,10 +109,6 @@ export function parseTask(text: string, file: string): Task {
   if (from !== undefined) {
     task.from = from;
   }
-  const prototype = optionalString(data, 'prototype', context, 'prototype: first-look');
-  if (prototype !== undefined) {
-    task.prototype = prototype;
-  }
   return task;
 }
 
@@ -135,7 +124,6 @@ export function serializeTask(task: Task): string {
       depends_on: task.dependsOn.length > 0 ? task.dependsOn : undefined,
       contracts: task.contracts.length > 0 ? task.contracts : undefined,
       from: task.from,
-      prototype: task.prototype,
     },
     task.body,
   );

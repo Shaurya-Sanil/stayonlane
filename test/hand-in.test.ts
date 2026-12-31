@@ -52,7 +52,7 @@ function finishedProject(): Snapshot {
     task('T-004', { lane: 'api', owner: 'arjun', state: 'todo', from: 'riya' }),
     task('T-005', { lane: 'web', owner: 'riya', state: 'done' }),
   ]);
-  snapshot.mode = 'site';
+  snapshot.mode = 'report';
   snapshot.progress = { done: 2, total: 5, lanes: [] };
   snapshot.about = 'A food ordering app for our campus.';
   snapshot.stack = ['React, Express'];

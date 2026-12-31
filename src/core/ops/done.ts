@@ -1,30 +1,32 @@
-// `stayonlane done`: finish your task (docs/SPEC.md section 6.1). On the
-// task branch, the task file moves to archive/ with status done; that commit
-// goes into the pull request, so merging the PR is what marks the task done
-// for everyone. Running it again is safe: it re-pushes and re-checks the PR.
+// `stayonlane done`: share your work (docs/SPEC.md sections 6.1 and 22). It
+// asks how each requirement of the task was met, marks the task done on your
+// branch (its file moves to archive/, with the answers in it) and pushes.
+// GitHub's check then puts it on main as one clean commit, and we wait for
+// that, so your next task starts from the newest version. Running it again is
+// safe: it only changes the answers you give, pushes and waits.
 
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { loadBoard, tasksWaitingOn } from '../board.js';
+import { memberBranch } from '../branches.js';
 import { LanesError } from '../errors.js';
 import { git, runProgram } from '../git.js';
 import { compareUrl, githubRepoPath } from '../github.js';
 import { requireCommitIdentity, resolveMe } from '../identity.js';
 import { ARCHIVE_DIR, TASKS_DIR, toDiskPath } from '../paths.js';
-import { atCommit, listRefs, remoteUrl, resolveRef, workingTree, type Repo } from '../repo.js';
+import { atCommit, remoteUrl, resolveRef, workingTree, type Repo } from '../repo.js';
 import { fetchMain, parsePushResult } from '../team-commit.js';
-import { displayName, loadTeam, type Settings } from '../team.js';
-import { normalizeTaskId, parseTask, serializeTask, taskIdFromName, type Task } from '../tasks.js';
+import { displayName, loadTeam, type Member, type Settings } from '../team.js';
+import { requirementsOf, withAnswers, type Answers, type Requirement } from '../requirements.js';
+import { normalizeTaskId, parseTask, serializeTask, type Task } from '../tasks.js';
 import { readTaskBody } from '../brief.js';
 import { branchChanges, laneViolations, violationLines } from '../commit-check.js';
-import {
-  compareWithMain,
-  isTaskBranch,
-  requireNothingUnfinished,
-  type MainCheck,
-} from '../git-help.js';
+import { compareWithMain, requireNothingUnfinished, type MainCheck } from '../git-help.js';
 import { quickChecks } from './ci.js';
-import { mainTarget, requireEmail } from './shared.js';
+import { catchUp, type CatchUp } from './catch-up.js';
+import { fetchEverything, mainTarget, requireEmail } from './shared.js';
+import { updateMain } from './sync.js';
 
 export type PullRequest =
   | { kind: 'created'; url: string }
@@ -37,6 +39,8 @@ export type PullRequest =
 
 export interface DoneResult {
   task: Task;
+  /** Requirements that aren't met, as `done` was told. */
+  missing: Requirement[];
   branch: string;
   /** False if the task was already marked done here (a re-run). */
   committed: boolean;
@@ -47,6 +51,10 @@ export interface DoneResult {
    * (no pull request is opened); null otherwise.
    */
   checksUrl: string | null;
+  /** Did it reach main while we waited? Null when nothing merges it by itself, or with wait: false. */
+  merged: boolean | null;
+  /** After the merge: what your branch got from the team. */
+  caughtUp: CatchUp | null;
   /** How the branch stands against main (null if there's no main to compare with). */
   main: MainCheck | null;
   settings: Settings;
@@ -68,10 +76,14 @@ export interface DoneWaiting {
 }
 
 export interface DoneOptions {
-  /** The task id, if given. Otherwise the task of the branch you're on. */
+  /** The task id, if given. Otherwise your one task in progress. */
   taskId?: string;
+  /** How each requirement was met, or that it's missing. */
+  answers?: Answers;
   /** False with --no-pr. */
   openPr: boolean;
+  /** How long to wait for GitHub to merge it, in milliseconds (0: don't). */
+  waitMs?: number;
 }
 
 export async function finishTask(repo: Repo, options: DoneOptions): Promise<DoneResult> {
@@ -81,27 +93,25 @@ export async function finishTask(repo: Repo, options: DoneOptions): Promise<Done
   const me = resolveMe(team, await requireEmail(repo));
   // First, so a half-done merge never gets committed with its conflict markers.
   await requireNothingUnfinished(repo, `${settings.command} done`);
-  const { branch, fileName } = currentTaskBranch(repo, options.taskId, settings.command);
-
+  const branch = memberBranch(me.id);
+  if (repo.branch !== branch) {
+    throw new LanesError(
+      `your work is shared from your own branch, ${branch}, and you're ${repo.branch === null ? 'not on any branch (git calls this a "detached HEAD")' : `on ${repo.branch}`}.`,
+      `${settings.command} start ${options.taskId ?? '<task>'}   (switches to it), then run done again`,
+    );
+  }
+  const { fileName, task, open } = await taskToFinish(repo, settings, me, options.taskId);
   const taskFile = `${TASKS_DIR}/${fileName}`;
   const archiveFile = `${ARCHIVE_DIR}/${fileName}`;
-  const files = workingTree(repo);
-  const open = await files.read(taskFile);
-  const archived = await files.read(archiveFile);
-  if (open === null && archived === null) {
-    throw new LanesError(
-      `${taskFile} isn't on this branch.`,
-      'run "git log --stat" to see where it went, or ask your leader',
-    );
-  }
-  const task = parseTask(open ?? archived ?? '', open !== null ? taskFile : archiveFile);
-  if (task.owner !== me.id) {
-    throw new LanesError(
-      `${task.id} belongs to ${task.owner ? displayName(team, task.owner) : 'nobody'}, not you.`,
-      `only its owner finishes it; to take it over, ask your leader: ${settings.command} assign ${task.id} ${me.id} --force`,
-    );
-  }
   await requireCleanTree(repo, task.id);
+  const answered = answerRequirements(task, options.answers ?? new Map(), settings.command);
+  // The team's latest work first, so what you share is checked together with it
+  // (and GitHub may have added its link to your branch since the last time you
+  // shared). A conflict, or being offline, is reported further on.
+  if ((await remoteUrl(repo, settings.remote)) !== null) {
+    await fetchEverything(repo, settings.remote);
+    await catchUp(repo, settings, me.id);
+  }
   // Read before anything changes, so a problem here leaves nothing half done.
   const waiting: DoneWaiting[] = tasksWaitingOn(await loadBoard(repo, settings), task.id).map(
     ({ entry, stillWaitsOn }) => ({
@@ -119,7 +129,7 @@ export async function finishTask(repo: Repo, options: DoneOptions): Promise<Done
   const repoPath = url === null ? null : githubRepoPath(url);
   const autoMerge = settings.merge === 'auto' && repoPath !== null;
   if (autoMerge) {
-    await requireQuickChecks(repo, settings, task, fileName);
+    await requireQuickChecks(repo, settings, me);
   }
 
   const warnings: string[] = [];
@@ -138,17 +148,13 @@ export async function finishTask(repo: Repo, options: DoneOptions): Promise<Done
       ].join('\n'),
     );
   }
-  let committed = false;
-  let finished = task;
-  if (open !== null) {
-    if (!(await hasWorkCommits(repo, settings))) {
-      warnings.push(
-        `this branch has no commits besides the claim. If you meant to include work, commit it and run done again.`,
-      );
-    }
-    finished = await markDone(repo, task, taskFile, archiveFile);
-    committed = true;
+  if (open && !(await hasWork(repo, settings))) {
+    warnings.push(
+      'there are no changes in here besides the task itself. If you meant to include work, commit it and run done again.',
+    );
   }
+  const committed = open || answered.body !== task.body;
+  const finished = committed ? await markDone(repo, answered, taskFile, archiveFile, open) : task;
 
   // Would the pull request conflict? Better to hear it here than on GitHub.
   const main = await compareWithMain(repo, settings);
@@ -158,13 +164,27 @@ export async function finishTask(repo: Repo, options: DoneOptions): Promise<Done
     pr = await openPullRequest(repo, settings, branch, finished);
   }
   const checksUrl = autoMerge ? `https://github.com/${repoPath}/actions` : null;
+  const waitMs = options.waitMs ?? 0;
+  const merged =
+    autoMerge && push.ok && waitMs > 0
+      ? await waitForMerge(repo, settings, archiveFile, waitMs)
+      : null;
+  let caughtUp: CatchUp | null = null;
+  if (merged === true && url !== null) {
+    await fetchEverything(repo, settings.remote);
+    await updateMain(repo, settings, url);
+    caughtUp = await catchUp(repo, settings, me.id);
+  }
   return {
     task: finished,
+    missing: requirementsOf(finished.body).filter(({ answer }) => answer?.met === false),
     branch,
     committed,
     push,
     pr,
     checksUrl,
+    merged,
+    caughtUp,
     main,
     settings,
     waiting,
@@ -173,13 +193,7 @@ export async function finishTask(repo: Repo, options: DoneOptions): Promise<Done
 }
 
 /** The checks GitHub runs before it merges (SPEC 18.7), against main as just downloaded. */
-async function requireQuickChecks(
-  repo: Repo,
-  settings: Settings,
-  task: Task,
-  fileName: string,
-): Promise<void> {
-  await fetchMain(repo, mainTarget(settings));
+async function requireQuickChecks(repo: Repo, settings: Settings, me: Member): Promise<void> {
   const main =
     (await resolveRef(repo, `refs/remotes/${settings.remote}/${settings.mainBranch}`)) ??
     (await resolveRef(repo, `refs/heads/${settings.mainBranch}`));
@@ -187,41 +201,128 @@ async function requireQuickChecks(
     return;
   }
   const team = await loadTeam(atCommit(repo, main));
-  const failed = (await quickChecks(repo, team, main, task, fileName)).find(
-    (check) => check.ok === false,
-  );
+  const failed = (await quickChecks(repo, team, main, me.id)).find((check) => check.ok === false);
   if (failed !== undefined) {
     throw new LanesError(failed.text, failed.fix ?? `fix it, commit, then run done again`);
   }
 }
 
-/** The task branch you're on, checked against the id you typed (if any). */
-function currentTaskBranch(
+/** The task `done` is about: the one you named, else your one task in progress. */
+async function taskToFinish(
   repo: Repo,
+  settings: Settings,
+  me: Member,
   typed: string | undefined,
-  command: string,
-): { branch: string; fileName: string } {
+): Promise<{ fileName: string; task: Task; open: boolean }> {
+  const { command } = settings;
   const wanted = typed === undefined ? null : (normalizeTaskId(typed) ?? typed);
-  const branch = repo.branch;
-  if (!isTaskBranch(branch)) {
+  const mine = (await readTasks(repo, TASKS_DIR)).filter(({ task }) => task.owner === me.id);
+  const started = mine.filter(({ task }) => task.status === 'in-progress');
+  if (wanted === null) {
+    const [first, second] = started;
+    if (first !== undefined && second === undefined) {
+      return { ...first, open: true };
+    }
+    if (first !== undefined) {
+      throw new LanesError(
+        `you're on more than one task: ${started.map(({ task }) => `${task.id} ${task.title}`).join(', ')}.`,
+        `say which one is finished: ${command} done ${first.task.id}`,
+      );
+    }
+  } else {
+    const found = started.find(({ task }) => task.id === wanted);
+    if (found !== undefined) {
+      return { ...found, open: true };
+    }
+  }
+  // Run again: to push once more, or to answer a requirement that was missing.
+  const board = await loadBoard(repo, settings);
+  const id =
+    wanted ??
+    board.tasks.filter(({ task, state }) => state === 'in-review' && task.owner === me.id).at(-1)
+      ?.task.id;
+  const archived = (await readTasks(repo, ARCHIVE_DIR)).find(({ task }) => task.id === id);
+  if (archived !== undefined && archived.task.owner === me.id) {
+    return { ...archived, open: false };
+  }
+  if (wanted === null) {
     throw new LanesError(
-      branch === null
-        ? `you're not on any branch (git calls this a "detached HEAD").`
-        : `you're not on a task branch (you're on ${branch}).`,
-      wanted
-        ? `${command} start ${wanted}   (switches to its branch), then run done again`
-        : `${command} start <task>   (switches to the task's branch), then run done again`,
+      "you haven't started a task, so there's nothing to share.",
+      `${command} start <task>, or ${command} start "<what you built>"`,
     );
   }
-  const id = taskIdFromName(branch);
-  if (wanted !== null && wanted !== id) {
-    throw new LanesError(
-      `you're on the branch for ${id}, not ${wanted}.`,
-      `${command} start ${wanted}   (switches to its branch), then run done again`,
-    );
+  const entry = board.tasks.find(({ task }) => task.id === wanted);
+  if (entry === undefined) {
+    throw new LanesError(`there's no task ${wanted}.`, `${command} status   (to see tasks)`);
   }
-  return { branch, fileName: `${branch.slice('lanes/'.length)}.md` };
+  const { task } = entry;
+  throw task.owner === me.id || task.owner === undefined
+    ? new LanesError(`you haven't started ${task.id} yet.`, `${command} start ${task.id}`)
+    : new LanesError(
+        `${task.id} belongs to ${displayName(await loadTeam(workingTree(repo)), task.owner)}, not you.`,
+        `only its owner finishes it; to take it over, ask your leader: ${command} assign ${task.id} ${me.id} --force`,
+      );
 }
+
+async function readTasks(repo: Repo, folder: string): Promise<{ fileName: string; task: Task }[]> {
+  const files = workingTree(repo);
+  const names = (await files.list(folder)).filter((name) => name.endsWith('.md')).sort();
+  return Promise.all(
+    names.map(async (fileName) => {
+      const file = `${folder}/${fileName}`;
+      return { fileName, task: parseTask((await files.read(file)) ?? '', file) };
+    }),
+  );
+}
+
+/**
+ * The task with its answers written in. "Done" isn't taken on trust: every
+ * requirement gets one, even if that's "missing", and the team sees it.
+ */
+function answerRequirements(task: Task, answers: Answers, command: string): Task {
+  const requirements = requirementsOf(task.body);
+  const unknown = [...answers.keys()].find((n) => requirements[n - 1] === undefined);
+  if (unknown !== undefined) {
+    throw new LanesError(
+      `${task.id} has no requirement ${unknown}: ${requirements.length === 0 ? 'it has none' : `it has 1 to ${requirements.length}`}.`,
+      `${command} done ${task.id}   (lists them)`,
+    );
+  }
+  const body = withAnswers(task.body, answers);
+  const open = requirementsOf(body).flatMap(({ text, answer }, i) =>
+    answer === null ? [`  ${i + 1}. ${text}`] : [],
+  );
+  if (open.length > 0) {
+    throw new LanesError(
+      [`say how ${task.id} ${task.title} meets each requirement:`, ...open].join('\n'),
+      `${command} done ${task.id} --met "1: <how>" --missing "2: <why>"   (one for each; missing ones are shared too, and the team sees them)`,
+    );
+  }
+  return { ...task, body };
+}
+
+/** Asks GitHub every few seconds whether the task is on main yet. */
+async function waitForMerge(
+  repo: Repo,
+  settings: Settings,
+  archiveFile: string,
+  waitMs: number,
+): Promise<boolean> {
+  const mine = await atCommit(repo, 'HEAD').read(archiveFile);
+  const until = Date.now() + waitMs;
+  while (Date.now() < until) {
+    await sleep(MERGE_POLL_MS);
+    await fetchMain(repo, mainTarget(settings));
+    const main = `refs/remotes/${settings.remote}/${settings.mainBranch}`;
+    if ((await atCommit(repo, main).read(archiveFile)) === mine) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** The check takes half a minute or more, so asking more often wouldn't help. */
+const MERGE_POLL_MS = 5_000;
 
 /** done needs everything committed: what's left out wouldn't be in the pull request. */
 async function requireCleanTree(repo: Repo, taskId: string): Promise<void> {
@@ -240,44 +341,29 @@ async function requireCleanTree(repo: Repo, taskId: string): Promise<void> {
   }
 }
 
-/** Are there commits on this branch besides "T-012: start"? */
-async function hasWorkCommits(repo: Repo, settings: Settings): Promise<boolean> {
-  const mains = await listRefs(repo, [
-    `refs/heads/${settings.mainBranch}`,
-    `refs/remotes/${settings.remote}/${settings.mainBranch}`,
-  ]);
-  const { stdout } = await git(repo.root, [
-    'log',
-    '--format=%s',
-    'HEAD',
-    '--not',
-    ...mains.map((ref) => ref.oid),
-  ]);
-  return stdout
-    .split('\n')
-    .some((subject) => subject.trim() !== '' && !CLAIM_SUBJECT.test(subject));
+/** Does your branch have anything for main besides task files? */
+async function hasWork(repo: Repo, settings: Settings): Promise<boolean> {
+  const { files } = await branchChanges(repo, settings);
+  return files.some((file) => !file.startsWith('.team/'));
 }
 
-/**
- * The exact subject start writes: "T-012: start", or "T-012: start (taking
- * over from riya)". Exact, so a work commit like "T-012: start screen" counts.
- */
-const CLAIM_SUBJECT = /^T-\d+: start( \(taking over from [^)]+\))?$/;
-
-/** Moves the task file to archive/ with status done, and commits just that. */
+/** Moves the task file to archive/ with status done and its answers, and commits just that. */
 async function markDone(
   repo: Repo,
   task: Task,
   taskFile: string,
   archiveFile: string,
+  open: boolean,
 ): Promise<Task> {
   const finished: Task = { ...task, status: 'done' };
   const archivePath = toDiskPath(repo.root, archiveFile);
   await mkdir(path.dirname(archivePath), { recursive: true });
   await writeFile(archivePath, serializeTask(finished));
-  await rm(toDiskPath(repo.root, taskFile));
-  // The tree was clean, so these two paths are the only changes.
-  await git(repo.root, ['add', '--all', '--', taskFile, archiveFile]);
+  if (open) {
+    await rm(toDiskPath(repo.root, taskFile));
+  }
+  // The tree was clean, so these are the only changes.
+  await git(repo.root, ['add', '--all', '--', ...(open ? [taskFile] : []), archiveFile]);
   await git(repo.root, ['commit', '--quiet', '-m', `${task.id}: done`]);
   return finished;
 }

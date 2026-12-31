@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+Step 4 of the simpler stayonlane.
+
+- **Say "share it".** Your AI answers each requirement of the task, honestly. What's missing shows on everyone's board.
+- **One branch per person,** `lanes/<you>`, for everything you build. No more branch per task.
+- **One clean commit per share** on main, in your name. It used to be 3 or more.
+- **Sharing waits for the merge and updates your copy,** so your next task starts from the newest version. `start` and `sync` bring in the team's latest work too.
+- **Removed:** `prototype`, `site` and `update`.
+- **Updating a team that's already building?** Finish and merge started tasks first. Otherwise, run `start <task>` with the new version and then `git merge` the old `lanes/T-...` branch: `status` tells you which.
+
 ## 0.3.0-beta.3
 
 Step 3 of the simpler stayonlane. Try it with `npx stayonlane@beta init`. A plain install still gets 0.2.0.

@@ -1,7 +1,6 @@
 // Lanes are defined by path globs like "src/auth/**" (docs/SPEC.md section 9).
 
 import path from 'node:path';
-import { prototypeLane, prototypeOf } from './prototypes.js';
 import type { Lane, Team } from './team.js';
 
 /** The part of a glob before any wildcard: "src/auth/**" -> "src/auth/". */
@@ -50,16 +49,8 @@ export function notOwnerWarning(lane: Lane, memberId: string, file: string): str
   );
 }
 
-/**
- * Every lane whose globs match a repo path (POSIX, relative to the root).
- * A teammate's prototype folder, prototypes/<round>/<member>/, is a lane of
- * its own that only they own (docs/SPEC.md section 16), whatever team.yml says.
- */
+/** Every lane whose globs match a repo path (POSIX, relative to the root). */
 export function lanesForPath(team: Team, file: string): Lane[] {
-  const prototype = prototypeOf(file);
-  if (prototype !== null && team.members.some((member) => member.id === prototype.member)) {
-    return [prototypeLane(prototype.slug, prototype.member)];
-  }
   return team.config.lanes.filter((lane) =>
     lane.paths.some((glob) => path.posix.matchesGlob(file, glob)),
   );

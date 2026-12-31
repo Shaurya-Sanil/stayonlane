@@ -184,7 +184,7 @@ describe('report', () => {
 
 describe('report --hand-in', () => {
   it('dates each task from its start and done commits', async () => {
-    const { report } = await loadSnapshot(await openRepo(world.leader), 'site');
+    const { report } = await loadSnapshot(await openRepo(world.leader), 'report');
     expect(report?.taskDates.map((dates) => dates.id)).toEqual(['T-001', 'T-002']);
     for (const dates of report?.taskDates ?? []) {
       expect(dates.startedAt).not.toBeNull();
@@ -207,7 +207,7 @@ describe('report --hand-in', () => {
       /- T-001 Login page \(finished \d+ \w{3} \d{4}, waiting to merge\): Email and password login\./,
     );
     expect(stdout).toContain('counts show activity, not effort or quality.');
-    // The site's snapshot: no emails, even the unknown one.
+    // The report's snapshot: no emails, even the unknown one.
     expect(stdout).not.toContain('@');
   });
 

@@ -70,7 +70,7 @@ describe('snapshot', () => {
       project: 'Demo',
       mode: 'local',
       me: { id: 'riya', name: 'Riya', role: 'member' },
-      branch: 'lanes/T-001-login-page',
+      branch: 'lanes/riya',
       lanes: [{ id: 'auth', owners: ['riya'], paths: ['src/auth/**'], notes: null }],
       command: 'npx stayonlane',
     });
@@ -81,10 +81,10 @@ describe('snapshot', () => {
         lane: 'auth',
         owner: 'riya',
         state: 'in-progress',
-        branch: 'lanes/T-001-login-page',
+        branch: 'lanes/riya',
         file: '.team/tasks/T-001-login-page.md',
         goal: 'A form.',
-        acceptance: ['TODO: how we know it works'],
+        requirements: [],
         dependsOn: [],
         contracts: [],
         // Riya's branch got its claim commit moments ago.
@@ -141,11 +141,11 @@ describe('snapshot', () => {
     expect(JSON.stringify(snapshot)).not.toContain('@example.com');
   });
 
-  it('has no "you" on the public site', async () => {
-    const snapshot = await loadSnapshot(await openRepo(world.riya), 'site');
+  it('has no "you" in the report', async () => {
+    const snapshot = await loadSnapshot(await openRepo(world.riya), 'report');
 
     expect(snapshot).toMatchObject({
-      mode: 'site',
+      mode: 'report',
       me: null,
       brief: null,
       branch: null,
@@ -154,7 +154,7 @@ describe('snapshot', () => {
     expect(snapshot.tasks.map((task) => task.state)).toEqual(['in-progress', 'todo']);
   });
 
-  it('reads the inbox from main, and keeps unknown emails off the site', async () => {
+  it('reads the inbox from main, and keeps unknown emails out of the report', async () => {
     // Riya is on her task branch; her idea goes to main.
     await cli(world.riya, 'propose', 'Dark mode', '--details', 'Follow the system setting.');
     // A commit from an email that isn't on the team, pushed to her branch.
@@ -192,7 +192,7 @@ describe('snapshot', () => {
     // The leader needs to see who that is, so they can add them.
     expect(local.report?.unknownAuthors).toEqual([{ email: 'stranger@example.org', commits: 1 }]);
 
-    const site = await loadSnapshot(await openRepo(world.riya), 'site');
+    const site = await loadSnapshot(await openRepo(world.riya), 'report');
     expect(site.inbox[0]).toMatchObject({
       id: 'riya-dark-mode',
       canAccept: false,

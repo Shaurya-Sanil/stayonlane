@@ -7,6 +7,7 @@
 //
 // The AI hooks load this file after every edit: keep its imports small.
 
+import { branchMember } from './branches.js';
 import { WITHOUT_LOCKS, git } from './git.js';
 import { clashKey, type News } from './news.js';
 
@@ -21,7 +22,10 @@ export async function possibleClashes(folder: string, news: News): Promise<strin
     return [];
   }
   const { branch, files } = await uncommittedFiles(folder);
-  const yourTask = /^lanes\/(T-\d{3,})-/.exec(branch)?.[1];
+  const me = branchMember(branch);
+  const yourTask = news.seen?.tasks.find(
+    ({ owner, state }) => me !== null && owner === me && state === 'in-progress',
+  )?.id;
   if (yourTask === undefined) {
     return [];
   }
