@@ -295,6 +295,7 @@ function describeProgress(team: Team, me: Member | null, board: Board, seen: See
       task.owner === undefined ||
       task.owner === me?.id ||
       before.lastCommit === commitKey(lastCommitAt, lastCommitSubject) ||
+      subject === '' ||
       BOOKKEEPING.test(subject)
     ) {
       continue;

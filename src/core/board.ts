@@ -1,13 +1,14 @@
 // The board: every task's live state (docs/SPEC.md section 5.3).
 //
-// A task's file on main is the plan. Progress happens on task branches:
-// `start` commits "in-progress" there, and `done` moves the file to archive/
-// there. So a task's live state is main's copy, overlaid with its branch's
-// copy. Reading it needs no network: we use the branches git has already
-// fetched, and report how old that fetch is.
+// A task's file on main is the plan. Progress happens on each person's own
+// branch (lanes/<id>): `start` commits "in-progress" there, and `done` moves
+// the file to archive/ there. So a task's live state is main's copy, overlaid
+// with the copy on the branch of whoever has it. Reading it needs no network:
+// we use the branches git has already fetched, and report how old that fetch is.
 
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
+import { branchMember, memberBranch, oldBranchTask } from './branches.js';
 import { LanesError } from './errors.js';
 import { git, readBlobs } from './git.js';
 import { ARCHIVE_DIR, TASKS_DIR } from './paths.js';
@@ -15,7 +16,7 @@ import { listRefs, type RefInfo, type Repo } from './repo.js';
 import { newerMain } from './team-commit.js';
 import type { Settings } from './team.js';
 import type { TaskState } from './snapshot-types.js';
-import { parseTask, taskBranch, taskIdFromName, taskNumber, type Task } from './tasks.js';
+import { parseTask, taskNumber, type Task } from './tasks.js';
 
 // Defined in snapshot-types.ts, so the web UI can use it too.
 export type { TaskState } from './snapshot-types.js';
@@ -26,13 +27,13 @@ export interface BoardTask {
   state: TaskState;
   /** File name, e.g. "T-012-login-page.md". */
   fileName: string;
-  /** The task branch, if one exists here or on the remote. */
+  /** The branch of the person who has it, once they started it. */
   branch: string | null;
   /** Main's copy (the plan), or null if main doesn't have it. */
   onMain: Task | null;
-  /** The newest commit on the task branch (here or on the remote); null without a branch. */
+  /** The newest commit on that branch (here or on the remote); null without a branch. */
   lastCommitAt: Date | null;
-  /** That commit's message, first line; null without a branch. */
+  /** That commit's message, first line; null without a branch, or when it's about another task. */
   lastCommitSubject: string | null;
 }
 
@@ -46,7 +47,7 @@ export interface Board {
   warnings: string[];
 }
 
-/** A task branch's tip, here (local) or on the remote. */
+/** The tip of someone's branch, here (local) or on the remote. */
 interface BranchCopy {
   oid: string;
   local: boolean;
@@ -54,16 +55,13 @@ interface BranchCopy {
   subject: string;
 }
 
-/** Branches made by team changes on a protected main, not by tasks. */
-const TEAM_BRANCH_PREFIX = 'lanes/team-';
-
 export async function loadBoard(repo: Repo, settings: Settings): Promise<Board> {
   const { remote, mainBranch } = settings;
   const localMain = `refs/heads/${mainBranch}`;
   const remoteMain = `refs/remotes/${remote}/${mainBranch}`;
   const remoteLanes = `refs/remotes/${remote}/lanes/`;
-  // Three git processes side by side: one lists main (both copies) and every
-  // task branch; the other two list the task files on each copy of main. We
+  // Three git processes side by side: one lists main (both copies) and
+  // everyone's branch; the other two list the task files on each copy of main. We
   // don't know yet which main is newer, but waiting to find out would cost
   // another round of git (~40 ms on Windows).
   const [refs, localFiles, remoteFiles] = await Promise.all([
@@ -75,13 +73,16 @@ export async function loadBoard(repo: Repo, settings: Settings): Promise<Board> 
 
   const oidOf = (name: string) => refs.find((ref) => ref.name === name)?.oid ?? null;
   const mainRev = await pickMain(repo, settings, oidOf(localMain), oidOf(remoteMain), warnings);
-  const branches = taskBranches(refs, remote);
+  const branches = memberBranches(refs, remote);
   const mainFiles = mainRev === oidOf(localMain) ? localFiles : remoteFiles;
 
   // Every file we need, read in one git process.
   const specs = mainFiles.map((file) => `${mainRev}:${file}`);
-  for (const [fileName, copies] of branches) {
-    for (const copy of copies) {
+  const openFiles = mainFiles
+    .filter((file) => !isArchived(file))
+    .map((file) => path.posix.basename(file));
+  for (const copy of [...branches.values()].flat()) {
+    for (const fileName of openFiles) {
       specs.push(`${copy.oid}:${TASKS_DIR}/${fileName}`, `${copy.oid}:${ARCHIVE_DIR}/${fileName}`);
     }
   }
@@ -109,30 +110,25 @@ export async function loadBoard(repo: Repo, settings: Settings): Promise<Board> 
     });
   }
 
-  for (const [fileName, copies] of branches) {
-    const planned = tasks.get(fileName);
-    if (planned?.state === 'done') {
-      continue; // Merged: the branch is just left over.
+  for (const [fileName, planned] of tasks) {
+    if (planned.state === 'done') {
+      continue; // Merged: what branches say about it is old.
     }
-    const live = copies
-      .map((copy) => readBranchCopy(blobs, copy, fileName))
-      .filter((copy) => copy !== null);
-    const winner = live[0];
-    if (winner === undefined) {
-      continue; // A branch without its task file: nothing to show.
+    const claim = claimOf(blobs, branches, fileName, planned.task, remote, warnings);
+    if (claim === null) {
+      continue;
     }
-    warnAboutOwners(live, planned?.onMain ?? null, remote, warnings);
-    const latest = newestCopy(copies);
+    const latest = newestCopy(claim.copies);
     tasks.set(fileName, {
-      task: winner.task,
-      state: winner.archived || winner.task.status === 'done' ? 'in-review' : winner.task.status,
-      fileName,
-      branch: taskBranch(fileName),
-      onMain: planned?.onMain ?? null,
+      ...planned,
+      task: claim.live.task,
+      state: claim.live.archived ? 'in-review' : 'in-progress',
+      branch: memberBranch(claim.member),
       lastCommitAt: latest?.committedAt ?? null,
-      lastCommitSubject: latest?.subject ?? null,
+      lastCommitSubject: aboutTask(latest?.subject ?? null, planned.task.id),
     });
   }
+  warnAboutOldBranches(refs, tasks, warnings);
 
   return {
     tasks: [...tasks.values()].sort(
@@ -180,33 +176,107 @@ function newestCopy(copies: BranchCopy[]): BranchCopy | null {
   return latest?.copy ?? null;
 }
 
-/** Task branches by task file name, local copy first (it's the newest you have). */
-function taskBranches(refs: RefInfo[], remote: string): Map<string, BranchCopy[]> {
-  const remotePrefix = `refs/remotes/${remote}/`;
+/** Everyone's branch by member id, local copy first (it's the newest you have). */
+function memberBranches(refs: RefInfo[], remote: string): Map<string, BranchCopy[]> {
   const branches = new Map<string, BranchCopy[]>();
   for (const ref of refs) {
-    // "refs/heads/lanes/T-012-x" or "refs/remotes/origin/lanes/T-012-x" -> "lanes/T-012-x"
-    let branch: string;
-    let local: boolean;
-    if (ref.name.startsWith('refs/heads/lanes/')) {
-      branch = ref.name.slice('refs/heads/'.length);
-      local = true;
-    } else if (ref.name.startsWith(`${remotePrefix}lanes/`)) {
-      branch = ref.name.slice(remotePrefix.length);
-      local = false;
-    } else {
-      continue; // main
+    // "refs/heads/lanes/riya" or "refs/remotes/origin/lanes/riya" -> "riya"
+    const local = ref.name.startsWith('refs/heads/');
+    const member = branchMember(
+      ref.name.replace(local ? 'refs/heads/' : `refs/remotes/${remote}/`, ''),
+    );
+    if (member === null) {
+      continue; // main, or a branch from before everyone had their own.
     }
-    if (branch.startsWith(TEAM_BRANCH_PREFIX) || taskIdFromName(branch) === null) {
-      continue;
-    }
-    const fileName = `${branch.slice('lanes/'.length)}.md`;
-    const copies = branches.get(fileName) ?? [];
+    const copies = branches.get(member) ?? [];
     copies.push({ oid: ref.oid, local, committedAt: ref.committedAt, subject: ref.subject });
     copies.sort((a, b) => Number(b.local) - Number(a.local));
-    branches.set(fileName, copies);
+    branches.set(member, copies);
   }
   return branches;
+}
+
+interface Claim {
+  member: string;
+  copies: BranchCopy[];
+  live: LiveCopy;
+}
+
+/**
+ * Who is on this task, from their own branch. A branch also carries copies of
+ * everyone else's task files, so only what it says about its own person counts.
+ */
+function claimOf(
+  blobs: Map<string, string | null>,
+  branches: Map<string, BranchCopy[]>,
+  fileName: string,
+  onMain: Task,
+  remote: string,
+  warnings: string[],
+): Claim | null {
+  const claims: Claim[] = [];
+  for (const [member, copies] of branches) {
+    const live = copies
+      .map((copy) => readBranchCopy(blobs, copy, fileName))
+      .find(
+        (copy) =>
+          copy !== null &&
+          copy.task.owner === member &&
+          (copy.archived || copy.task.status === 'in-progress'),
+      );
+    if (live) {
+      claims.push({ member, copies, live });
+    }
+  }
+  // Two claims: a leader gave it to someone else, or two people started it at once.
+  const given = claims.find(({ member }) => member === onMain.owner);
+  const claim = given ?? claims[0];
+  if (claim === undefined) {
+    return null;
+  }
+  if (claims.length > 1 && given === undefined) {
+    warnings.push(
+      `${onMain.id}: ${claims.map(({ member }) => member).join(' and ')} both started it. Agree who does it.`,
+    );
+  }
+  if (onMain.owner !== undefined && onMain.owner !== claim.member) {
+    warnings.push(
+      `${onMain.id} is assigned to ${onMain.owner} on main, but ${claim.member} is working on it.`,
+    );
+  }
+  return claim;
+}
+
+/** A branch's newest message says what's going on with this task, unless it names another one. */
+function aboutTask(subject: string | null, taskId: string): string | null {
+  const other = /^(T-\d{3,})\b/.exec(subject ?? '')?.[1];
+  return subject === null ||
+    subject.startsWith('Bring in ') ||
+    (other !== undefined && other !== taskId)
+    ? null
+    : subject;
+}
+
+/** Before 0.3.0 a task had its own branch. Unfinished work there would look like it's gone. */
+function warnAboutOldBranches(
+  refs: RefInfo[],
+  tasks: Map<string, BoardTask>,
+  warnings: string[],
+): void {
+  const open = [...tasks.values()].filter(
+    ({ state, branch }) => state !== 'done' && branch === null,
+  );
+  for (const { task } of open) {
+    const ref = refs.find(
+      ({ name }) => oldBranchTask(name.replace(/^refs\/(heads|remotes\/[^/]+)\//, '')) === task.id,
+    );
+    if (ref !== undefined) {
+      const branch = ref.name.replace(/^refs\/(heads|remotes)\//, '');
+      warnings.push(
+        `${task.id} has work on ${branch}, from an older stayonlane. Fix: start ${task.id}, then: git merge ${branch}`,
+      );
+    }
+  }
 }
 
 /** Paths of every task file in tasks/ and archive/ on a branch; empty if it doesn't exist. */
@@ -243,34 +313,6 @@ function readBranchCopy(
     }
   }
   return null;
-}
-
-/** Two people working on one task is worth a warning; the board can't decide who's right. */
-function warnAboutOwners(
-  live: LiveCopy[],
-  onMain: Task | null,
-  remote: string,
-  warnings: string[],
-): void {
-  const [first, second] = live;
-  if (first === undefined) {
-    return;
-  }
-  const id = first.task.id;
-  if (second !== undefined && first.task.owner !== second.task.owner) {
-    warnings.push(
-      `${id}: your branch says ${first.task.owner ?? 'nobody'} is on it, but ${remote}'s says ${second.task.owner ?? 'nobody'}.`,
-    );
-  }
-  if (
-    onMain?.owner !== undefined &&
-    first.task.owner !== undefined &&
-    onMain.owner !== first.task.owner
-  ) {
-    warnings.push(
-      `${id} is assigned to ${onMain.owner} on main, but ${first.task.owner} is working on it.`,
-    );
-  }
 }
 
 /**

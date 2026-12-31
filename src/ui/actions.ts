@@ -6,6 +6,7 @@
 import { LanesError } from '../core/errors.js';
 import { describeMainCheck } from '../core/git-help.js';
 import { describeAccepted, describeAsked } from '../core/inbox.js';
+import { describeCatchUp, type CatchUp } from '../core/ops/catch-up.js';
 import { finishTask, type DoneResult } from '../core/ops/done.js';
 import { AI_HOOKS_APPROVE, describeAiHooks, installAiHooks } from '../core/ops/ai-hooks.js';
 import { hookLine, installHook } from '../core/ops/hooks.js';
@@ -24,8 +25,9 @@ import { addLane, addMember, assignTask, newTask, type LeaderResult } from '../c
 import { startOwn, startTask, type StartResult } from '../core/ops/start.js';
 import { syncRepo, type SyncResult } from '../core/ops/sync.js';
 import { workingTree, type Repo } from '../core/repo.js';
+import type { Answers } from '../core/requirements.js';
 import type { TeamChangeOutcome } from '../core/team-commit.js';
-import { displayName, loadTeam } from '../core/team.js';
+import { displayName, loadTeam, type Settings } from '../core/team.js';
 import type { ActionNote, ActionResult } from './api-types.js';
 
 /** Which action a POST asks for, read from its path. */
@@ -149,7 +151,14 @@ export async function runAction(
     case 'start-own':
       return describeStart(await startOwn(repo, input.text('what'), input.optionalText('lane')));
     case 'done':
-      return describeDone(await finishTask(repo, { taskId: action.taskId, openPr: true }));
+      // No waiting for GitHub here: the page shows the merge by itself, a moment later.
+      return describeDone(
+        await finishTask(repo, {
+          taskId: action.taskId,
+          openPr: true,
+          answers: input.answers('answers'),
+        }),
+      );
     case 'sync':
       return describeSync(await syncRepo(repo));
     case 'inbox-add': {
@@ -395,6 +404,30 @@ class Input {
     return value.trim() === '' ? undefined : value.trim();
   }
 
+  /** How each requirement was met, in order, as `done` wants them. */
+  answers(name: string): Answers {
+    const value = this.fields[name] ?? [];
+    if (!Array.isArray(value)) {
+      throw unreadable(`"${name}" should be a list`);
+    }
+    return new Map(
+      value.map((given: unknown, i) => {
+        const { met, text } = (given ?? {}) as { met?: unknown; text?: unknown };
+        if (typeof met !== 'boolean' || typeof text !== 'string') {
+          throw unreadable(`"${name}" should say for each requirement if it's met`);
+        }
+        const words = text.trim().replace(/\s+/g, ' ');
+        if (!met && words === '') {
+          throw new LanesError(
+            `requirement ${i + 1} isn't ticked, and it doesn't say why.`,
+            "write what's missing, then try again",
+          );
+        }
+        return [i + 1, { met, text: words || 'checked by hand' }];
+      }),
+    );
+  }
+
   list(name: string): string[] {
     const value = this.fields[name];
     if (value === undefined || value === null) {
@@ -491,6 +524,7 @@ function describeStart(start: StartResult): ActionResult {
   if (start.carriedChanges) {
     described.details.push(`Your uncommitted changes came along to ${branch}.`);
   }
+  addCatchUp(described, start.caughtUp, settings);
   if (start.push?.ok) {
     described.details.push(`Your teammates can see your claim (pushed ${branch}).`);
   } else if (start.push) {
@@ -504,7 +538,7 @@ function describeStart(start: StartResult): ActionResult {
     );
   }
   described.details.push(
-    `Commit your work as "${task.id}: <what you did>". When it's finished, press Done.`,
+    `Commit your work as "${task.id}: <what you did>". When it's finished, press Share it.`,
   );
   described.warnings.push(...start.warnings.map((warning) => note(warning)));
   return described;
@@ -514,8 +548,8 @@ function describeDone(done: DoneResult): ActionResult {
   const { task, branch, settings, pr } = done;
   const described = result(
     done.committed
-      ? `Marked ${task.id} ${task.title} as done (moved to .team/archive/).`
-      : `${task.id} ${task.title} was already marked done on this branch.`,
+      ? `Marked ${task.id} ${task.title} as done.`
+      : `${task.id} ${task.title} was already marked done.`,
   );
   if (done.push.ok) {
     described.details.push(`Pushed ${branch}.`);
@@ -523,9 +557,15 @@ function describeDone(done: DoneResult): ActionResult {
     described.warnings.push(
       note(
         `couldn't push ${branch}: ${done.push.reason}.`,
-        `git push -u ${settings.remote} ${branch}, then press Done again`,
+        `git push -u ${settings.remote} ${branch}, then press Share it again`,
       ),
     );
+  }
+  if (done.checksUrl !== null && done.push.ok) {
+    described.details.push(
+      "GitHub checks it now and puts it on main by itself, in a minute or two. You'll see it here.",
+    );
+    described.link = { url: done.checksUrl, label: 'See the check' };
   }
   switch (pr.kind) {
     case 'created':
@@ -549,7 +589,7 @@ function describeDone(done: DoneResult): ActionResult {
     described.details.push(`When it's merged, ${task.id} counts as done for everyone.`);
   }
   described.warnings.push(...done.warnings.map((warning) => note(warning)));
-  const conflict = done.main && describeMainCheck(done.main, 'press Done again').warning;
+  const conflict = done.main && describeMainCheck(done.main, 'press Share it again').warning;
   if (conflict) {
     described.warnings.push(note(conflict.message, conflict.fix));
   }
@@ -603,24 +643,21 @@ function describeSync(sync: SyncResult): ActionResult {
   described.details.push(
     ...(sync.changes.length > 0 ? sync.changes : ['Nothing new from your team.']),
   );
-  if (sync.taskHints.length > 0) {
-    described.warnings.push(
-      note(
-        sync.taskHints.join(' '),
-        `git merge ${settings.remote}/${branch}   (brings main into your branch; a merge, nothing rewritten)`,
-      ),
-    );
-  }
   if (sync.yourBranch !== null) {
-    const check = describeMainCheck(sync.yourBranch);
-    if (check.note !== null) {
-      described.details.push(check.note);
-    }
-    if (check.warning !== null) {
-      described.warnings.push(note(check.warning.message, check.warning.fix));
-    }
+    addCatchUp(described, sync.yourBranch, settings);
   }
   return described;
+}
+
+/** What your branch got from the team, or why it couldn't. */
+function addCatchUp(described: ActionResult, caughtUp: CatchUp, settings: Settings): void {
+  const { note: line, warning } = describeCatchUp(caughtUp, settings);
+  if (line !== null) {
+    described.details.push(line);
+  }
+  if (warning !== null) {
+    described.warnings.push(note(warning.message, warning.fix));
+  }
 }
 
 /** Core's messages start lowercase, because the CLI prints them after "Error: ". */

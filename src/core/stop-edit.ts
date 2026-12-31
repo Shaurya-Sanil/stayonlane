@@ -8,18 +8,19 @@
 
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
+import { branchMember } from './branches.js';
 import { laneViolations, type LaneViolation } from './commit-check.js';
 import { gitEmail } from './identity.js';
 import { TASKS_DIR, TEAM_FILE } from './paths.js';
 import { workingTree, type Repo } from './repo.js';
 import { readState } from './state.js';
-import { parseTask, taskIdFromName } from './tasks.js';
+import { parseTask } from './tasks.js';
 import { displayName, findMember, loadTeam, type Lane, type Member, type Team } from './team.js';
 
 /** Lanes you may edit although they aren't yours. */
 export interface Exceptions {
-  /** The lane of the task you're on: a leader gave you work there. */
-  taskLane: string | null;
+  /** The lanes of the tasks you're on: a leader gave you work there. */
+  taskLanes: string[];
   /** Lanes whose owner agreed (`hooks allow`), as far as that still counts. */
   allowed: string[];
 }
@@ -29,13 +30,13 @@ export function firstStop(
   team: Team,
   me: Member,
   files: string[],
-  { taskLane, allowed }: Exceptions,
+  { taskLanes, allowed }: Exceptions,
 ): LaneViolation | null {
   const hasJoined = (id: string) => (findMember(team, id)?.emails.length ?? 0) > 0;
   return (
     laneViolations(team, me.id, files).find(
       ({ lane }) =>
-        lane.id !== taskLane &&
+        !taskLanes.includes(lane.id) &&
         !allowed.includes(lane.id) &&
         // Nobody to run into yet: a leader's AI builds the skeleton in every part.
         lane.owners.some(hasJoined),
@@ -63,7 +64,7 @@ export async function stopEdit(repo: Repo, absoluteFiles: string[]): Promise<str
   }
   const now = Date.now();
   const stop = firstStop(team, me, files, {
-    taskLane: await laneOfCurrentTask(repo, me),
+    taskLanes: await lanesOfCurrentTasks(repo, me),
     allowed: Object.entries(state.allowed)
       .filter(([, until]) => Date.parse(until) > now)
       .map(([lane]) => lane),
@@ -89,19 +90,18 @@ export function ownerNames(team: Team, lane: Lane): string {
   return lane.owners.map((id) => displayName(team, id)).join(' and ');
 }
 
-/** The lane of the task whose branch you're on, if it's your task. */
-async function laneOfCurrentTask(repo: Repo, me: Member): Promise<string | null> {
-  const name = /^lanes\/(.+)$/.exec(repo.branch ?? '')?.[1];
-  if (name === undefined || taskIdFromName(name) === null) {
-    return null;
+/** The lanes of the tasks you're working on: a leader may have given you one elsewhere. */
+async function lanesOfCurrentTasks(repo: Repo, me: Member): Promise<string[]> {
+  if (branchMember(repo.branch) !== me.id) {
+    return [];
   }
-  const file = `${TASKS_DIR}/${name}.md`;
-  const text = await workingTree(repo).read(file);
-  if (text === null) {
-    return null;
-  }
-  const task = parseTask(text, file);
-  return task.owner === me.id ? task.lane : null;
+  const source = workingTree(repo);
+  const files = (await source.list(TASKS_DIR)).filter((name) => name.endsWith('.md'));
+  const texts = await Promise.all(files.map((name) => source.read(`${TASKS_DIR}/${name}`)));
+  return texts
+    .map((text, i) => parseTask(text ?? '', files[i] ?? ''))
+    .filter((task) => task.owner === me.id && task.status === 'in-progress')
+    .map((task) => task.lane);
 }
 
 /** "E:\\app\\src\\Menu.tsx" -> "src/Menu.tsx", or null for a file outside the project. */

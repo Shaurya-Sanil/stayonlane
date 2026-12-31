@@ -1,6 +1,5 @@
 // The less common paths through `sync`: sharing team changes made offline,
-// telling you when main gets something your task depends on, and being
-// offline. (The everyday path is covered by the team simulation.)
+// bringing teammates' work into your branch, and being offline. (The everyday path is covered by the team simulation.)
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { gitIn, runCli, writeRepoFile } from './helpers/sandbox.js';
@@ -95,7 +94,7 @@ describe('sync', () => {
     expect((await cli(world.leader, 'sync')).stdout).toContain('Your main is up to date.');
   });
 
-  it('tells you when main gets something your task depends on', async () => {
+  it("brings a teammate's merged work into your branch", async () => {
     await cli(world.arjun, 'start', 'T-002');
     const started = await cli(world.riya, 'start', 'T-001');
     expect(started.stderr).toBe('');
@@ -105,23 +104,18 @@ describe('sync', () => {
     await cli(world.riya, 'done');
 
     await gitIn(world.leader, 'fetch', '-q');
-    await gitIn(
-      world.leader,
-      'merge',
-      '--no-ff',
-      '-q',
-      '-m',
-      'Merge T-001',
-      'origin/lanes/T-001-signup-api',
-    );
+    await gitIn(world.leader, 'merge', '--no-ff', '-q', '-m', 'Merge T-001', 'origin/lanes/riya');
     await gitIn(world.leader, 'push', '-q', 'origin', 'main');
 
-    // Arjun is on his task branch: sync moves his main, not his branch, and says why it matters.
+    // Arjun is on his own branch, building: her work comes in under his.
+    await writeRepoFile(world.arjun, 'ui/half-done.ts', 'export {};\n');
     const sync = await cli(world.arjun, 'sync');
     expect(sync.stdout).toContain('T-001 Signup API is done');
-    expect(sync.stderr).toContain('T-001 Signup API is done on main, and T-002 depends on it.');
-    expect(sync.stderr).toContain('Fix: git merge origin/main');
-    expect(await gitIn(world.arjun, 'branch', '--show-current')).toBe('lanes/T-002-signup-page');
+    expect(sync.stdout).toMatch(/Your copy has the team's latest work now \(\d+ new commits?\)\./);
+    expect(sync.stderr).toBe('');
+    expect(await gitIn(world.arjun, 'branch', '--show-current')).toBe('lanes/arjun');
+    expect(await gitIn(world.arjun, 'show', 'HEAD:api/signup.ts')).toBe('export {};');
+    expect(await gitIn(world.arjun, 'status', '--porcelain')).toBe('?? ui/');
     expect(await gitIn(world.arjun, 'rev-parse', 'main')).toBe(
       await gitIn(world.remote, 'rev-parse', 'main'),
     );

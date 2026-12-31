@@ -62,7 +62,7 @@ export function taskFileName(id: string, title: string): string {
   return `${id}-${slugify(title)}.md`;
 }
 
-/** "T-012-login-page.md" or a branch "lanes/T-012-login-page" -> "T-012" */
+/** "T-012-login-page.md" or an old branch "lanes/T-012-login-page" -> "T-012" */
 export function taskIdFromName(name: string): string | null {
   const match = /(?:^|\/)(T-\d{3,})(?:-|\.md$|$)/.exec(name);
   return match ? (match[1] ?? null) : null;
@@ -70,11 +70,6 @@ export function taskIdFromName(name: string): string | null {
 
 export function taskPath(fileName: string, archived = false): string {
   return `${archived ? ARCHIVE_DIR : TASKS_DIR}/${fileName}`;
-}
-
-/** The git branch for a task file: "T-012-login-page.md" -> "lanes/T-012-login-page". */
-export function taskBranch(fileName: string): string {
-  return `lanes/${fileName.replace(/\.md$/, '')}`;
 }
 
 export function parseTask(text: string, file: string): Task {

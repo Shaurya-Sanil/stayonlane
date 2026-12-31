@@ -22,7 +22,6 @@ import { loadView } from './ops/view.js';
 import { RULES_FILE, TASKS_DIR, TEAM_FILE } from './paths.js';
 import { workingTree, type Repo } from './repo.js';
 import { displayName, type Team } from './team.js';
-import { taskIdFromName } from './tasks.js';
 import { fillTemplate } from './templates.js';
 import { estimateTokens, splitSections } from './text.js';
 import path from 'node:path';
@@ -132,7 +131,7 @@ export async function checkTeam(repo: Repo): Promise<CheckResult> {
       if (unnoted.length > 0) {
         result.warnings.push({
           message: `your branch changes shared files with no "shared: <file>" note in its commits: ${unnoted.join(', ')}.`,
-          fix: `mention it in your next commit, e.g.: git commit --allow-empty -m "${taskIdFromName(repo.branch) ?? 'T-000'}: shared: ${unnoted[0] ?? ''}"`,
+          fix: `mention it in your next commit, e.g.: git commit --allow-empty -m "<task>: shared: ${unnoted[0] ?? ''}"`,
         });
       }
     }

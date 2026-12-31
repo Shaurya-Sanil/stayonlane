@@ -10,12 +10,12 @@
 
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { branchMember } from './branches.js';
 import { git } from './git.js';
 import { lanesForPath } from './lanes.js';
 import { RULES_FILE, TEAM_FILE } from './paths.js';
 import { listRefs, workingTree, type Repo } from './repo.js';
 import { displayName, loadTeam, type Lane, type Member, type Settings, type Team } from './team.js';
-import { taskIdFromName } from './tasks.js';
 
 /** The exit code `check --commit` uses to refuse a commit (docs/SPEC.md section 7). */
 export const COMMIT_BLOCKED_EXIT = 3;
@@ -188,11 +188,11 @@ export async function checkCommit(root: string, messageFile: string): Promise<Co
     });
   }
 
-  const taskId = taskIdFromName(head.trim().replace(/^ref: refs\/heads\/lanes\//, ''));
-  if (taskId !== null && head.includes('refs/heads/lanes/') && !text.startsWith(`${taskId}:`)) {
+  const onOwnBranch = branchMember(head.trim().replace(/^ref: refs\/heads\//, '')) === me.id;
+  if (onOwnBranch && !/^T-\d{3,}:/.test(text)) {
     result.warnings.push({
-      message: `the commit message doesn't start with the task id ${taskId}.`,
-      fix: `start it like: ${taskId}: <what you did>`,
+      message: "the commit message doesn't start with a task id.",
+      fix: `start it with the task you're on, like: T-012: <what you did>`,
     });
   }
 
@@ -244,8 +244,8 @@ async function exists(file: string): Promise<boolean> {
 }
 
 /**
- * What your branch changed since it left main: committed files and their
- * messages (one git log), plus anything not committed yet.
+ * What your branch changed that main doesn't have: committed files and their
+ * messages, plus anything not committed yet.
  */
 export async function branchChanges(
   repo: Repo,
@@ -255,31 +255,27 @@ export async function branchChanges(
     `refs/heads/${settings.mainBranch}`,
     `refs/remotes/${settings.remote}/${settings.mainBranch}`,
   ]);
-  const [log, status] = await Promise.all([
-    // Each commit: \0, its message, \1, then the files it touched. The two
-    // marker bytes can't appear in a message, so splitting on them is safe.
+  const [messages, status, ...diffs] = await Promise.all([
     git(repo.root, [
       'log',
       '--no-merges',
-      '--format=%x00%B%x01',
-      '--name-only',
+      '--format=%B',
       'HEAD',
       '--not',
       ...mains.map((ref) => ref.oid),
     ]),
     git(repo.root, ['status', '--porcelain', '-z', '--untracked-files=all']),
+    // Three dots: what changed since your branch last had this main in it. Not
+    // the log's files: work you shared earlier is on main as one new commit.
+    ...mains.map((ref) =>
+      git(repo.root, ['diff', '--name-only', '-z', `${ref.oid}...HEAD`], { allowFailure: true }),
+    ),
   ]);
-  const files = new Set<string>();
-  const messages: string[] = [];
-  for (const block of log.stdout.split('\0').slice(1)) {
-    const [message = '', names = ''] = block.split('\u0001');
-    messages.push(message);
-    names
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => line !== '')
-      .forEach((file) => files.add(file));
-  }
+  // Your main and the remote's can differ for a moment: what either has, isn't new.
+  const [first = [], ...rest] = diffs.map(({ stdout }) =>
+    stdout.split('\0').filter((file) => file !== ''),
+  );
+  const files = new Set(first.filter((file) => rest.every((other) => other.includes(file))));
   // Entries are "XY path". A rename or copy is followed by its old path as
   // an extra entry, which we skip.
   const entries = status.stdout.split('\0');
@@ -293,5 +289,5 @@ export async function branchChanges(
       index++;
     }
   }
-  return { files: [...files].sort(), messages: messages.join('\n') };
+  return { files: [...files].sort(), messages: messages.stdout };
 }

@@ -31,7 +31,7 @@ function task(id: string, fields: Partial<SnapshotTask> = {}): SnapshotTask {
     branch: null,
     file: `.team/tasks/${id}-x.md`,
     goal: null,
-    acceptance: [],
+    requirements: [],
     dependsOn: [],
     contracts: [],
     lastCommitAt: null,

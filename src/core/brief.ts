@@ -21,6 +21,7 @@ import {
   type Member,
   type Team,
 } from './team.js';
+import { requirementsOf } from './requirements.js';
 import { SIZE_CHECKS } from './size.js';
 import { clipText, estimateTokens } from './text.js';
 
@@ -79,7 +80,7 @@ export function buildBrief({
   const command = team.config.settings.command;
   const myLanes = lanesOf(team, me.id);
   const mine = board.tasks.filter((entry) => entry.task.owner === me.id && entry.state !== 'done');
-  const currentEntry = pickCurrent(board, mine, branch);
+  const currentEntry = pickCurrent(mine);
   const current = currentEntry ? describeCurrent(currentEntry, board, branch) : null;
 
   // The lanes that matter right now: the current task's lane (even if it's
@@ -89,7 +90,10 @@ export function buildBrief({
   const workLanes = taskLane && !myLanes.includes(taskLane) ? [...myLanes, taskLane] : myLanes;
   const myLaneIds = new Set(myLanes.map((lane) => lane.id));
 
-  const yourTasks = current ? [] : mine.map(ref);
+  // On a task: only the others you've started too.
+  const yourTasks = mine
+    .filter((entry) => !current || (entry.state === 'in-progress' && entry !== currentEntry))
+    .map(ref);
   const freeTasks =
     current || mine.length > 0
       ? []
@@ -148,20 +152,11 @@ export function buildBrief({
 }
 
 /**
- * The task you're on: the one whose branch you're on; else your only task in
- * progress. Otherwise there's no single answer, and brief lists your tasks.
+ * The task you're on. With several started it's the newest one: people start
+ * something of their own while a planned task is still open.
  */
-function pickCurrent(
-  board: Board,
-  mine: BoardTask[],
-  branch: string | null,
-): BoardTask | undefined {
-  const onBranch = branch === null ? undefined : board.tasks.find((e) => e.branch === branch);
-  if (onBranch && onBranch.state !== 'done') {
-    return onBranch;
-  }
-  const inProgress = mine.filter((entry) => entry.state === 'in-progress');
-  return inProgress.length === 1 ? inProgress[0] : undefined;
+function pickCurrent(mine: BoardTask[]): BoardTask | undefined {
+  return mine.findLast((entry) => entry.state === 'in-progress');
 }
 
 function describeCurrent(entry: BoardTask, board: Board, branch: string | null): CurrentTask {
@@ -204,15 +199,11 @@ function nextStep(
           } for a task.`;
   if (current) {
     if (!current.onItsBranch) {
-      return `Next: ${command} start ${current.id}   (switches to its branch)`;
+      return `Next: ${command} start ${current.id}   (switches to your branch)`;
     }
-    if (current.state === 'in-review') {
-      return 'Next: your PR is in review. Fix review comments on this branch, commit, and push.';
-    }
-    if (current.state === 'todo') {
-      return `Next: ${command} start ${current.id}`;
-    }
-    return `Next: commit as "${current.id}: <what>" (extras your person wants on their part go in too); when finished run \`${command} done\`.`;
+    // With another task open too, done would ask which one is finished.
+    const done = yourTasks.length > 0 ? `done ${current.id}` : 'done';
+    return `Next: commit as "${current.id}: <what>" (extras your person wants on their part go in too); when it's finished, or your person says "share it": \`${command} ${done}\`.`;
   }
   const todo = yourTasks.find((task) => task.state !== 'in-review') ?? freeTasks[0];
   if (todo) {
@@ -223,28 +214,11 @@ function nextStep(
 
 /** Pulls "Goal:" and the "Acceptance:" bullets out of a task body. */
 export function readTaskBody(body: string): { goal: string | null; acceptance: string[] } {
-  let goal: string | null = null;
-  const acceptance: string[] = [];
-  let inAcceptance = false;
-  for (const line of body.split('\n')) {
-    const text = line.trim();
-    const goalLine = /^goal:\s*(.*)$/i.exec(text);
-    const acceptanceLine = /^acceptance:\s*(.*)$/i.exec(text);
-    if (goalLine) {
-      goal = goalLine[1] || null;
-      inAcceptance = false;
-    } else if (acceptanceLine) {
-      inAcceptance = true;
-      if (acceptanceLine[1]) {
-        acceptance.push(acceptanceLine[1]);
-      }
-    } else if (inAcceptance && /^[-*]\s+/.test(text)) {
-      acceptance.push(text.replace(/^[-*]\s+/, ''));
-    } else if (text !== '') {
-      inAcceptance = false;
-    }
-  }
-  return { goal, acceptance };
+  const goal = /^[ \t]*goal:[ \t]*(.*)$/im.exec(body)?.[1]?.trim() ?? '';
+  return {
+    goal: goal === '' ? null : goal,
+    acceptance: requirementsOf(body).map(({ text }) => text),
+  };
 }
 
 function laneNotePaths(lanes: Lane[]): string[] {
@@ -439,11 +413,13 @@ function taskPart(data: BriefData): Part {
     current.goal !== null ? `  Goal: ${current.goal}` : `  Details: ${current.file}`,
     ...(current.acceptance.length > 0 ? [`  Acceptance: ${current.acceptance.join('; ')}`] : []),
   ];
+  const others = data.yourTasks.map((task) => `${task.id} ${task.title}`);
+  const alsoStarted = others.length > 0 ? [`  Also started: ${others.join(', ')}`] : [];
   const shortGoal = current.goal !== null ? [`  Goal: ${clipText(current.goal, 120)}`] : [];
   return {
-    lines: [head, ...details, ...depends],
+    lines: [head, ...details, ...depends, ...alsoStarted],
     // Cut to the goal's start, and point to the file with everything.
-    shorter: [head, ...shortGoal, `  Full task: ${current.file}`, ...depends],
+    shorter: [head, ...shortGoal, `  Full task: ${current.file}`, ...depends, ...alsoStarted],
     cutOrder: 4,
   };
 }

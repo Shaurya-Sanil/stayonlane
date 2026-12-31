@@ -776,6 +776,23 @@ select:hover {
   gap: 0.35rem;
 }
 
+/* How a requirement was met, under it. */
+.answer {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.answer-missing strong {
+  color: var(--quiet);
+}
+
+.requirement-answer {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0 0 0.6rem;
+}
+
 .links {
   list-style: none;
   padding-left: 0;

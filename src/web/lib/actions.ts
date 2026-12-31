@@ -11,6 +11,7 @@ import type {
   AssignBody,
   ChangePlanBody,
   DeclineBody,
+  DoneBody,
   InboxBody,
   JoinBody,
   NewTaskBody,
@@ -22,7 +23,7 @@ export type ActionRequest =
   | { kind: 'new-task'; body: NewTaskBody }
   | { kind: 'assign'; taskId: string; body: AssignBody }
   | { kind: 'start'; taskId: string }
-  | { kind: 'done'; taskId: string }
+  | { kind: 'done'; taskId: string; body: DoneBody }
   | { kind: 'add-member'; body: AddMemberBody }
   | { kind: 'add-lane'; body: AddLaneBody }
   | { kind: 'sync' }
@@ -98,8 +99,8 @@ export function isLeader(snapshot: Snapshot): boolean {
 
 /**
  * What Start would do for this task: claim it ('start'), switch back to
- * your own task's branch ('switch'), or nothing (null) when `start` would
- * refuse or you're already on its branch.
+ * your branch ('switch'), or nothing (null) when `start` would
+ * refuse or you're already on it.
  */
 export function startKind(snapshot: Snapshot, task: SnapshotTask): 'start' | 'switch' | null {
   const { me } = snapshot;
@@ -115,7 +116,7 @@ export function startKind(snapshot: Snapshot, task: SnapshotTask): 'start' | 'sw
   return snapshot.branch === task.branch ? null : 'switch';
 }
 
-/** Done: your own task in progress, from its branch (done works on the branch you're on). */
+/** Share it: your own task in progress, from your branch (done works on the branch you're on). */
 export function canFinish(snapshot: Snapshot, task: SnapshotTask): boolean {
   return (
     snapshot.mode === 'local' &&
@@ -135,6 +136,11 @@ export function canPropose(snapshot: Snapshot): boolean {
 /** Inbox items you can decide (the Report tab shows how many). */
 export function itemsForMe(snapshot: Snapshot): number {
   return snapshot.inbox.filter((item) => item.canAccept).length;
+}
+
+/** Requirements nobody has answered yet: Share it asks about them first. */
+export function unanswered(task: SnapshotTask): boolean {
+  return task.requirements.some(({ answer }) => answer === null);
 }
 
 export function canAssign(snapshot: Snapshot, task: SnapshotTask): boolean {
@@ -180,8 +186,14 @@ function commandWords(request: ActionRequest): string[] {
     case 'start':
       return ['start', request.taskId];
     case 'done':
-      // done finishes the task of the branch you're on.
-      return ['done'];
+      return [
+        'done',
+        request.taskId,
+        ...request.body.answers.flatMap(({ met, text }, i) => [
+          met ? '--met' : '--missing',
+          quoteArg(`${i + 1}: ${text.trim() || (met ? 'checked by hand' : '<why>')}`),
+        ]),
+      ];
     case 'add-member': {
       const { id, name, github, leader } = request.body;
       return [

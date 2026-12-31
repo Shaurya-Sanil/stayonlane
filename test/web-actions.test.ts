@@ -30,7 +30,7 @@ function task(id: string, fields: Partial<SnapshotTask> = {}): SnapshotTask {
     branch: null,
     file: `.team/tasks/${id}-x.md`,
     goal: null,
-    acceptance: [],
+    requirements: [],
     dependsOn: [],
     contracts: [],
     lastCommitAt: null,
@@ -156,7 +156,9 @@ describe('requests and "Same as:" hints', () => {
     expect(hint({ kind: 'assign', taskId: 'T-003', body: { member: 'riya', force: true } })).toBe(
       'npx stayonlane assign T-003 riya --force',
     );
-    expect(hint({ kind: 'done', taskId: 'T-003' })).toBe('npx stayonlane done');
+    expect(hint({ kind: 'done', taskId: 'T-003', body: { answers: [] } })).toBe(
+      'npx stayonlane done T-003',
+    );
     expect(
       hint({ kind: 'add-member', body: { id: 'riya', name: 'Riya Sharma', leader: true } }),
     ).toBe('npx stayonlane member add riya --name "Riya Sharma" --leader');

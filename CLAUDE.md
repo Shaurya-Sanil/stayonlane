@@ -21,7 +21,7 @@ A git-native CLI that lets a team build with different AIs in separate lanes.
 ## Code layout
 - `src/core/`: all logic. No printing, no `process.exit`. It throws errors that carry a fix.
 - `src/cli/`: argument parsing and output only. `main.ts` stays import-free (Node version guard).
-- `src/web/`: the React app (browser only, own tsconfig). `src/ui/`: the localhost server for `ui`. `src/site/`: the `site` export. Both reuse core.
+- `src/web/`: the React app (browser only, own tsconfig). `src/ui/`: the localhost server for `ui`. Both reuse core.
 - `templates/`: generated-file templates.
 - `test/`: Vitest. `smoke.test.ts` runs the built CLI.
 

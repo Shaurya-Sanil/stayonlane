@@ -12,7 +12,7 @@ lanes:
     paths: [src/cli/**]
   - id: web
     owners: [shaurya]
-    paths: [src/web/**, src/ui/**, src/site/**]
+    paths: [src/web/**, src/ui/**]
   - id: docs
     owners: [shaurya]
     paths: [docs/**, README.md, LICENSE]

@@ -15,9 +15,6 @@ interface Props {
   onClose(): void;
 }
 
-/** New tasks start with this placeholder until someone writes real criteria. */
-const PLACEHOLDER = /^TODO\b/;
-
 export function TaskPanel({ snapshot, task, onOpen, onClose }: Props) {
   const panel = useRef<HTMLElement>(null);
 
@@ -33,8 +30,6 @@ export function TaskPanel({ snapshot, task, onOpen, onClose }: Props) {
       if (before instanceof HTMLElement) before.focus();
     };
   }, [onClose]);
-
-  const acceptance = task.acceptance.filter((line) => !PLACEHOLDER.test(line));
 
   return (
     <>
@@ -88,10 +83,17 @@ export function TaskPanel({ snapshot, task, onOpen, onClose }: Props) {
 
         <section className="panel-section">
           <h3>Done when</h3>
-          {acceptance.length > 0 ? (
+          {task.requirements.length > 0 ? (
             <ul className="checklist">
-              {acceptance.map((line) => (
-                <li key={line}>{line}</li>
+              {task.requirements.map(({ text, answer }) => (
+                <li key={text}>
+                  {text}
+                  {answer !== null && (
+                    <span className={answer.met ? 'answer' : 'answer answer-missing'}>
+                      <strong>{answer.met ? 'Works' : 'Missing'}:</strong> {answer.text}
+                    </span>
+                  )}
+                </li>
               ))}
             </ul>
           ) : (

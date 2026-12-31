@@ -17,7 +17,15 @@ import { inSetup } from './setup.js';
 export const ATTENTION_SHOWN = 5;
 
 export type AttentionKind =
-  'clash' | 'crossing' | 'quiet' | 'decide' | 'review' | 'not-joined' | 'empty-lane' | 'stray';
+  | 'clash'
+  | 'crossing'
+  | 'quiet'
+  | 'decide'
+  | 'missing'
+  | 'review'
+  | 'not-joined'
+  | 'empty-lane'
+  | 'stray';
 
 export type AttentionAction =
   | { kind: 'open-task'; taskId: string; label: string }
@@ -49,6 +57,7 @@ export function attention(snapshot: Snapshot, now = new Date()): AttentionItem[]
     ...lanes.flatMap((lane) => crossing(snapshot, lane)),
     ...open.filter((task) => task.quiet).map((task) => quiet(snapshot, task, now)),
     ...decide(snapshot),
+    ...snapshot.tasks.flatMap((task) => missing(snapshot, task)),
     ...open.filter((task) => task.state === 'in-review').map((task) => review(snapshot, task)),
     ...notJoined(snapshot),
     ...lanes.filter((lane) => lane.total === 0).map((lane) => emptyLane(snapshot, lane)),
@@ -181,18 +190,43 @@ function decide(snapshot: Snapshot): AttentionItem[] {
   ];
 }
 
-/** Finished on its branch, waiting for its pull request to be reviewed. */
+/** Shared, but its AI said that something it should do isn't there. */
+function missing(snapshot: Snapshot, task: SnapshotTask): AttentionItem[] {
+  const [first, ...more] = task.requirements.filter(({ answer }) => answer?.met === false);
+  if (first === undefined || (task.state !== 'done' && task.state !== 'in-review')) {
+    return [];
+  }
+  const owned = task.owner !== null && task.owner === snapshot.me?.id;
+  const others = more.length > 0 ? ` (and ${count(more.length, 'more thing')})` : '';
+  return [
+    {
+      kind: 'missing',
+      tone: 'warning',
+      text: `${task.title} was shared with something missing: "${first.text}"${others}. ${capitalize(first.answer?.text ?? '')}`,
+      who: owned
+        ? 'Finish it, or ask your AI to: it shares it again.'
+        : `${task.owner === null ? 'Its owner' : memberName(snapshot, task.owner)} finishes it, or you agree it can stay like this.`,
+      action: { kind: 'open-task', taskId: task.id, label: 'Open task' },
+      mine: owned,
+    },
+  ];
+}
+
+/** Finished on its branch, and not on main yet. */
 function review(snapshot: Snapshot, task: SnapshotTask): AttentionItem {
   const mine = task.owner !== null && task.owner === snapshot.me?.id;
+  const reviewer = mine
+    ? 'Ask a teammate to review your pull request.'
+    : task.owner === null
+      ? 'Anyone on the team can review its pull request.'
+      : `Anyone but ${personName(snapshot, task.owner)} can review its pull request.`;
   return {
     kind: 'review',
     tone: 'info',
-    text: `${task.title} is finished and waits for review.`,
-    who: mine
-      ? 'Ask a teammate to review your pull request.'
-      : task.owner === null
-        ? 'Anyone on the team can review its pull request.'
-        : `Anyone but ${personName(snapshot, task.owner)} can review its pull request.`,
+    text: `${task.title} is finished and waits ${snapshot.autoMerge ? 'to go on main' : 'for review'}.`,
+    who: snapshot.autoMerge
+      ? 'GitHub does that in a minute or two. Still here after that? Its check found a problem.'
+      : reviewer,
     action: { kind: 'open-task', taskId: task.id, label: 'Open task' },
     mine,
   };

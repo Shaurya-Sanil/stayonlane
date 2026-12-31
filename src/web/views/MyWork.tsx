@@ -212,7 +212,7 @@ function CurrentTask({ brief, onOpen }: { brief: BriefData; onOpen(taskId: strin
     );
   }
 
-  const acceptance = task.acceptance.filter((line) => !/^TODO\b/.test(line));
+  const { acceptance } = task;
   return (
     <section className="card-section current-task">
       <div className="current-top">
@@ -230,6 +230,18 @@ function CurrentTask({ brief, onOpen }: { brief: BriefData; onOpen(taskId: strin
           <ul className="checklist">
             {acceptance.map((line) => (
               <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      {brief.yourTasks.length > 0 && (
+        <>
+          <h3>Also started</h3>
+          <ul className="plain-list">
+            {brief.yourTasks.map((other) => (
+              <li key={other.id}>
+                <TaskLink task={other} onOpen={onOpen} />
+              </li>
             ))}
           </ul>
         </>

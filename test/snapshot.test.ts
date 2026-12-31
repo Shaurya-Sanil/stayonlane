@@ -70,7 +70,7 @@ describe('snapshot', () => {
       project: 'Demo',
       mode: 'local',
       me: { id: 'riya', name: 'Riya', role: 'member' },
-      branch: 'lanes/T-001-login-page',
+      branch: 'lanes/riya',
       lanes: [{ id: 'auth', owners: ['riya'], paths: ['src/auth/**'], notes: null }],
       command: 'npx stayonlane',
     });
@@ -81,10 +81,10 @@ describe('snapshot', () => {
         lane: 'auth',
         owner: 'riya',
         state: 'in-progress',
-        branch: 'lanes/T-001-login-page',
+        branch: 'lanes/riya',
         file: '.team/tasks/T-001-login-page.md',
         goal: 'A form.',
-        acceptance: ['TODO: how we know it works'],
+        requirements: [],
         dependsOn: [],
         contracts: [],
         // Riya's branch got its claim commit moments ago.

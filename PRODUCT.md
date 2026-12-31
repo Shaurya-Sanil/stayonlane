@@ -33,7 +33,6 @@ Success: a group splits the work on day one, each person's AI stays in its own p
 - **Phone:** not a main use, but the pages should still work on one.
 - **Two ways to open the pages:**
   - `stayonlane ui`: a local server on localhost, with actions (new task, assign, sync, inbox decisions).
-  - `stayonlane site`: a read-only static export the team can host on GitHub Pages.
 - **The terminal stays first-class.** Every page action has a CLI command, and CLI output is ASCII, colored only on a terminal.
 - **The daily loop:** `brief` for the AI, `start` a task, commit as `T-012: ...`, `done`, `sync`, `status`.
 
@@ -44,7 +43,7 @@ Success: a group splits the work on day one, each person's AI stays in its own p
 **What the pages can show:** everything comes from git and `.team/`, read through the same core library the CLI uses:
 - lanes, owners and paths;
 - tasks and their states;
-- the newest commit time on each task branch, and quiet tasks;
+- the newest commit time on each person's branch, and quiet tasks;
 - contracts between lanes, and the inbox;
 - commits made in another person's lane;
 - per-member report numbers.

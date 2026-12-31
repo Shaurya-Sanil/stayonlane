@@ -75,6 +75,12 @@ export interface JoinBody {
   name?: string;
 }
 
+/** POST /api/tasks/<id>/done: like `done <id> --met "1: ..." --missing "2: ..."`. */
+export interface DoneBody {
+  /** One per requirement, in order. How it was met may stay empty; why it's missing may not. */
+  answers: { met: boolean; text: string }[];
+}
+
 /** POST /api/plan/approve: the leader's "Looks good", like `plan apply`. */
 export interface ApprovePlanBody {
   /** The plan they read (snapshot.plan.key). */

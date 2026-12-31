@@ -15,6 +15,7 @@ import { loadPlanView } from './ops/plan.js';
 import { loadView, withTeamOnMain, type View } from './ops/view.js';
 import { ARCHIVE_DIR, PROJECT_FILE, REPORT_FILE, TASKS_DIR } from './paths.js';
 import { atCommit, remoteUrl, workingTree, type Repo } from './repo.js';
+import { requirementsOf } from './requirements.js';
 import { buildReport, type Report } from './report.js';
 import type { Snapshot, SnapshotPlan, SnapshotTask } from './snapshot-types.js';
 import { lanesOf } from './team.js';
@@ -186,6 +187,7 @@ export function buildSnapshot({
     plan,
     written,
     reportAsked: mode === 'local' && view.state.reportAskedAt !== null,
+    autoMerge: checksPage(team.config.settings, remoteUrl) !== null,
     repoUrl: repoPageUrl(remoteUrl),
     about,
     stack,
@@ -209,7 +211,7 @@ export function buildSnapshot({
 
 function snapshotTask(entry: BoardTask, now: Date, quietAfterHours: number): SnapshotTask {
   const { task } = entry;
-  const { goal, acceptance } = readTaskBody(task.body);
+  const { goal } = readTaskBody(task.body);
   // Once `done` has run (on the task branch, or merged), the file is in archive/.
   const archived = entry.state === 'in-review' || entry.state === 'done';
   return {
@@ -221,7 +223,7 @@ function snapshotTask(entry: BoardTask, now: Date, quietAfterHours: number): Sna
     branch: entry.branch,
     file: `${archived ? ARCHIVE_DIR : TASKS_DIR}/${entry.fileName}`,
     goal,
-    acceptance,
+    requirements: requirementsOf(task.body),
     dependsOn: task.dependsOn,
     contracts: task.contracts,
     lastCommitAt: entry.lastCommitAt?.toISOString() ?? null,

@@ -5,7 +5,6 @@ import {
   normalizeTaskId,
   parseTask,
   serializeTask,
-  taskBranch,
   taskFileName,
   taskIdFromName,
   type Task,
@@ -88,13 +87,12 @@ describe('task ids and names', () => {
 
   it('builds file and branch names from id + title', () => {
     expect(taskFileName('T-012', 'Login page!')).toBe('T-012-login-page.md');
-    expect(taskBranch('T-012-login-page.md')).toBe('lanes/T-012-login-page');
   });
 
   it('reads the id back out of file and branch names', () => {
     expect(taskIdFromName('T-012-login-page.md')).toBe('T-012');
     expect(taskIdFromName('lanes/T-012-login-page')).toBe('T-012');
     expect(taskIdFromName('refs/remotes/origin/lanes/T-1234-x')).toBe('T-1234');
-    expect(taskIdFromName('lanes/team-join-riya')).toBeNull();
+    expect(taskIdFromName('team/join-riya')).toBeNull();
   });
 });

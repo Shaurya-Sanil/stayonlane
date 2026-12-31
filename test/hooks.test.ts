@@ -94,7 +94,7 @@ describe('the commit hook', () => {
   it('reminds you about the task id', async () => {
     const result = await arjunCommits('src/ui/Footer.tsx', 'footer');
     expect(result.stderr).toContain(
-      "Warning: the commit message doesn't start with the task id T-001.\nFix: start it like: T-001: <what you did>",
+      "Warning: the commit message doesn't start with a task id.\nFix: start it with the task you're on, like: T-012: <what you did>",
     );
   });
 
@@ -156,7 +156,7 @@ describe('the commit hook', () => {
     await writeRepoFile(world.arjun, 'src/auth/Reset.tsx', '// reset\n');
     await gitIn(world.arjun, 'add', 'src/auth/Reset.tsx');
     await gitIn(world.arjun, 'commit', '-q', '--no-verify', '-m', 'T-009: reset');
-    await gitIn(world.arjun, 'switch', '-q', 'lanes/T-001-navbar');
+    await gitIn(world.arjun, 'switch', '-q', 'lanes/arjun');
 
     const merge = await execFileAsync(
       'git',
@@ -214,7 +214,7 @@ describe('check', () => {
   it("finds the branch's files in someone else's lane, as a warning", async () => {
     const result = await cli(world.arjun, 'check');
     expect(result.stdout).toContain(
-      'Checked .team/, the generated files and your branch lanes/T-001-navbar.',
+      'Checked .team/, the generated files and your branch lanes/arjun.',
     );
     expect(result.stderr).toContain(
       "Warning: your branch changes files in someone else's lane:\n" +

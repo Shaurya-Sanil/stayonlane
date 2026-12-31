@@ -1,10 +1,11 @@
-// `stayonlane start <task>`: claim a task and switch to its branch
-// (docs/SPEC.md sections 5.1 and 6.1). The claim is a small commit of the
-// task file on the task branch, pushed so teammates see it. Main is never
-// touched, so claiming can't conflict with anyone.
+// `stayonlane start <task>`: claim a task on your own branch (docs/SPEC.md
+// sections 6.1 and 22). Your branch first gets everyone's latest work, then
+// the claim: a small commit of the task file, pushed so teammates see it.
+// Main is never touched, so claiming can't conflict with anyone.
 
 import { writeFile } from 'node:fs/promises';
 import { loadBoard, type Board, type BoardTask } from '../board.js';
+import { memberBranch } from '../branches.js';
 import { LanesError, UsageError } from '../errors.js';
 import { firstLine, git } from '../git.js';
 import { requireCommitIdentity, resolveMe } from '../identity.js';
@@ -17,19 +18,22 @@ import { normalizeTaskId, parseTask, serializeTask, type Task } from '../tasks.j
 import { addTask, taskIdsOnBranches } from './leader.js';
 import { loadFreshTeam, loadTeamAndMe, mainTarget, requireEmail } from './shared.js';
 import { requireNothingUnfinished } from '../git-help.js';
+import { catchUp, type CatchUp } from './catch-up.js';
 
 export interface StartResult {
   /**
    * started = claimed now; taken-over = claimed from someone else because the
-   * leader assigned it to you; switched = it was already yours;
-   * already-on-it = you're on its branch already.
+   * leader assigned it to you; switched = it was already yours, and you're
+   * back on your branch; already-on-it = you were on it already.
    */
   kind: 'started' | 'taken-over' | 'switched' | 'already-on-it';
   task: Task;
   branch: string;
   /** Did the claim reach the remote? Null when there was nothing new to push. */
   push: { ok: true } | { ok: false; reason: string } | null;
-  /** True if uncommitted changes came along to the task branch. */
+  /** What your branch got from the team before you began. */
+  caughtUp: CatchUp;
+  /** True if uncommitted changes came along to your branch. */
   carriedChanges: boolean;
   /** The folders this task may change, for the "what next" hint: the person's lanes. */
   lanePaths: string[];
@@ -68,24 +72,35 @@ export async function startTask(repo: Repo, input: string): Promise<StartResult>
     );
   }
   let kind: StartResult['kind'] = decide(entry, me, team, settings.command);
-  const branch = entry.branch ?? `lanes/${entry.fileName.replace(/\.md$/, '')}`;
+  const branch = memberBranch(me.id);
   if (kind === 'switched' && repo.branch === branch) {
     kind = 'already-on-it';
   }
 
-  const carriedChanges = kind !== 'already-on-it' && (await hasUncommittedChanges(repo));
-  if (kind !== 'already-on-it') {
-    await switchToTaskBranch(repo, settings.remote, branch, board);
+  const carriedChanges = repo.branch !== branch && (await hasUncommittedChanges(repo));
+  if (repo.branch !== branch) {
+    await switchToYourBranch(repo, settings.remote, branch, board);
   }
+  const caughtUp = await catchUp(repo, settings, me.id);
   const { task, committed } = await claim(repo, entry, me, kind);
   const push = await shareBranch(repo, settings, branch, committed);
 
-  warnings.push(...laneWarnings(team, me, task), ...dependencyWarnings(task, board));
+  warnings.push(
+    ...laneWarnings(team, me, task),
+    ...dependencyWarnings(task, board),
+    ...notMergedWarnings(board, me, task),
+    ...(kind === 'taken-over' && entry.branch !== null
+      ? [
+          `what ${displayName(team, entry.task.owner ?? '')} already did on ${task.id} is on ${settings.remote}/${entry.branch}; to continue from it: git merge ${settings.remote}/${entry.branch}`,
+        ]
+      : []),
+  );
   return {
     kind,
     task,
     branch,
     push,
+    caughtUp,
     carriedChanges,
     lanePaths: lanesOf(team, me.id).flatMap((lane) => lane.paths),
     settings,
@@ -196,8 +211,8 @@ function decide(
   return 'started';
 }
 
-/** Switches to the task branch: your own copy, else the remote's, else a new one from main. */
-async function switchToTaskBranch(
+/** Switches to your branch: the one here, else the remote's, else a new one from main. */
+async function switchToYourBranch(
   repo: Repo,
   remote: string,
   branch: string,
@@ -211,7 +226,7 @@ async function switchToTaskBranch(
   } else if (onRemote.length > 0) {
     args = ['switch', '-c', branch, '--track', `${remote}/${branch}`];
   } else if (board.mainRev !== null) {
-    // From the newest main we have, so the task starts from everyone's latest work.
+    // From the newest main we have, so you start from everyone's latest work.
     args = ['switch', '-c', branch, board.mainRev];
   } else {
     throw new LanesError('this repo has no commits yet.', 'git commit --allow-empty -m "Start"');
@@ -234,7 +249,7 @@ async function claim(
   kind: StartResult['kind'],
 ): Promise<{ task: Task; committed: boolean }> {
   if (entry.state === 'in-review') {
-    // Back to fix review comments: the claim is already there.
+    // Back to fix something: it's already marked done on your branch.
     return { task: entry.task, committed: false };
   }
   const file = taskFile(entry);
@@ -251,13 +266,15 @@ async function claim(
   }
   const claimed: Task = { ...task, status: 'in-progress', owner: me.id };
   await writeFile(toDiskPath(repo.root, file), serializeTask(claimed));
-  const previous = kind === 'taken-over' && task.owner ? ` (taking over from ${task.owner})` : '';
+  // From the board: main's copy of the file already says it's yours.
+  const { owner } = entry.task;
+  const previous = kind === 'taken-over' && owner ? ` (taking over from ${owner})` : '';
   // "-- <file>" commits only the task file, even if you have other changes staged.
   await git(repo.root, ['commit', '--quiet', '-m', `${task.id}: start${previous}`, '--', file]);
   return { task: claimed, committed: true };
 }
 
-/** Pushes the task branch so teammates see the claim. */
+/** Pushes your branch so teammates see the claim. */
 async function shareBranch(
   repo: Repo,
   settings: Settings,
@@ -282,13 +299,26 @@ async function shareBranch(
     return { ok: true };
   }
   if (push.result === 'behind') {
-    // Someone pushed this branch between our fetch and our push.
+    // Your other computer pushed between our fetch and our push.
     throw new LanesError(
-      `someone else claimed ${branch} a moment ago, so your claim is only on this computer.`,
-      `${settings.command} status   (to see who has it), then talk to them`,
+      `${settings.remote}/${branch} has newer work of yours, so this claim is only on this computer.`,
+      `${settings.command} sync, then: git push`,
     );
   }
   return { ok: false, reason: push.reason };
+}
+
+/** Your last share is still on its way: what you commit now goes in with it. */
+function notMergedWarnings(board: Board, me: Member, task: Task): string[] {
+  const waiting = board.tasks
+    .filter(
+      (entry) =>
+        entry.task.owner === me.id && entry.state === 'in-review' && entry.task.id !== task.id,
+    )
+    .map((entry) => entry.task.id);
+  return waiting.length === 0
+    ? []
+    : [`${waiting.join(' and ')} isn't on main yet, so what you push now goes in with it.`];
 }
 
 function laneWarnings(team: Team, me: Member, task: Task): string[] {

@@ -1,10 +1,10 @@
 // The leader's commands: member add and remove, lane add, task new, assign
 // (docs/SPEC.md section 6.1). Each one is a single team change.
 
+import { loadBoard } from '../board.js';
 import { isMap, isScalar, isSeq } from 'yaml';
 import { budgetFor } from '../budgets.js';
 import { LanesError } from '../errors.js';
-import { readBlobs } from '../git.js';
 import { notOwnerWarning, overlapWarning, overlappingLanes } from '../lanes.js';
 import { ARCHIVE_DIR, CONTRACTS_DIR, TASKS_DIR, TEAM_FILE, memberFile } from '../paths.js';
 import { listRefs, remoteUrl, type Repo } from '../repo.js';
@@ -22,7 +22,6 @@ import {
   nextTaskId,
   parseTask,
   serializeTask,
-  taskBranch,
   taskFileName,
   taskIdFromName,
   type Task,
@@ -103,7 +102,7 @@ export async function removeMember(repo: Repo, memberId: string): Promise<Remove
     );
   }
   const { settings } = team.config;
-  // Download teammates' task branches, so a task started a minute ago counts.
+  // Download teammates' branches, so a task started a minute ago counts.
   if ((await remoteUrl(repo, settings.remote)) !== null) {
     await fetchEverything(repo, settings.remote);
   }
@@ -136,10 +135,10 @@ export async function removeMember(repo: Repo, memberId: string): Promise<Remove
       for (const fileName of taskFiles) {
         const path = `${TASKS_DIR}/${fileName}`;
         const task = parseTask((await files.read(path)) ?? '', path);
-        const startedBy = await startedOnBranch(repo, current, fileName);
+        const worker = await startedBy(repo, current, task.id);
         const theirs = task.owner === memberId;
         // Their branch counts unless main has since given the task to someone else.
-        const startedByThem = startedBy === memberId && (theirs || task.owner === undefined);
+        const startedByThem = worker === memberId && (theirs || task.owner === undefined);
         if (startedByThem || (theirs && task.status !== 'todo')) {
           throw new LanesError(
             `${name} has ${task.id} ${task.title} in progress.`,
@@ -400,7 +399,7 @@ export function writeTask(files: ChangeSet, task: Task): string {
   return file;
 }
 
-/** Task ids mentioned in task branch names (local and fetched), so a new id never clashes. */
+/** Task ids in the names of branches from before 0.3.0, so a new id never clashes with one. */
 export async function taskIdsOnBranches(repo: Repo, team: Team): Promise<string[]> {
   const refs = await listRefs(repo, [
     'refs/heads/lanes/',
@@ -423,7 +422,7 @@ export async function assignTask(repo: Repo, options: AssignOptions): Promise<Le
   const { team, me } = await loadTeamAndMe(repo);
   requireLeader(team, me, 'assign tasks');
   const warnings: string[] = [];
-  // Download teammates' task branches, so a claim made a minute ago counts.
+  // Download teammates' branches, so a claim made a minute ago counts.
   // Offline, we go with what we have.
   if ((await remoteUrl(repo, team.config.settings.remote)) !== null) {
     await fetchEverything(repo, team.config.settings.remote);
@@ -440,10 +439,10 @@ export async function assignTask(repo: Repo, options: AssignOptions): Promise<Le
       const path = `${TASKS_DIR}/${fileName}`;
       const task = parseTask((await files.read(path)) ?? '', path);
 
-      const startedBy = await startedOnBranch(repo, current, fileName);
-      if (startedBy !== null && startedBy !== options.memberId && !options.force) {
+      const worker = await startedBy(repo, current, task.id);
+      if (worker !== null && worker !== options.memberId && !options.force) {
         throw new LanesError(
-          `${task.id} is already in progress by ${startedBy}.`,
+          `${task.id} is already in progress by ${worker}.`,
           `talk to them first; to reassign anyway: npx stayonlane assign ${task.id} ${options.memberId} --force`,
         );
       }
@@ -470,23 +469,11 @@ export async function findTaskFile(files: ChangeSet, taskId: string): Promise<st
   throw new LanesError(`there's no task ${taskId}.`, 'npx stayonlane status   (to see task ids)');
 }
 
-/** Who owns the task on its task branch (if anyone has started it). */
-async function startedOnBranch(repo: Repo, team: Team, fileName: string): Promise<string | null> {
-  const branch = taskBranch(fileName);
-  const refs = await listRefs(repo, [
-    `refs/heads/${branch}`,
-    `refs/remotes/${team.config.settings.remote}/${branch}`,
-  ]);
-  if (refs.length === 0) {
-    return null;
-  }
-  const specs = refs.map((ref) => `${ref.oid}:${TASKS_DIR}/${fileName}`);
-  for (const text of (await readBlobs(repo.root, specs)).values()) {
-    if (text !== null) {
-      return parseTask(text, fileName).owner ?? null;
-    }
-  }
-  return null;
+/** Who is working on the task on their branch, or null if nobody has started it. */
+async function startedBy(repo: Repo, team: Team, taskId: string): Promise<string | null> {
+  const board = await loadBoard(repo, team.config.settings);
+  const entry = board.tasks.find(({ task }) => task.id === taskId);
+  return entry?.branch == null ? null : (entry.task.owner ?? null);
 }
 
 function requireLane(team: Team, laneId: string): Lane {

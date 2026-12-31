@@ -61,9 +61,14 @@ interface RawCommit {
   email: string;
   subject: string;
   files: { path: string; added: number; deleted: number }[];
+  /** On a person's branch, and on main too as part of one commit: not counted again. */
+  shared: boolean;
 }
 
-/** Reads every commit since the team was set up, on main and the task branches. */
+/** How a share's commit on main names the commit it was made from (ops/ci.ts). */
+export const SHARED_FROM = 'Shared-from:';
+
+/** Reads every commit since the team was set up, on main and everyone's branch. */
 export async function buildReport(
   repo: Repo,
   team: Team,
@@ -85,6 +90,9 @@ export async function buildReport(
 
   for (const commit of commits) {
     const member = byEmail.get(commit.email);
+    if (commit.shared) {
+      continue;
+    }
     const code = commit.files.filter((file) => !file.path.startsWith('.team/'));
     if (member === undefined) {
       if (code.length > 0 || commit.subject.startsWith('team:')) {
@@ -126,7 +134,11 @@ export async function buildReport(
     fetchedAt: board.fetchedAt,
     members: [...members.values()],
     outOfLane,
-    clashes: clashesOf(commits, team, board),
+    clashes: clashesOf(
+      commits.filter(({ shared }) => !shared),
+      team,
+      board,
+    ),
     unknownAuthors: [...unknown]
       .map(([email, count]) => ({ email, commits: count }))
       .sort((a, b) => b.commits - a.commits || a.email.localeCompare(b.email)),
@@ -253,7 +265,7 @@ function countCommit(
 }
 
 /**
- * Commits on main and every task branch (here and on the remote), each once,
+ * Commits on main and everyone's branch (here and on the remote), each once,
  * merges left out. Only what came after the team was set up counts: code from
  * before had no lanes to stay in.
  */
@@ -278,6 +290,7 @@ async function readCommits(repo: Repo, team: Team): Promise<RawCommit[]> {
   const firstTeamCommit = start.stdout.trim().split('\n').pop() ?? '';
   const before = firstTeamCommit === '' ? [] : [`^${firstTeamCommit}^@`];
 
+  const alreadyShared = await sharedCommits(repo, tips, before);
   const { stdout } = await git(repo.root, [
     'log',
     '--no-merges',
@@ -305,8 +318,45 @@ async function readCommits(repo: Repo, team: Team): Promise<RawCommit[]> {
             deleted: Number(deleted) || 0,
           };
         });
-      return { sha, at, email: email.toLowerCase(), subject: subject.join('\x1f'), files };
+      return {
+        sha,
+        at,
+        email: email.toLowerCase(),
+        subject: subject.join('\x1f'),
+        files,
+        shared: alreadyShared.has(sha),
+      };
     });
+}
+
+/**
+ * The commits on people's branches that are on main too, as one commit per
+ * share. That one counts; these only still say when a task started.
+ */
+async function sharedCommits(repo: Repo, tips: string[], before: string[]): Promise<Set<string>> {
+  const shares = await git(repo.root, [
+    'log',
+    '--no-merges',
+    '--first-parent',
+    '-z',
+    `--grep=^${SHARED_FROM} `,
+    '--format=%P %(trailers:key=Shared-from,valueonly,separator=%x20)',
+    ...tips,
+    ...before,
+  ]);
+  const found = new Set<string>();
+  // Each: the main it went onto, then the commit it was made from.
+  for (const line of shares.stdout.split('\0')) {
+    const [onto, from] = line.trim().split(/\s+/);
+    if (onto === undefined || from === undefined) {
+      continue;
+    }
+    // A branch that's gone from here has nothing to count twice.
+    const list = await git(repo.root, ['rev-list', from, `^${onto}`], { allowFailure: true });
+    list.stdout.split('\n').forEach((sha) => found.add(sha));
+  }
+  found.delete('');
+  return found;
 }
 
 // ---------------------------------------------------------------------------

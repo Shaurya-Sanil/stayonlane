@@ -77,7 +77,7 @@ const COMMANDS = new Map<string, CommandEntry>([
   [
     'start',
     {
-      summary: 'claim a task and switch to its branch',
+      summary: 'claim a task, or add something of your own to your part',
       load: () => import('./commands/start.js'),
     },
   ],
@@ -102,7 +102,7 @@ const COMMANDS = new Map<string, CommandEntry>([
   [
     'sync',
     {
-      summary: "catch up with your team's changes (safe: fast-forward only)",
+      summary: "get your team's latest work into your copy, and hear what's new",
       load: () => import('./commands/sync.js'),
     },
   ],
@@ -117,7 +117,7 @@ const COMMANDS = new Map<string, CommandEntry>([
   [
     'done',
     {
-      summary: 'finish your task: archive it, push, open the pull request',
+      summary: 'share your finished task: checked, put on main, and your copy updated',
       load: () => import('./commands/done.js'),
     },
   ],
@@ -159,7 +159,7 @@ const COMMANDS = new Map<string, CommandEntry>([
   [
     'ci',
     {
-      summary: 'what GitHub runs on each push: checks a task and merges it when done',
+      summary: 'what GitHub runs on each push: checks the work and merges it when done',
       load: () => import('./commands/ci.js'),
     },
   ],

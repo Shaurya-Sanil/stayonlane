@@ -4,6 +4,8 @@
 // file must never import anything: an import would pull Node-only code
 // (git, files) into the type check of the web page. Types only, no values.
 
+import type { Requirement } from './requirements.js';
+
 /** What the team sees. "in-review" = done on its branch, waiting for the PR to merge. */
 export type TaskState = 'todo' | 'in-progress' | 'in-review' | 'done';
 
@@ -46,7 +48,7 @@ export interface BriefData {
   branch: string | null;
   /** The task you're working on, if there is one. */
   current: CurrentTask | null;
-  /** Your tasks to choose from, when you aren't on one. */
+  /** Your tasks to choose from; when you're on one, only the others you've started. */
   yourTasks: TaskRef[];
   /** Unassigned tasks in your lanes, when you have none. */
   freeTasks: TaskRef[];
@@ -105,7 +107,8 @@ export interface SnapshotTask {
   /** Where the task's file lives, e.g. ".team/tasks/T-012-login.md". */
   file: string;
   goal: string | null;
-  acceptance: string[];
+  /** What it must do, and how `done` said each point was met. */
+  requirements: Requirement[];
   dependsOn: string[];
   contracts: string[];
   /** The newest commit on the task branch (ISO time), or null without a branch. */
@@ -281,6 +284,8 @@ export interface Snapshot {
   written: string | null;
   /** The leader pressed "Create the report", and their AI hasn't saved it yet. */
   reportAsked: boolean;
+  /** GitHub's check merges finished work by itself (else a leader does, from a pull request). */
+  autoMerge: boolean;
   /** The repo's page on GitHub, for the hand-in report, or null for other hosts. */
   repoUrl: string | null;
   /** What we're building: the text under PROJECT.md's title, or null if it's still empty. */
