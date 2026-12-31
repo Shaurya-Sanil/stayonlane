@@ -7,9 +7,10 @@
 
 import type { Snapshot, SnapshotInboxItem, SnapshotTask } from '../../core/snapshot-types.js';
 import { formatDuration } from '../../core/staleness.js';
-import { isLeader, itemsForMe } from './actions.js';
+import { isLeader } from './actions.js';
 import { capitalize, count, leaderNames, memberName, nameList, personName } from './board-view.js';
 import { lanesView, type LaneRow } from './lane-view.js';
+import { questionsForMe } from './questions.js';
 import { inSetup } from './setup.js';
 
 /** How many items show before "Show N more": a list that's always long stops being read. */
@@ -137,9 +138,13 @@ function quiet(snapshot: Snapshot, task: SnapshotTask, now: Date): AttentionItem
   };
 }
 
-/** Ideas and requests in the inbox: one item for all of them. */
+/**
+ * Ideas and requests in the inbox: one item for all of them. The ones that
+ * pop up for you above every page (./questions.ts) aren't said twice.
+ */
 function decide(snapshot: Snapshot): AttentionItem[] {
-  const items = snapshot.inbox;
+  const popUp = questionsForMe(snapshot);
+  const items = snapshot.inbox.filter((item) => !popUp.includes(item));
   const first = items[0];
   if (first === undefined) {
     return [];
@@ -150,7 +155,7 @@ function decide(snapshot: Snapshot): AttentionItem[] {
     items.length === 1
       ? `${first.kind === 'idea' ? 'An idea' : 'A request'} waits for a decision: "${first.title}".`
       : `${items.length} ${what === 'idea and request' ? 'ideas and requests' : `${what}s`} wait for a decision.`;
-  const yours = itemsForMe(snapshot);
+  const yours = items.filter((item) => item.canAccept).length;
   const deciders = [...new Set(items.flatMap((item) => decidersOf(snapshot, item)))];
   // Name the others who may decide too, so two people told "you decide" know about each other.
   const others = deciders

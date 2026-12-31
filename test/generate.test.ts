@@ -57,7 +57,15 @@ describe('generateFiles', () => {
     const block = blockBody(agents, 'html') ?? '';
     expect(estimateTokens(block)).toBeLessThanOrEqual(DEFAULT_BUDGETS.agentsBlock);
     // The AI keeps the records itself (SPEC section 15.3), in this order.
-    const order = ['sync', 'brief', 'start <task>', 'request <lane>', 'propose', 'done', 'update'];
+    const order = [
+      'sync',
+      'brief',
+      'start <task>',
+      'request "<what>"',
+      'request <lane>',
+      'done',
+      'update',
+    ];
     const at = order.map((command) => block.indexOf(`\`npx stayonlane ${command}`));
     expect(at.every((index) => index >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);

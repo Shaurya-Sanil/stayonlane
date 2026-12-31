@@ -24,6 +24,7 @@ function team(dates: { id: string; doneAt: string }[], tasks = midProject()): Sn
     lane: null,
     title: 'Dark mode',
     details: '',
+    talk: null,
     canAccept: false,
     canDecline: false,
   });

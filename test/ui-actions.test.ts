@@ -182,9 +182,7 @@ describe('actions in the ui', () => {
       title: 'Dark mode toggle',
       details: 'Follow the system setting.',
     });
-    expect(idea.result.message).toBe(
-      'Added your idea to the inbox: riya-dark-mode-toggle (lane auth)',
-    );
+    expect(idea.result.message).toBe('Asked Shaurya: "Dark mode toggle" (riya-dark-mode-toggle)');
     expect(idea.snapshot.inbox).toEqual([
       {
         id: 'riya-dark-mode-toggle',
@@ -193,6 +191,7 @@ describe('actions in the ui', () => {
         lane: 'auth',
         title: 'Dark mode toggle',
         details: 'Follow the system setting.',
+        talk: null,
         canAccept: true,
         canDecline: true,
       },
@@ -203,7 +202,7 @@ describe('actions in the ui', () => {
       lane: 'auth',
       title: 'Password reset',
     });
-    expect(asked.result.message).toBe('Sent your request to lane auth: shaurya-password-reset');
+    expect(asked.result.message).toBe('Asked Riya: "Password reset" (shaurya-password-reset)');
     expect(asked.snapshot.inbox.map((item) => item.id)).toEqual([
       'riya-dark-mode-toggle',
       'shaurya-password-reset',
@@ -224,6 +223,16 @@ describe('actions in the ui', () => {
     expect(await gitIn(world.remote, 'log', '--format=%s', '-1', 'main')).toBe(
       'team: accept riya-dark-mode-toggle as T-005',
     );
+  });
+
+  it("the owner of a lane says let's talk, and the request stays with her question", async () => {
+    const talked = await act(riya, '/api/inbox/shaurya-password-reset/talk', {
+      note: 'By email or by phone?',
+    });
+    expect(talked.result.message).toBe(
+      'Told Shaurya you want to talk about "Password reset" first.',
+    );
+    expect(talked.snapshot.inbox[0]?.talk).toEqual({ by: 'riya', note: 'By email or by phone?' });
   });
 
   it('the owner of a lane declines a request to it, and the reason is kept in git', async () => {

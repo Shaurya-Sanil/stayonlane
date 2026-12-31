@@ -10,7 +10,15 @@
 import { LanesError } from './errors.js';
 import { parseFrontmatter, stringifyFrontmatter } from './frontmatter.js';
 import { INBOX_DIR } from './paths.js';
-import { leaders, type FileSource, type Lane, type Member, type Team } from './team.js';
+import {
+  displayName,
+  findLane,
+  leaders,
+  type FileSource,
+  type Lane,
+  type Member,
+  type Team,
+} from './team.js';
 import { clipText, plainStyle, slugify, type TextStyle } from './text.js';
 import { optionalString, requireString, type FieldContext } from './yaml-io.js';
 
@@ -28,6 +36,8 @@ export interface InboxItem {
   title: string;
   /** The markdown under the header: more detail, if they gave any. */
   details: string;
+  /** Someone who decides said "let's talk" (section 21.2): who, and about what. */
+  talk?: { by: string; note: string };
 }
 
 export const MAX_TITLE_LENGTH = 80;
@@ -58,13 +68,25 @@ export function parseInboxItem(text: string, fileName: string): InboxItem {
   if (lane !== undefined) {
     item.lane = lane;
   }
+  const talkBy = optionalString(data, 'talk', context, 'talk: shaurya');
+  if (talkBy !== undefined) {
+    const note = optionalString(data, 'talk_note', context, 'talk_note: Which page is it on?');
+    item.talk = { by: talkBy, note: note ?? '' };
+  }
   return item;
 }
 
 /** Writes an item file. The field order matches SPEC section 14.5. */
 export function serializeInboxItem(item: InboxItem): string {
   return stringifyFrontmatter(
-    { kind: item.kind, from: item.from, lane: item.lane, title: item.title },
+    {
+      kind: item.kind,
+      from: item.from,
+      lane: item.lane,
+      title: item.title,
+      talk: item.talk?.by,
+      talk_note: item.talk?.note || undefined,
+    },
     item.details,
   );
 }
@@ -118,7 +140,7 @@ export function findInboxItem(items: InboxItem[], typed: string, command: string
   }
   throw new LanesError(
     `there's no inbox item "${typed}".`,
-    `${command} inbox   (to see the items and their ids)`,
+    `${command} inbox   (to see what's waiting: someone may have answered it already)`,
   );
 }
 
@@ -161,6 +183,63 @@ export function describeOrigin(team: Team, item: InboxItem): string {
   return `idea from ${name}${item.lane !== undefined ? `, for lane ${item.lane}` : ''}`;
 }
 
+/** After asking: what happened and what's next, in the CLI and on the page. */
+export function describeAsked(team: Team, item: InboxItem): { done: string; next: string } {
+  const { command } = team.config.settings;
+  const others = deciders(team, item, item.from);
+  if (item.kind === 'idea' && leaders(team).some((leader) => leader.id === item.from)) {
+    return {
+      done: `Saved your idea: ${item.id}`,
+      next: `You're a leader, so you decide: ${command} inbox accept ${item.id}`,
+    };
+  }
+  return {
+    done: `Asked ${others}: "${item.title}" (${item.id})`,
+    next: `${others} can answer on their board or through their AI. The answer comes back by itself.`,
+  };
+}
+
+/** 'Shaurya wants to talk about it first: "Which page?"' */
+export function describeTalk(team: Team, talk: NonNullable<InboxItem['talk']>): string {
+  const note = talk.note === '' ? '.' : `: "${talk.note}"`;
+  return `${displayName(team, talk.by)} wants to talk about it first${note}`;
+}
+
+/** Someone else asked, you decide, and nobody has answered yet: it pops up for you. */
+export function waitsForYou(team: Team, me: Member, item: InboxItem): boolean {
+  return item.from !== me.id && item.talk === undefined && canAccept(team, me, item);
+}
+
+/**
+ * The question for whoever decides (section 21.1): what a person reads, and
+ * how their AI passes the answer on.
+ */
+export function questionFor(
+  team: Team,
+  me: Member,
+  item: InboxItem,
+): { text: string; how: string } {
+  const { command } = team.config.settings;
+  const details = item.details.replace(/\s+/g, ' ').trim();
+  const lane = item.lane === undefined ? undefined : findLane(team, item.lane);
+  // For a request, the lane is the part that has to change. For an idea it's
+  // only where it would go, which is the asker's own part most of the time.
+  const where =
+    item.kind === 'request' && lane !== undefined
+      ? ` for ${lane.owners.includes(me.id) ? 'your part' : 'the part'} ${lane.id}`
+      : '';
+  const noLane = item.lane === undefined ? ' --lane <the part it goes in>' : '';
+  return {
+    text:
+      `${displayName(team, item.from)} asks${where}: "${item.title}"` +
+      (details === '' ? '' : ` ("${clipText(details, DETAILS_SHOWN)}")`),
+    how:
+      `Yes: ${command} inbox accept ${item.id}${noLane} | ` +
+      `No: ${command} inbox decline ${item.id} --reason "<why>" | ` +
+      `Let's talk: ${command} inbox talk ${item.id} "<what about>"`,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // The list, as `inbox` prints it
 
@@ -191,7 +270,7 @@ export function renderInbox({
   if (items.length === 0) {
     return [
       `The inbox is empty (${fetchNote}).`,
-      `Have an idea? ${command} propose "<idea>"   (or ask another lane: ${command} request <lane> "<what>")`,
+      `Have an idea? ${command} request "<idea>"   (or ask another lane: ${command} request <lane> "<what>")`,
     ].join('\n');
   }
   const lines = [
@@ -215,12 +294,16 @@ export function renderInbox({
     if (item.details !== '') {
       lines.push(style.dim(`  ${clipText(item.details.replace(/\s+/g, ' '), DETAILS_SHOWN)}`));
     }
+    if (item.talk !== undefined) {
+      lines.push(`  ${describeTalk(team, item.talk)}`);
+    }
   }
   if (actionable > 0) {
     lines.push(
       '',
       `Next: ${command} inbox accept <item>   (it becomes a task; add --owner <id> to choose who builds it)`,
       `Or: ${command} inbox decline <item> --reason "<why>"`,
+      `Or talk first: ${command} inbox talk <item> "<what about>"`,
     );
   }
   return lines.join('\n');

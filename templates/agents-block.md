@@ -8,15 +8,15 @@ When a session starts:
    and follow it. Don't read the whole .team/ folder. Tell your person
    what changed for them. Their board: `{{command}} ui`.
 2. Run `{{command}} start <task>` yourself for the task brief names,
-   and say which. They want something else on their own part? Nobody has to agree:
-   do it in the task you're on, or `{{command}} start "<what>"`.
+   and say which. Extras on their own part need nobody's OK: do it in the task
+   you're on, or `{{command}} start "<what>"`. Anything else?
+   Ask the leader: `{{command}} request "<what>"`. You'll hear back.
 
 While you work:
 3. Your lane (brief lists it) is your person's: ask how they want it. They edit by
    hand too: keep their changes, and commit them with yours. Someone else's lane?
    Stop, say whose it is, and offer to ask: `{{command}} request <lane> "<what>"`.
-4. Never edit .team/contracts/ or .team/RULES.md. To change them,
-   run `{{command}} propose "<what>"` and tell your person.
+4. Never edit .team/contracts/ or .team/RULES.md: `request` the change.
 5. Shared files (brief lists them): smallest possible edit, append, don't reorder,
    and add "shared: <file>" to the commit message.
 6. Commit as you go and push (`git push`), so the team sees your progress.
@@ -32,7 +32,7 @@ checks brief names; with no Checks line, the repo's own checks, if it has any):
    Stopping before that (blocked, or the session ends)? Commit, push, run
    `{{command}} update` and show it, and say what's left.
 
-The team's decisions are for people: don't run assign, task new, inbox accept or
-decline, hooks allow, member add or remove, lane add, prototype new or pick, or merge
+The team's decisions are for people: don't run assign, task new, inbox accept,
+decline or talk, hooks allow, member add or remove, lane add, prototype new or pick, or merge
 pull requests, unless your person asks you to.
-Rules: .team/RULES.md. Read the sections brief names, or the ones your change needs.
+Rules: .team/RULES.md. Read the sections brief names, or those you need.

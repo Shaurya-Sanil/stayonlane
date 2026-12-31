@@ -14,7 +14,8 @@ export interface CommandModule {
 }
 
 interface CommandEntry {
-  summary: string;
+  /** Its line in `--help`, or null for an old name that only still works. */
+  summary: string | null;
   load: () => Promise<CommandModule>;
 }
 
@@ -130,21 +131,21 @@ const COMMANDS = new Map<string, CommandEntry>([
   [
     'propose',
     {
-      summary: 'put your idea in the team inbox (anyone)',
+      summary: null, // now part of request
       load: () => import('./commands/propose.js'),
     },
   ],
   [
     'request',
     {
-      summary: 'ask another lane for a change, instead of editing it',
+      summary: "ask your team for something new, or for a change in someone else's part",
       load: () => import('./commands/request.js'),
     },
   ],
   [
     'inbox',
     {
-      summary: 'ideas and requests; accept turns one into a task',
+      summary: 'what teammates asked for; accept, decline or talk answers it',
       load: () => import('./commands/inbox.js'),
     },
   ],
@@ -209,8 +210,11 @@ function readVersion(): string {
 }
 
 function helpText(version: string): string {
-  const width = Math.max(...[...COMMANDS.keys()].map((name) => name.length));
-  const lines = [...COMMANDS].map(([name, entry]) => `  ${name.padEnd(width)}  ${entry.summary}`);
+  const listed = [...COMMANDS].flatMap(([name, { summary }]) =>
+    summary === null ? [] : [{ name, summary }],
+  );
+  const width = Math.max(...listed.map(({ name }) => name.length));
+  const lines = listed.map(({ name, summary }) => `  ${name.padEnd(width)}  ${summary}`);
   return [
     `stayonlane ${version} - lanes for teams that build with AI`,
     '',

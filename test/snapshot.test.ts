@@ -180,6 +180,7 @@ describe('snapshot', () => {
         lane: 'auth',
         title: 'Dark mode',
         details: 'Follow the system setting.',
+        talk: null,
         canAccept: true,
         canDecline: true,
       },

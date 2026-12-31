@@ -1,7 +1,6 @@
-// "Ideas" (docs/SPEC.md section 14.7): the ideas inbox. Anyone can suggest
-// an idea, or ask another lane for a change instead of editing its files; a
-// leader or the lane's owner turns each one into a task, or declines it. In
-// many student groups the others' ideas go nowhere; here every one is seen.
+// "Ideas" (docs/SPEC.md sections 14.7 and 21): everything people asked for that
+// isn't answered yet. New ones also pop up for whoever decides, above every
+// page (components/Questions.tsx); the ones you're still talking about wait here.
 
 import { useState } from 'react';
 import type { Snapshot, SnapshotInboxItem } from '../../core/snapshot-types.js';
@@ -10,7 +9,9 @@ import { decidersOf } from '../lib/attention.js';
 import { memberName, nameList } from '../lib/board-view.js';
 import { useActions } from '../components/Actions.js';
 import { Command, LaneChip, Person } from '../components/bits.js';
-import { AcceptDialog, DeclineDialog, ProposeDialog } from '../components/InboxForms.js';
+import { AcceptDialog, ProposeDialog, WithdrawDialog } from '../components/InboxForms.js';
+import { AnswerButtons } from '../components/Questions.js';
+import { popUps, talkLine } from '../lib/questions.js';
 
 export function Ideas({ snapshot }: { snapshot: Snapshot }) {
   return (
@@ -21,13 +22,15 @@ export function Ideas({ snapshot }: { snapshot: Snapshot }) {
 }
 
 type Open =
-  { dialog: 'propose' } | { dialog: 'accept' | 'decline'; item: SnapshotInboxItem } | null;
+  { dialog: 'propose' } | { dialog: 'accept' | 'withdraw'; item: SnapshotInboxItem } | null;
 
 function Inbox({ snapshot }: { snapshot: Snapshot }) {
   const [open, setOpen] = useState<Open>(null);
   const { running } = useActions();
   const close = () => setOpen(null);
-  const items = snapshot.inbox;
+  // The ones that pop up for you are above this page already.
+  const popUp = popUps(snapshot);
+  const items = snapshot.inbox.filter((item) => !popUp.includes(item));
 
   return (
     <section aria-labelledby="inbox-title">
@@ -35,8 +38,8 @@ function Inbox({ snapshot }: { snapshot: Snapshot }) {
       {open?.dialog === 'accept' && (
         <AcceptDialog snapshot={snapshot} item={open.item} onClose={close} />
       )}
-      {open?.dialog === 'decline' && (
-        <DeclineDialog snapshot={snapshot} item={open.item} onClose={close} />
+      {open?.dialog === 'withdraw' && (
+        <WithdrawDialog snapshot={snapshot} item={open.item} onClose={close} />
       )}
       <header className="page-header section-head">
         <div>
@@ -45,8 +48,8 @@ function Inbox({ snapshot }: { snapshot: Snapshot }) {
             {items.length > 0 && <span className="title-count">{items.length}</span>}
           </h1>
           <p className="muted">
-            Anyone can suggest an idea, or ask another lane for a change instead of editing its
-            files. A leader or the lane's owner makes each one a task, or declines it.
+            Want something new, or a change in someone else's part? Ask here, or tell your AI. The
+            person who decides says yes, no or let's talk, and you hear it here and from your AI.
           </p>
         </div>
         {canPropose(snapshot) && (
@@ -56,14 +59,18 @@ function Inbox({ snapshot }: { snapshot: Snapshot }) {
             disabled={running !== null}
             onClick={() => setOpen({ dialog: 'propose' })}
           >
-            Propose an idea
+            Ask for something
           </button>
         )}
       </header>
       {items.length === 0 ? (
         <div className="card-section">
-          <p className="muted">Nothing is waiting for a decision.</p>
-          {!canPropose(snapshot) && <Command>{`${snapshot.command} propose "<idea>"`}</Command>}
+          <p className="muted">
+            {popUp.length > 0
+              ? 'Nothing else waits for an answer.'
+              : 'Nothing waits for an answer.'}
+          </p>
+          {!canPropose(snapshot) && <Command>{`${snapshot.command} request "<idea>"`}</Command>}
         </div>
       ) : (
         <ul className="inbox-list">
@@ -79,25 +86,29 @@ function Inbox({ snapshot }: { snapshot: Snapshot }) {
                 <Person snapshot={snapshot} id={item.from} />
               </div>
               {item.details !== '' && <p className="inbox-details">{item.details}</p>}
+              {talkLine(snapshot, item) !== null && (
+                <p className="inbox-talk">{talkLine(snapshot, item)}</p>
+              )}
+              {item.canAccept && <AnswerButtons snapshot={snapshot} item={item} />}
               <div className="inbox-actions">
-                {item.canAccept && (
-                  <button
-                    type="button"
-                    className="button button-primary"
-                    disabled={running !== null}
-                    onClick={() => setOpen({ dialog: 'accept', item })}
-                  >
-                    Make it a task
-                  </button>
-                )}
-                {item.canDecline && (
+                {item.canAccept && item.lane !== null && (
                   <button
                     type="button"
                     className="button button-quiet"
                     disabled={running !== null}
-                    onClick={() => setOpen({ dialog: 'decline', item })}
+                    onClick={() => setOpen({ dialog: 'accept', item })}
                   >
-                    {item.canAccept ? 'Decline' : 'Withdraw'}
+                    Yes, but someone else builds it
+                  </button>
+                )}
+                {item.from === snapshot.me?.id && !item.canAccept && (
+                  <button
+                    type="button"
+                    className="button button-quiet"
+                    disabled={running !== null}
+                    onClick={() => setOpen({ dialog: 'withdraw', item })}
+                  >
+                    Take it back
                   </button>
                 )}
                 {!item.canAccept && (

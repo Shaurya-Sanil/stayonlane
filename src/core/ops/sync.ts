@@ -6,7 +6,7 @@
 import { loadBoard } from '../board.js';
 import { capLines } from '../changes.js';
 import { firstLine, git, gitValue } from '../git.js';
-import { TERMINAL, changeNews, markRead, readNews, unreadBy } from '../news.js';
+import { TERMINAL, changeNews, markRead, readNews, unreadBy, withHow } from '../news.js';
 import { ARCHIVE_DIR, CONTRACTS_DIR, TEAM_DIR } from '../paths.js';
 import { isAncestor, listRefs, remoteUrl, workingTree, type Repo } from '../repo.js';
 import { openPullRequestBranch, pushCommit } from '../team-commit.js';
@@ -75,7 +75,7 @@ export async function syncRepo(repo: Repo): Promise<SyncResult> {
     await recordChanges(repo, news);
     const unread = unreadBy(news, TERMINAL);
     markRead(news, TERMINAL, new Date());
-    return unread.map((entry) => entry.text);
+    return unread.map(withHow);
   });
   return {
     settings,

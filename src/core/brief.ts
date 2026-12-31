@@ -8,7 +8,7 @@ import type { Board, BoardTask } from './board.js';
 import { capLines } from './changes.js';
 import { describeClash, describeOthersClash, type OthersClash, type YourClash } from './clashes.js';
 import { laneHome } from './generate.js';
-import { canAccept, type InboxItem } from './inbox.js';
+import { questionFor, waitsForYou, type InboxItem } from './inbox.js';
 import { ARCHIVE_DIR, CONTRACTS_DIR, RULES_FILE, TASKS_DIR } from './paths.js';
 import { newestFirst, prototypeFolder, type Round } from './prototypes.js';
 import type { BriefData, CurrentTask, Direction, TaskRef, TaskState } from './snapshot-types.js';
@@ -41,7 +41,7 @@ export interface BriefInput {
   clashes?: YourClash[];
   /** Files two teammates both change; only a leader is told, since they merge. */
   othersClashes?: OthersClash[];
-  /** The ideas inbox; only the items you can accept are counted. */
+  /** The ideas inbox; only the items that wait for your answer are listed. */
   inbox?: InboxItem[];
   /** Where GitHub's checks run, when they merge tasks (merge: auto on GitHub); else null. */
   checksUrl?: string | null;
@@ -59,6 +59,9 @@ const MAX_OTHERS_CLASHES = 3;
 
 /** How many picked directions brief shows: the newest rounds' picks. */
 const MAX_DIRECTIONS = 2;
+
+/** How many requests brief spells out. The rest is in `inbox`. */
+const MAX_QUESTIONS = 2;
 
 // ---------------------------------------------------------------------------
 // The data
@@ -153,7 +156,9 @@ export function buildBrief({
       me.role === 'leader'
         ? othersClashes.slice(0, MAX_OTHERS_CLASHES).map(describeOthersClash)
         : [],
-    inbox: inbox.filter((item) => canAccept(team, me, item)).length,
+    questions: inbox
+      .filter((item) => waitsForYou(team, me, item))
+      .map((item) => questionFor(team, me, item)),
     // From main, like the board: a pick made after your task began still counts.
     directions: directions(team, me, board.rounds),
     asks,
@@ -442,15 +447,8 @@ function briefParts(data: BriefData): Part[] {
       cutOrder: 2,
     });
   }
-  if (data.inbox > 0) {
-    // A nudge for whoever decides; it's the first thing cut when over budget.
-    parts.push({
-      lines: [
-        `Inbox: ${data.inbox} ${data.inbox === 1 ? 'item' : 'items'} for you (${data.command} inbox)`,
-      ],
-      shorter: [],
-      cutOrder: 0,
-    });
+  if (data.questions.length > 0) {
+    parts.push(questionsPart(data));
   }
   if (data.asks.length > 0) {
     // Never cut: your person pressed a button and is waiting for it.
@@ -458,6 +456,23 @@ function briefParts(data: BriefData): Part[] {
   }
   parts.push({ lines: [data.next] });
   return parts;
+}
+
+/** What teammates asked for: someone waits for each answer, so it's never cut to nothing. */
+function questionsPart({ questions, command }: BriefData): Part {
+  const shown = questions.slice(0, MAX_QUESTIONS);
+  const more = questions.length - shown.length;
+  return {
+    lines: [
+      "ASK YOUR PERSON (Yes, No or Let's talk?), then run the command for what they pick:",
+      ...shown.flatMap(({ text, how }) => [`- ${text}`, `  ${how}`]),
+      ...(more > 0 ? [`- and ${more} more: ${command} inbox`] : []),
+    ],
+    shorter: [
+      `ASK YOUR PERSON: ${questions.length} from teammates wait for an answer: ${command} inbox`,
+    ],
+    cutOrder: 5,
+  };
 }
 
 function taskPart(data: BriefData): Part {

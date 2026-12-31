@@ -494,18 +494,18 @@ describe('team simulation', () => {
   it('Riya proposes an idea, and the leader makes it a task with her name on it', async () => {
     const idea = await cli(
       world.riya,
-      'propose',
+      'request',
       'Remember me checkbox',
       '--details',
       'Keep people signed in for 30 days.',
     );
     expect(idea.stdout).toContain(
-      'Added your idea to the inbox: riya-remember-me-checkbox (lane auth)',
+      'Asked Shaurya: "Remember me checkbox" (riya-remember-me-checkbox)',
     );
 
     await cli(world.leader, 'sync');
     expect((await cli(world.leader, 'brief')).stdout).toContain(
-      'Inbox: 1 item for you (npx stayonlane inbox)',
+      '- Riya asks: "Remember me checkbox" ("Keep people signed in for 30 days.")',
     );
     expect((await cli(world.leader, 'inbox')).stdout).toContain('Remember me checkbox');
     const accept = await cli(world.leader, 'inbox', 'accept', 'riya-remember');

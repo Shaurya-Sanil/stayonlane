@@ -3356,6 +3356,9 @@ textarea.prose-input {
   .app-document .hand-in-bar,
   .app-document .notice,
   .app-document .join-panel,
+  .app-document .plan-review,
+  .app-document .question,
+  .app-document .question-more,
   .app-document .toast,
   .app-document .panel,
   .app-document .panel-backdrop {
@@ -3691,4 +3694,67 @@ textarea.prose-input {
 
 .own-what {
   flex: 1 1 16rem;
+}
+
+/* Ask and answer: a teammate waits for this, so it looks like the plan card. */
+.question {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0 0 1rem;
+  padding: 0.9rem 1.1rem 1rem;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.question h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.question-from,
+.question-details,
+.question-more,
+.inbox-talk {
+  margin: 0;
+  max-width: 70ch;
+}
+
+.question-from {
+  color: var(--text-muted);
+}
+
+.question-details {
+  white-space: pre-line;
+}
+
+.question-more {
+  margin-bottom: 1rem;
+}
+
+.question-answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+}
+
+.question-answer ul {
+  flex: 1 1 18rem;
+}
+
+.answer-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.4rem;
+}
+
+.answer-note {
+  display: grid;
+  gap: 0.6rem;
+  max-width: 44rem;
+  margin-top: 0.4rem;
 }

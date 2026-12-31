@@ -11,7 +11,7 @@
 import { mkdir, open, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { TaskState } from './snapshot-types.js';
+import type { NewsKind, TaskState } from './snapshot-types.js';
 
 export interface NewsEntry {
   /** 1, 2, 3...: never reused, so "read up to 7" keeps its meaning. */
@@ -20,18 +20,18 @@ export interface NewsEntry {
   at: string;
   text: string;
   kind: NewsKind;
+  /** What the AI does with it (a command), for questions and answers. People don't need it. */
+  how?: string;
+  /** For a question: the inbox item it's about. */
+  item?: string;
+  /** For a question: it has its answer, so no AI should ask it anymore. */
+  answered?: boolean;
 }
 
-/**
- * clash: you and a teammate changed the same file.
- * merge: for a leader, two teammates changed the same file. Nothing to stop
- * editing, but good to know before merging both.
- * change: something started, finished, was added or decided.
- * work: a teammate pushed more commits on their task. Nice to know, but not
- * worth interrupting an AI for: it waits for the next prompt.
- * ask: you pressed a button on the board that is work for your AI (asks.ts).
- */
-export type NewsKind = 'clash' | 'merge' | 'change' | 'work' | 'ask';
+/** An entry before it's in the log. */
+export type NewsLine = Pick<NewsEntry, 'text' | 'kind' | 'how' | 'item'>;
+
+export type { NewsKind };
 
 /** The board as it was at the last check: what the next check compares with. */
 export interface Seen {
@@ -150,7 +150,7 @@ async function takeLock(lock: string, waitMs: number): Promise<boolean> {
 }
 
 /** Adds lines to the log (inside changeNews), and drops the oldest ones. */
-export function addEntries(news: News, lines: Pick<NewsEntry, 'text' | 'kind'>[], now: Date): void {
+export function addEntries(news: News, lines: NewsLine[], now: Date): void {
   let n = news.entries.at(-1)?.n ?? 0;
   for (const line of lines) {
     n++;
@@ -163,19 +163,47 @@ const DAY_MS = 24 * 60 * 60_000;
 
 /**
  * What came in during the last day, for `brief`: it's read at the start of a
- * session, when nobody knows what the last one heard. Only the changes: brief
- * says itself who is working on what, and which files clash right now.
+ * session, when nobody knows what the last one heard. Only the changes and
+ * the answers: brief says itself who is working on what, which files clash,
+ * and what waits for your decision right now.
  */
 export function recentNews(news: News, now: Date): string[] {
   return news.entries
-    .filter((entry) => entry.kind === 'change' && now.getTime() - Date.parse(entry.at) < DAY_MS)
+    .filter(({ kind }) => kind === 'change' || kind === 'answer')
+    .filter((entry) => now.getTime() - Date.parse(entry.at) < DAY_MS)
     .map((entry) => entry.text);
 }
 
-/** What `reader` hasn't heard yet, oldest first. */
+/** A line with what to do about it, for `news` and `sync` in a terminal. */
+export function withHow({ text, how }: Pick<NewsEntry, 'text' | 'how'>): string {
+  return how === undefined ? text : `${text} ${how}`;
+}
+
+/**
+ * What `reader` hasn't heard yet, oldest first. A new AI session also hears
+ * the older questions that are still open: a teammate waits for the answer.
+ */
 export function unreadBy(news: News, reader: string): NewsEntry[] {
-  const upTo = news.readers[reader]?.upTo ?? startFor(news, reader);
-  return news.entries.filter((entry) => entry.n > upTo);
+  const known = news.readers[reader];
+  const upTo = known?.upTo ?? startFor(news, reader);
+  return news.entries.filter(
+    ({ n, kind, answered }) =>
+      answered !== true && (n > upTo || (known === undefined && kind === 'question')),
+  );
+}
+
+/**
+ * Marks the questions that have their answer (inside changeNews). You can
+ * answer on the board, in the chat or in a terminal, and another leader can
+ * be first: your AI shouldn't ask you again. The entry stays in the log,
+ * because removing the last one would reuse its number.
+ */
+export function closeQuestions(news: News, isAnswered: (item: string) => boolean): void {
+  for (const entry of news.entries) {
+    if (entry.item !== undefined && isAnswered(entry.item)) {
+      entry.answered = true;
+    }
+  }
 }
 
 /**

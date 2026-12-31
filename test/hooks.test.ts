@@ -116,7 +116,7 @@ describe('the commit hook', () => {
   it('warns when a member edits files only leaders change', async () => {
     const result = await arjunCommits('.team/RULES.md', 'T-001: my own rules');
     expect(result.stderr).toContain('Warning: only leaders change .team/RULES.md.');
-    expect(result.stderr).toContain('npx stayonlane propose "<what>"');
+    expect(result.stderr).toContain('npx stayonlane request "<what>"');
   });
 
   it("lets a leader's skeleton lay out every lane, but not a member's", async () => {

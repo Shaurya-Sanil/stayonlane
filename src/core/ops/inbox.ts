@@ -1,4 +1,4 @@
-// propose, request and inbox accept/decline (docs/SPEC.md section 14.5).
+// request, and inbox accept/decline/talk (docs/SPEC.md sections 14.5 and 21).
 // Each one is a single team change, like the leader's commands, but anyone
 // can propose or request: that's the point.
 
@@ -17,6 +17,7 @@ import {
   type InboxItem,
 } from '../inbox.js';
 import { gitEmail } from '../identity.js';
+import { changeNews, closeQuestions } from '../news.js';
 import { INBOX_DIR, TEAM_FILE } from '../paths.js';
 import { atCommit, type Repo } from '../repo.js';
 import {
@@ -25,7 +26,7 @@ import {
   type TeamChangeRequest,
 } from '../team-commit.js';
 import { findLane, lanesOf, loadTeam, type Lane, type Member, type Team } from '../team.js';
-import { slugify } from '../text.js';
+import { clipText, slugify } from '../text.js';
 import { addTask, taskIdsOnBranches } from './leader.js';
 import { loadFreshTeam, loadTeamAndMe, mainTarget } from './shared.js';
 
@@ -37,6 +38,8 @@ export interface InboxChange {
   command: string;
   /** The item's id (propose, request) or the item that was handled (accept, decline). */
   item: InboxItem;
+  /** Who ran it: you. */
+  by: string;
   warnings: string[];
 }
 
@@ -58,6 +61,12 @@ export async function propose(repo: Repo, options: ProposeOptions): Promise<Inbo
   if (lane === undefined) {
     const mine = lanesOf(team, me.id);
     lane = mine.length === 1 ? mine[0]?.id : undefined;
+  }
+  if (findLane(team, title) !== undefined) {
+    throw new LanesError(
+      `what do you need from ${title}?`,
+      `${team.config.settings.command} request ${title} "<what>"`,
+    );
   }
   return addItem(repo, team, me, {
     kind: 'idea',
@@ -114,7 +123,7 @@ async function addItem(
       files.write(inboxPath(item.id), serializeInboxItem(item));
     },
   });
-  return { outcome, team, command: team.config.settings.command, item, warnings };
+  return { outcome, team, command: team.config.settings.command, item, by: me.id, warnings };
 }
 
 function checkTitle(raw: string, kind: string, example: string): string {
@@ -229,11 +238,13 @@ export async function acceptItem(repo: Repo, options: AcceptOptions): Promise<Ac
     },
   };
   const outcome = await commitTeamChange(repo, mainTarget(team.config.settings), change);
+  await closeQuestion(repo, required(accepted));
   return {
     outcome,
     team,
     command,
     item: required(accepted),
+    by: me.id,
     warnings,
     taskId: created.id,
     taskFile: created.file,
@@ -273,11 +284,58 @@ export async function declineItem(repo: Repo, options: DeclineOptions): Promise<
     },
   };
   const outcome = await commitTeamChange(repo, mainTarget(team.config.settings), change);
-  return { outcome, team, command, item: required(declined), warnings: [] };
+  await closeQuestion(repo, required(declined));
+  return { outcome, team, command, item: required(declined), by: me.id, warnings: [] };
 }
+
+export interface TalkOptions {
+  item: string;
+  /** What to talk about, so they can think about it before you do. */
+  note?: string;
+}
+
+/**
+ * "Let's talk": no yes and no no yet. The item stays, with who wants to talk
+ * and about what, and the person who asked hears it.
+ */
+export async function talkAboutItem(repo: Repo, options: TalkOptions): Promise<InboxChange> {
+  const { team, me } = await loadTeamAndMe(repo);
+  const { command } = team.config.settings;
+  const note = clipText((options.note ?? '').trim().replace(/\s+/g, ' '), MAX_TALK_LENGTH);
+  let talked: InboxItem | null = null;
+
+  const change: TeamChangeRequest = {
+    message: 'team: talk about an inbox item',
+    slug: `talk-${slugify(options.item, 30)}`,
+    async apply(files) {
+      const current = await loadTeam(files);
+      const item = findInboxItem(await readInbox(files), options.item, command);
+      if (!canAccept(current, me, item)) {
+        throw new LanesError(
+          `only ${deciders(current, item)} can answer ${item.id}.`,
+          'you can just message them',
+        );
+      }
+      talked = { ...item, talk: { by: me.id, note } };
+      files.write(inboxPath(item.id), serializeInboxItem(talked));
+      change.message = `team: let's talk about ${item.id}`;
+    },
+  };
+  const outcome = await commitTeamChange(repo, mainTarget(team.config.settings), change);
+  await closeQuestion(repo, required(talked));
+  return { outcome, team, command, item: required(talked), by: me.id, warnings: [] };
+}
+
+/** Long enough for a question, short enough for one line of news. */
+const MAX_TALK_LENGTH = 200;
 
 // ---------------------------------------------------------------------------
 // Helpers
+
+/** You answered it here, so your AI in this clone doesn't ask you anymore. */
+async function closeQuestion(repo: Repo, item: InboxItem): Promise<void> {
+  await changeNews(repo.commonDir, 2_000, (news) => closeQuestions(news, (id) => id === item.id));
+}
 
 function requireLane(team: Team, laneId: string): Lane {
   const lane = findLane(team, laneId);

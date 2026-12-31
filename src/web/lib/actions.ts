@@ -22,6 +22,7 @@ import type {
   NewTaskBody,
   OwnBody,
   PickBody,
+  TalkBody,
 } from '../../ui/api-types.js';
 
 export type ActionRequest =
@@ -35,6 +36,7 @@ export type ActionRequest =
   | { kind: 'inbox-add'; body: InboxBody }
   | { kind: 'accept'; itemId: string; body: AcceptBody }
   | { kind: 'decline'; itemId: string; body: DeclineBody }
+  | { kind: 'talk'; itemId: string; body: TalkBody }
   | { kind: 'join'; body: JoinBody }
   | { kind: 'new-round'; body: NewRoundBody }
   | { kind: 'pick'; slug: string; body: PickBody }
@@ -62,6 +64,7 @@ export function endpoint(request: ActionRequest): string {
       return './api/inbox';
     case 'accept':
     case 'decline':
+    case 'talk':
       return `./api/inbox/${request.itemId}/${request.kind}`;
     case 'join':
       return './api/join';
@@ -250,7 +253,7 @@ function commandWords(request: ActionRequest): string[] {
       const extra = option('--details', details);
       return kind === 'request'
         ? ['request', arg(lane, '<lane>'), arg(title, '"<what you need>"'), ...extra]
-        : ['propose', arg(title, '"<idea>"'), ...option('--lane', lane), ...extra];
+        : ['request', arg(title, '"<idea>"'), ...option('--lane', lane), ...extra];
     }
     case 'accept':
       return [
@@ -262,6 +265,10 @@ function commandWords(request: ActionRequest): string[] {
       ];
     case 'decline':
       return ['inbox', 'decline', request.itemId, ...option('--reason', request.body.reason)];
+    case 'talk': {
+      const { note } = request.body;
+      return ['inbox', 'talk', request.itemId, ...(note ? [arg(note, '')] : [])];
+    }
     case 'join':
       return request.body.member !== undefined
         ? ['join', request.body.member]
