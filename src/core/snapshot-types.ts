@@ -54,6 +54,8 @@ export interface BriefData {
   contracts: { name: string; summary: string | null; file: string }[];
   rules: { file: string; sections: string[] };
   laneNotes: string[];
+  /** How much checking each task gets, from the project's size (null: none was set). */
+  checks: { size: string; text: string } | null;
   teammates: { name: string; task: TaskRef }[];
   fetchNote: string;
   /** The team news of the last day, at most 10 lines (docs/SPEC.md section 17). */

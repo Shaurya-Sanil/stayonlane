@@ -4,6 +4,7 @@
 
 import { budgetFor, isBudgetKey, type Budgets } from './budgets.js';
 import { LanesError } from './errors.js';
+import { PROJECT_SIZES, isProjectSize, type ProjectSize } from './size.js';
 import { parseFrontmatter } from './frontmatter.js';
 import { CONTRACTS_DIR, MEMBERS_DIR, TEAM_FILE, memberFile } from './paths.js';
 import type { Role } from './snapshot-types.js';
@@ -41,7 +42,16 @@ export interface Settings {
   budgets: Budgets;
   /** An in-progress task with no commit for this many hours is "quiet" (section 14.1). */
   quietAfterHours: number;
+  /** How big the project is (section 18.1); null for a team from before it was asked. */
+  size: ProjectSize | null;
+  /**
+   * Who merges finished work (section 18.6): "auto", the check merges what
+   * passes; "leader", a leader merges each pull request.
+   */
+  merge: MergeMode;
 }
+
+export type MergeMode = 'auto' | 'leader';
 
 export interface TeamConfig {
   version: 1;
@@ -84,6 +94,9 @@ export const DEFAULT_SETTINGS: Settings = {
   agents: [],
   budgets: {},
   quietAfterHours: 72,
+  size: null,
+  // A team from before 0.3 merged pull requests by hand; it keeps doing so.
+  merge: 'leader',
 };
 
 // ---------------------------------------------------------------------------
@@ -174,7 +187,35 @@ function parseSettings(value: unknown): Settings {
     agents: stringList(object, 'agents', context, 'agents: [claude]'),
     budgets: parseBudgets(object.budgets, context),
     quietAfterHours: parseQuietAfter(object.quietAfter) ?? defaults.quietAfterHours,
+    size: parseSize(optionalString(object, 'size', context, 'size: quick')),
+    merge: parseMerge(optionalString(object, 'merge', context, 'merge: auto')),
   };
+}
+
+function parseSize(value: string | undefined): ProjectSize | null {
+  if (value === undefined || value === '') {
+    return null;
+  }
+  if (!isProjectSize(value)) {
+    throw new LanesError(
+      `${TEAM_FILE}: settings.size should be one of ${PROJECT_SIZES.join(', ')}.`,
+      `set it in ${TEAM_FILE}, e.g.: size: quick`,
+    );
+  }
+  return value;
+}
+
+function parseMerge(value: string | undefined): MergeMode {
+  if (value === undefined || value === '') {
+    return DEFAULT_SETTINGS.merge;
+  }
+  if (value !== 'auto' && value !== 'leader') {
+    throw new LanesError(
+      `${TEAM_FILE}: settings.merge should be auto or leader.`,
+      `set it in ${TEAM_FILE}: merge: auto   (the check merges what passes) or merge: leader`,
+    );
+  }
+  return value;
 }
 
 /**

@@ -49,7 +49,7 @@ tasks:
     owner: riya
     goal: A page that lists today's dishes.
     acceptance: [Shows the dishes from GET /api/menu]
-    depends_on: [menu-api]
+    depends_on: []
 `;
 
 /** A file as it is on the remote's main: what every teammate gets. */
@@ -142,8 +142,7 @@ describe('plan apply', () => {
         'GET /api/menu -> 200 [{ id, name, price }]',
     );
     expect(await onMain('.team/tasks/T-002-menu-page.md')).toBe(
-      '---\nid: T-002\ntitle: Menu page\nlane: web\nowner: riya\nstatus: todo\n' +
-        'depends_on: [T-001]\n---\n' +
+      '---\nid: T-002\ntitle: Menu page\nlane: web\nowner: riya\nstatus: todo\n---\n' +
         "Goal: A page that lists today's dishes.\nAcceptance:\n- Shows the dishes from GET /api/menu",
     );
     expect(await onMain('.team/PROJECT.md')).toBe(

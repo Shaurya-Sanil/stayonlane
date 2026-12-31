@@ -3,7 +3,7 @@
 // and writes the drafts; it never calls an AI itself.
 
 import { parseArgs } from 'node:util';
-import { UsageError } from '../../core/errors.js';
+import { LanesError, UsageError } from '../../core/errors.js';
 import { buildInvite } from '../../core/invite.js';
 import {
   applyPlan,
@@ -26,8 +26,11 @@ import { reportTeamChange, say, sayDone, warn } from '../output.js';
 import { ask, canAsk, confirm } from '../prompt.js';
 import { terminalStyle } from '../style.js';
 import { printInvite } from './invite.js';
+import { askSize, checkSize } from '../size-question.js';
+import type { ProjectSize } from '../../core/size.js';
 
-export const usage = `Usage: stayonlane plan                  ask about your project and group (leaders)
+export const usage = `Usage: stayonlane plan [--size <size>]   ask about your project and group (leaders)
+       stayonlane plan --idea "<text>" [--size <size>]   the same, without questions
        stayonlane plan check            check the plan your AI filled in
        stayonlane plan apply [--yes]    apply it as one commit (leaders)
 
@@ -36,13 +39,21 @@ your group, then writes ${PLAN_FILE} and ${PLAN_REQUEST_FILE}.
 Your AI reads the request, fills in lanes and tasks, and runs "plan check"
 until it says OK. You read the summary and apply it. Nothing is shared
 until you apply.
-  --yes  apply without asking (needed when there's no terminal to ask in)`;
+  --idea  what you're building, in a sentence or two: skips the questions, so
+          your AI can run it. The people are the team's members (add them first:
+          stayonlane member add <id> --name "Their Name" --github <user>).
+  --size  quick, normal or careful, if the team hasn't said yet (init asks it)
+  --yes   apply without asking (needed when there's no terminal to ask in)`;
 
 export async function run(args: string[], cwd: string): Promise<void> {
   const { values, positionals } = parseOrExplain(usage, () =>
     parseArgs({
       args,
-      options: { yes: { type: 'boolean', short: 'y' } },
+      options: {
+        yes: { type: 'boolean', short: 'y' },
+        idea: { type: 'string' },
+        size: { type: 'string' },
+      },
       allowPositionals: true,
       strict: true,
     }),
@@ -60,12 +71,19 @@ export async function run(args: string[], cwd: string): Promise<void> {
   if (values.yes && subcommand !== 'apply') {
     throw new UsageError('--yes is only for "plan apply".', 'stayonlane plan apply --yes');
   }
+  if ((values.idea !== undefined || values.size !== undefined) && subcommand !== undefined) {
+    throw new UsageError(
+      '--idea and --size are for "plan" itself, before your AI fills the plan in.',
+      'stayonlane plan --idea "<what you\'re building>"',
+    );
+  }
   if (subcommand === 'check') {
     await check(cwd);
   } else if (subcommand === 'apply') {
     await apply(cwd, values.yes === true);
   } else {
-    await askAndWrite(cwd);
+    const size = values.size === undefined ? undefined : checkSize(values.size);
+    await askAndWrite(cwd, { idea: values.idea, size });
   }
 }
 
@@ -186,28 +204,60 @@ function table(rows: string[][]): string[] {
   );
 }
 
+/** What `plan` was given as flags. */
+export interface PlanFlags {
+  idea?: string | undefined;
+  size?: ProjectSize | undefined;
+}
+
 /** The questions, then the drafts. `init` calls this too, when the leader says yes. */
-export async function askAndWrite(cwd: string): Promise<void> {
+export async function askAndWrite(cwd: string, flags: PlanFlags = {}): Promise<void> {
   const repo = await openRepo(cwd);
   const { team, me, draftExists } = await startPlan(repo);
   const command = team.config.settings.command;
-  if (!canAsk()) {
-    // An AI tool or a script can't answer questions; the leader has to.
-    throw new UsageError(
-      'plan asks you questions, so it needs a terminal.',
-      `run "${command} plan" yourself in a terminal (or write ${PLAN_FILE} by hand: docs/SPEC.md section 13.3)`,
-    );
-  }
-  if (draftExists && !(await confirm(`There's a plan in ${PLAN_FILE} already. Start over?`))) {
-    say(`Kept your plan. Check it with: ${command} plan check`);
-    return;
-  }
+  // A size only goes into the plan when the team hasn't got one yet.
+  const needsSize = team.config.settings.size === null;
 
-  say(
-    "Let's plan the work. Your AI will split it into lanes and tasks; you check it before anything is saved.",
-  );
-  say();
-  const answers = await askPlanQuestions({ ask, say }, team, me);
+  let answers: PlanAnswers;
+  if (flags.idea !== undefined) {
+    // No questions: the leader's AI can run this. Everyone on the team is in
+    // the plan, with no kind of work given (the AI asks, or guesses from the idea).
+    if (flags.idea.trim() === '') {
+      throw new UsageError('--idea is empty.', `${command} plan --idea "<what you're building>"`);
+    }
+    if (draftExists) {
+      // The drafts aren't committed, so writing over a filled-in plan loses it for good.
+      throw new LanesError(
+        `there's a plan in ${PLAN_FILE} already, and plan --idea won't write over it.`,
+        `${command} plan check   (or delete ${PLAN_FILE} to start over)`,
+      );
+    }
+    answers = {
+      idea: flags.idea,
+      members: team.members.map((member) => ({ id: member.id, name: member.name })),
+      ...(needsSize && { size: flags.size ?? 'quick' }),
+    };
+  } else {
+    if (!canAsk()) {
+      // An AI tool or a script can't answer questions: give it the idea instead.
+      throw new UsageError(
+        'plan asks you questions, so it needs a terminal.',
+        `${command} plan --idea "<what you're building>"   (no questions; add people first with: ${command} member add)`,
+      );
+    }
+    if (draftExists && !(await confirm(`There's a plan in ${PLAN_FILE} already. Start over?`))) {
+      say(`Kept your plan. Check it with: ${command} plan check`);
+      return;
+    }
+    say(
+      "Let's plan the work. Your AI will split it into lanes and tasks; you check it before anything is saved.",
+    );
+    say();
+    answers = await askPlanQuestions({ ask, say }, team, me);
+    if (needsSize) {
+      answers.size = flags.size ?? (await askSize());
+    }
+  }
   await writePlanDraft(repo, answers);
 
   say();
@@ -216,7 +266,10 @@ export async function askAndWrite(cwd: string): Promise<void> {
     `Wrote ${PLAN_FILE} (${people} ${people === 1 ? 'person' : 'people'}) and ${PLAN_REQUEST_FILE}.`,
   );
   say(`Next: tell your AI:  "Read ${PLAN_REQUEST_FILE} and do what it says."`);
-  say(`Then: ${command} plan apply`);
+  say('  It fills in the plan and builds the skeleton, so nobody waits for it.');
+  say(
+    `Then: ${command} plan apply   (then: ${command} invite, for the message to send each person)`,
+  );
 }
 
 /** How the questions reach the leader. Tests pass a script instead. */

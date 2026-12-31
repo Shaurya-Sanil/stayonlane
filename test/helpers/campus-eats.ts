@@ -47,6 +47,7 @@ export function brief(fields: Partial<BriefData> = {}): BriefData {
     contracts: [],
     rules: { file: '.team/RULES.md', sections: [] },
     laneNotes: [],
+    checks: null,
     teammates: [],
     fetchNote: '',
     changes: [],

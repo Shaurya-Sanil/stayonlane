@@ -114,6 +114,8 @@ describe('identity', () => {
         agents: [],
         budgets: {},
         quietAfterHours: 72,
+        size: null,
+        merge: 'leader',
       },
     },
     members: [{ id: 'riya', name: 'Riya', role: 'member', emails: ['riya@example.com'] }],

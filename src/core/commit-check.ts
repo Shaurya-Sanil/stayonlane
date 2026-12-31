@@ -119,6 +119,11 @@ export interface CommitCheck {
   blocked: Finding | null;
 }
 
+/** "setup: skeleton": the commit that lays out the project before the first task. */
+export function isSetupCommit(subject: string): boolean {
+  return subject.startsWith('setup:');
+}
+
 /** Files git writes next to the message while a merge, cherry-pick or revert is going on. */
 const IN_PROGRESS = ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD'];
 
@@ -162,7 +167,11 @@ export async function checkCommit(root: string, messageFile: string): Promise<Co
     return result;
   }
 
-  const violations = laneViolations(team, me.id, files);
+  const text = messageText(message);
+  // The skeleton (docs/SPEC.md section 18.2) is a leader's AI laying out every
+  // lane's folder before anyone starts: that's setting up, not editing a lane.
+  const settingUp = me.role === 'leader' && isSetupCommit(text);
+  const violations = settingUp ? [] : laneViolations(team, me.id, files);
   if (violations.length > 0) {
     const fix =
       `git restore --staged ${violations.map((v) => quoteFile(v.file)).join(' ')}   ` +
@@ -178,7 +187,6 @@ export async function checkCommit(root: string, messageFile: string): Promise<Co
     }
   }
 
-  const text = messageText(message);
   const unnoted = sharedWithoutNote(team, files, text);
   if (unnoted.length > 0) {
     result.warnings.push({

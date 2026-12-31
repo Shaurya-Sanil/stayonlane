@@ -1,7 +1,7 @@
 // `stayonlane plan` (docs/SPEC.md sections 13.1-13.3): the questions, and the
 // two drafts they become. A script plays the leader at the keyboard.
 
-import { readFile } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { askPlanQuestions, type QuestionIo } from '../src/cli/commands/plan.js';
@@ -167,6 +167,11 @@ describe('the drafts', () => {
     );
     expect(request).toContain('- src/\n  - src/pages/\n');
     expect(request).toContain('Nothing yet: this is a new team.');
+    // init made it a quick project: small tasks, light checks, no scaffold task.
+    expect(request).toContain('Size: quick (an afternoon or a hackathon).');
+    expect(request).toContain("1 to 3 per person, each under an hour of an AI's work");
+    expect(request).toContain('Build it and try it once.');
+    expect(request).toContain('Commit it as `setup: skeleton` and push it');
     expect(request).toContain('Run `npx stayonlane plan check`');
     expect(request).not.toContain('{{');
   });
@@ -182,8 +187,39 @@ describe('the drafts', () => {
     expect(result.code).toBe(2);
     expect(result.stderr).toBe(
       'Error: plan asks you questions, so it needs a terminal.\n' +
-        'Fix: run "npx stayonlane plan" yourself in a terminal (or write .team/plan.yml by hand: docs/SPEC.md section 13.3)\n',
+        'Fix: npx stayonlane plan --idea "<what you\'re building>"   (no questions; add people first with: npx stayonlane member add)\n',
     );
+  });
+
+  it("won't write over a plan with --idea", async () => {
+    const result = await runCli(world.leader, 'plan', '--idea', 'Something else');
+    expect(result.code).toBe(1);
+    expect(result.stderr).toBe(
+      "Error: there's a plan in .team/plan.yml already, and plan --idea won't write over it.\n" +
+        'Fix: npx stayonlane plan check   (or delete .team/plan.yml to start over)\n',
+    );
+  });
+
+  it("writes the drafts without a terminal, given --idea: for the leader's AI", async () => {
+    await rm(path.join(world.leader, PLAN_FILE));
+    const result = await runCli(world.leader, 'plan', '--idea', 'A food ordering app.');
+    expect(result.stderr).toBe('');
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('It fills in the plan and builds the skeleton');
+    const plan = await readFile(path.join(world.leader, PLAN_FILE), 'utf8');
+    // The team's members are the people; init already set the size.
+    expect(plan).toContain('idea: A food ordering app.\n');
+    expect(plan).toContain('members:\n  - { id: shaurya, name: Shaurya }\n');
+    expect(plan).not.toContain('size:');
+  });
+
+  it('only takes --idea and --size with plan itself', async () => {
+    const wrong = await runCli(world.leader, 'plan', 'check', '--idea', 'x');
+    expect(wrong.code).toBe(2);
+    expect(wrong.stderr).toContain('--idea and --size are for "plan" itself');
+    const size = await runCli(world.leader, 'plan', '--idea', 'x', '--size', 'huge');
+    expect(size.code).toBe(2);
+    expect(size.stderr).toContain('"huge" isn\'t a project size.');
   });
 
   it('refuses someone who is not on the team', async () => {

@@ -11,16 +11,20 @@ import { slugify } from '../../core/text.js';
 import { parseOrExplain, splitList } from '../args.js';
 import { reportTeamChange, say, sayDone } from '../output.js';
 import { ask, canAsk, confirm } from '../prompt.js';
+import { askSize, checkSize } from '../size-question.js';
 import { installHooks } from './hooks.js';
 
 export const usage = `Usage: stayonlane init [--project <name>] [--member <id>] [--name <name>]
-                       [--github <user>] [--agents antigravity,claude] [--main <branch>] [--yes]
-                       [--no-hooks]
+                       [--github <user>] [--agents antigravity,claude] [--main <branch>]
+                       [--size quick|normal|careful] [--yes] [--no-hooks]
 
 Sets up stayonlane in this repo (the team leader runs this once). Creates
 .team/ and AGENTS.md, commits them and pushes to main, and installs the lane
 check that runs before each commit, and team news for your AI (--no-hooks skips both).
-Without --yes it asks for anything you didn't pass as a flag.`;
+Without --yes it asks for anything you didn't pass as a flag.
+  --size  how big the project is: quick (an afternoon or a hackathon, the
+          default), normal (a week or two) or careful (a month or more). It
+          sets how big each task is and how much each one is checked.`;
 
 export async function run(args: string[], cwd: string): Promise<void> {
   const { values } = parseOrExplain(usage, () =>
@@ -33,6 +37,7 @@ export async function run(args: string[], cwd: string): Promise<void> {
         github: { type: 'string' },
         agents: { type: 'string' },
         main: { type: 'string' },
+        size: { type: 'string' },
         yes: { type: 'boolean', short: 'y' },
         'no-hooks': { type: 'boolean' },
       },
@@ -70,6 +75,8 @@ export async function run(args: string[], cwd: string): Promise<void> {
       'claude',
     ),
   );
+  const size =
+    values.size !== undefined ? checkSize(values.size) : interactive ? await askSize() : 'quick';
   const mainBranch = values.main ?? (await detectMainBranch(repo, DEFAULT_SETTINGS.remote));
 
   const outcome = await initTeam(repo, {
@@ -78,6 +85,7 @@ export async function run(args: string[], cwd: string): Promise<void> {
     name,
     agents,
     mainBranch,
+    size,
     ...(github !== '' && { github }),
   });
 
@@ -95,11 +103,16 @@ export async function run(args: string[], cwd: string): Promise<void> {
     return;
   }
   const command = DEFAULT_SETTINGS.command;
-  say('Next steps:');
-  say(`  Plan teammates, lanes and tasks with your AI:  ${command} plan`);
-  say('  Or set them up by hand:');
-  say(`    1. Add each teammate:  ${command} member add <id> --name "Their Name"`);
-  say(`    2. Add lanes:          ${command} lane add <id> --paths "src/x/**" --owner <member>`);
-  say(`    3. Add tasks:          ${command} task new "<title>" --lane <lane> --owner <member>`);
-  say(`  Then send your group the invite (how to get the repo and join):  ${command} invite`);
+  // The whole start is the leader's (and their AI's): the group is invited
+  // last, once there's work waiting for each of them.
+  say('Next steps: (you or your AI can do each one)');
+  say(
+    `  1. Plan the work:  ${command} plan   (it asks what you're building and who's in your group)`,
+  );
+  say(
+    `     Your AI can run it too: ${command} member add <id> --name "Their Name" --github <user> for each person, then ${command} plan --idea "<what you're building>"`,
+  );
+  say('  2. Your AI follows .team/plan-request.md: it fills in the plan and builds the skeleton.');
+  say(`  3. Apply the plan:  ${command} plan apply`);
+  say(`  4. Send each person their own message:  ${command} invite`);
 }
