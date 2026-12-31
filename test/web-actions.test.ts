@@ -105,6 +105,7 @@ describe('which buttons show', () => {
       lane: 'auth',
       title: 'x',
       details: '',
+      talk: null,
       canAccept: true,
       canDecline: true,
     };
@@ -171,14 +172,14 @@ describe('requests and "Same as:" hints', () => {
     const hint = (request: ActionRequest) => sameAs(command, request);
 
     expect(hint({ kind: 'inbox-add', body: { kind: 'idea', title: 'Dark mode' } })).toBe(
-      'npx stayonlane propose "Dark mode"',
+      'npx stayonlane request "Dark mode"',
     );
     expect(
       hint({
         kind: 'inbox-add',
         body: { kind: 'idea', title: 'Dark mode', lane: 'ui', details: 'Follow the system.' },
       }),
-    ).toBe('npx stayonlane propose "Dark mode" --lane ui --details "Follow the system."');
+    ).toBe('npx stayonlane request "Dark mode" --lane ui --details "Follow the system."');
     expect(hint({ kind: 'inbox-add', body: { kind: 'request', title: '' } })).toBe(
       'npx stayonlane request <lane> "<what you need>"',
     );
@@ -187,6 +188,9 @@ describe('requests and "Same as:" hints', () => {
     );
     expect(hint({ kind: 'decline', itemId: 'riya-x', body: { reason: 'Not now' } })).toBe(
       'npx stayonlane inbox decline riya-x --reason "Not now"',
+    );
+    expect(hint({ kind: 'talk', itemId: 'riya-x', body: { note: 'Which page?' } })).toBe(
+      'npx stayonlane inbox talk riya-x "Which page?"',
     );
   });
 

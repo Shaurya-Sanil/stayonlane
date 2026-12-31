@@ -152,6 +152,7 @@ export function buildSnapshot({
       lane: item.lane ?? null,
       title: item.title,
       details: item.details,
+      talk: item.talk ?? null,
       canAccept: me !== null && canAccept(team, me, item),
       canDecline: me !== null && canDecline(team, me, item),
     })),
@@ -208,9 +209,10 @@ export function buildSnapshot({
         ? view.news.entries
             // What you asked your own AI for isn't news from the team.
             .filter((entry) => entry.kind !== 'ask')
-            .slice(-NEWS_SHOWN)
+            // An answer to you stays, however busy the day is.
+            .filter(({ kind }, i, all) => kind === 'answer' || i >= all.length - NEWS_SHOWN)
             .reverse()
-            .map(({ at, text }) => ({ at, text }))
+            .map(({ at, text, kind }) => ({ at, text, kind }))
         : [],
     offline:
       mode === 'local' &&

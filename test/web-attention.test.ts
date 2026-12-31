@@ -47,14 +47,6 @@ describe('needs attention', () => {
         mine: false,
       },
       {
-        kind: 'decide',
-        tone: 'info',
-        text: 'A request waits for a decision: "Show the error message".',
-        who: 'You or Shaurya can decide.',
-        action: { kind: 'link', href: '#/ideas', label: 'Decide' },
-        mine: true,
-      },
-      {
         kind: 'review',
         tone: 'info',
         text: 'Task T-003 is finished and waits for review.',
@@ -172,7 +164,9 @@ describe('needs attention', () => {
       lane: null,
       canAccept: false,
     };
-    const snapshot = { ...base, report: null, inbox: [...base.inbox, idea] } as Snapshot;
+    // Someone said "let's talk" about the first one. New ones pop up instead (web-questions.test.ts).
+    const talking = base.inbox.map((item) => ({ ...item, talk: { by: 'riya', note: '' } }));
+    const snapshot = { ...base, report: null, inbox: [...talking, idea] } as Snapshot;
     expect(attention(snapshot, NOW)).toEqual([
       expect.objectContaining({
         text: '2 ideas and requests wait for a decision.',

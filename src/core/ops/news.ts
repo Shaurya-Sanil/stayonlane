@@ -18,20 +18,22 @@ import {
 import { fetchInBackground } from '../download.js';
 import { git } from '../git.js';
 import { gitEmail } from '../identity.js';
-import { canAccept, type InboxItem } from '../inbox.js';
+import { questionFor, waitsForYou, type InboxItem } from '../inbox.js';
 import {
   addEntries,
   changeNews,
   checkedRecently,
   clashKey,
+  closeQuestions,
   readNews,
   type News,
-  type NewsEntry,
+  type NewsLine,
   type Seen,
 } from '../news.js';
 import { ARCHIVE_DIR, PROTOTYPES_DIR, TASKS_DIR, TEAM_DIR } from '../paths.js';
 import { remoteUrl, workingTree, type Repo } from '../repo.js';
 import { loadTeam, type Member, type Team } from '../team.js';
+import { describeAnswers } from './answers.js';
 import { describeFileChanges, mainFileChanges } from './team-files.js';
 import { teamOnMain } from './view.js';
 
@@ -108,6 +110,10 @@ export async function recordChanges(repo: Repo, news: News): Promise<void> {
     ...(seen === null ? [] : await describeChanges(repo, seen, { team, me, board, inbox })),
   ];
   addEntries(news, lines, now);
+  const waiting = new Set(
+    inbox.filter((item) => me !== null && waitsForYou(team, me, item)).map(({ id }) => id),
+  );
+  closeQuestions(news, (item) => !waiting.has(item));
   news.seen = remember(board, inbox, { ...sameFiles, others }, seen);
   news.checkedAt = now.toISOString();
 }
@@ -163,16 +169,17 @@ async function loadTeamNow(repo: Repo): Promise<TeamNow> {
 // ---------------------------------------------------------------------------
 // What changed since the last check
 
-type Line = Pick<NewsEntry, 'text' | 'kind'>;
-
-const change = (text: string): Line => ({ text, kind: 'change' });
+const change = (text: string): NewsLine => ({ text, kind: 'change' });
 
 async function describeChanges(
   repo: Repo,
   seen: Seen,
   { team, me, board, inbox }: TeamNow,
-): Promise<Line[]> {
-  const files = await mainFileChanges(repo, seen.mainRev, board.mainRev).catch(() => []);
+): Promise<NewsLine[]> {
+  const [files, answers] = await Promise.all([
+    mainFileChanges(repo, seen.mainRev, board.mainRev).catch(() => []),
+    describeAnswers(repo, team, me, board, seen.mainRev),
+  ]);
   // Your own team changes aren't news to you.
   const byOthers =
     files.length === 0 ? new Set<string>() : await changedByOthers(repo, seen, board, me);
@@ -194,10 +201,15 @@ async function describeChanges(
       )
     ).map(change),
     ...describeRoundChanges(before, { ...board, rounds }, me, team).map(change),
-    ...describeTaskChanges(before, board, me, team, (entry) =>
-      isYourDoing(entry, seen, byOthers, me),
+    ...describeTaskChanges(
+      before,
+      board,
+      me,
+      team,
+      (entry) => answers.taskIds.has(entry.task.id) || isYourDoing(entry, seen, byOthers, me),
     ).map(change),
-    ...describeInbox(team, me, inbox, seen).map(change),
+    ...describeQuestions(team, me, inbox, seen),
+    ...answers.lines,
     ...describeProgress(team, me, board, seen),
   ];
 }
@@ -255,30 +267,27 @@ function isYourDoing(
   return task.owner === me.id && state !== 'done';
 }
 
-/** New ideas and requests that wait for you. */
-function describeInbox(team: Team, me: Member | null, inbox: InboxItem[], seen: Seen): string[] {
-  const { command } = team.config.settings;
+/** New ideas and requests that wait for your yes or no. */
+function describeQuestions(
+  team: Team,
+  me: Member | null,
+  inbox: InboxItem[],
+  seen: Seen,
+): NewsLine[] {
+  if (me === null) {
+    return [];
+  }
   return inbox
-    .filter(
-      (item) =>
-        me !== null &&
-        item.from !== me.id &&
-        !seen.inbox.includes(item.id) &&
-        canAccept(team, me, item),
-    )
-    .map((item) => {
-      const from = team.members.find((member) => member.id === item.from)?.name ?? item.from;
-      const lane = item.lane === undefined ? '' : ` for lane ${item.lane}`;
-      return `${from} sent a new ${item.kind}${lane}: "${item.title}" (see it: ${command} inbox)`;
-    });
+    .filter((item) => !seen.inbox.includes(item.id) && waitsForYou(team, me, item))
+    .map((item) => ({ ...questionFor(team, me, item), kind: 'question', item: item.id }));
 }
 
 /** Commits `start` and `done` make: the task's new state already says it. */
 const BOOKKEEPING = /^T-\d{3,}: (start|done)\b/;
 
 /** Teammates who pushed more work on a task that was already going on. */
-function describeProgress(team: Team, me: Member | null, board: Board, seen: Seen): Line[] {
-  const lines: Line[] = [];
+function describeProgress(team: Team, me: Member | null, board: Board, seen: Seen): NewsLine[] {
+  const lines: NewsLine[] = [];
   for (const { task, state, lastCommitAt, lastCommitSubject } of board.tasks) {
     const before = seen.tasks.find(({ id }) => id === task.id);
     const subject = lastCommitSubject ?? '';
@@ -303,7 +312,7 @@ function describeProgress(team: Team, me: Member | null, board: Board, seen: See
   return lines;
 }
 
-function describeNewClashes(clashes: YourClash[], told: string[]): Line[] {
+function describeNewClashes(clashes: YourClash[], told: string[]): NewsLine[] {
   return clashes
     .map((clash) => ({
       ...clash,
@@ -319,7 +328,7 @@ function describeNewClashes(clashes: YourClash[], told: string[]): Line[] {
 }
 
 /** For a leader, who'd meet the conflict when merging both. */
-function describeOthersClashes(clashes: OthersClash[], told: string[]): Line[] {
+function describeOthersClashes(clashes: OthersClash[], told: string[]): NewsLine[] {
   return clashes
     .map((clash) => ({
       ...clash,

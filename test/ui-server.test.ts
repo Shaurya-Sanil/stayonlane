@@ -98,7 +98,7 @@ describe('ui server', () => {
     expect(next.snapshot?.members.map((member) => member.name)).toContain('Arjun');
     expect(next.snapshot?.inbox.map((item) => item.title)).toEqual(['Dark mode']);
     expect(next.snapshot?.news.map((line) => line.text)).toEqual([
-      'Arjun sent a new idea: "Dark mode" (see it: npx stayonlane inbox)',
+      'Arjun asks: "Dark mode"',
       'new member arjun',
     ]);
     // It only looked: the leader's own files are still as old as before.

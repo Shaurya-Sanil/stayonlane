@@ -12,7 +12,7 @@ stayonlane is a small, git-native command-line tool for teams:
 - **One shared contract:** architecture, rules and the interfaces between lanes live in the repo, so every AI builds pieces that fit.
 - **Your AI keeps the records:** it claims tasks, asks other lanes for changes, marks work done, and tells you what it did after each step. You get a short update about your part to paste into the group chat.
 - **Visibility:** anyone can see who is working on what, how far along the work is, and which tasks have gone quiet.
-- **Everyone's ideas:** anyone can propose an idea or ask another lane for a change. A leader turns it into a task that remembers whose idea it was.
+- **Everyone's ideas:** anyone can ask for something new, or for a change in someone else's part. It pops up for whoever decides, on their board and in their AI chat: Yes, No or Let's talk. The answer comes back by itself.
 - **Prototypes:** each person's AI tries out their own part in their own style. The group looks at them side by side and picks one direction, and every AI follows it.
 - **Evidence:** a report from git history shows who built what, gives each person their part for the demo, and at the end makes the report your group hands in.
 
@@ -174,10 +174,11 @@ Before the real building starts, each person's AI can try out their own part in 
 Anyone can suggest work, and everyone's part shows:
 
 ```sh
-stayonlane propose "Dark mode toggle"               # an idea, for your lane
-stayonlane request api "Return the error message"   # ask another lane for a change
-stayonlane inbox                                    # what's waiting; leaders and lane owners decide
-stayonlane inbox accept riya-dark                   # it becomes a task that says whose idea it was
+stayonlane request "Dark mode toggle"               # something new: the leader decides
+stayonlane request api "Return the error message"   # a change in someone else's part
+stayonlane inbox                                    # what's waiting for an answer
+stayonlane inbox accept riya-dark                   # yes: it becomes a task that says whose idea it was
+stayonlane inbox talk riya-dark "On which page?"    # let's talk first (or: inbox decline, for no)
 stayonlane report                                   # who built what, from git: tasks, commits, ideas
 stayonlane report --me --md                         # your part, for the demo, ready for your slides
 ```
@@ -226,17 +227,17 @@ stayonlane ui               # opens http://127.0.0.1:4848 (only this computer ca
   - Switch to **Tiles** for a meeting: one big panel per lane that fills the projector, with Needs attention beside them. Your browser remembers which view you like.
 - **My work:** what needs you, your next step, what your teammates are on (the same as `brief`, as a page), and your update for the group, with Copy.
 - **Board:** every task by state, the progress per lane, and a badge on tasks with no commits for days. Filter by lane and person; click a task for its details.
-- **Ideas:** ideas and requests waiting for a decision, and who decides. The tab shows how many wait.
+- **Ideas:** what people asked for and isn't answered yet, and who decides. A new one also pops up above every page for whoever decides, with Yes, No and Let's talk.
 - **Prototypes:** each round's prototypes, live and side by side, each with its note. Leaders get Start a round and Pick this direction.
 - **Team:** members, their lanes, current tasks and last commit, and everyone's updates from the last 24 hours, with Copy all.
 - **Report:** who built what, from git, and each person's part for the demo. **Create the report** (leaders) has your AI write the report to hand in, to save as a PDF or paste into a document.
-- **Buttons:** New task, Assign, Add member, Add lane, Start a round and Pick this direction for leaders; Start, Done, Sync now and Propose an idea for everyone; Make it a task and Decline for whoever decides. Each one makes the same commit as its command, shows you that command, and explains any error with its fix.
+- **Buttons:** New task, Assign, Add member, Add lane, Start a round and Pick this direction for leaders; Start, Done, Sync now and Ask for something for everyone; Yes, No and Let's talk for whoever decides. Each one makes the same commit as its command, shows you that command, and explains any error with its fix.
 
 Every page also works on a phone, and in dark mode.
 
 ![A demo team's board: tasks by state, the progress per lane, and a task with no commits for 4 days](https://raw.githubusercontent.com/Shaurya-Sanil/stayonlane/main/docs/screenshots/board.png)
 
-![The Ideas page: a request and an idea, each with Make it a task and Decline](https://raw.githubusercontent.com/Shaurya-Sanil/stayonlane/main/docs/screenshots/ideas.png)
+![A teammate's request on the board, with Yes, No and Let's talk](https://raw.githubusercontent.com/Shaurya-Sanil/stayonlane/main/docs/screenshots/ideas.png)
 
 ![A task's details: its lane, owner and branch, the Done button and the command it runs](https://raw.githubusercontent.com/Shaurya-Sanil/stayonlane/main/docs/screenshots/task.png)
 

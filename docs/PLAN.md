@@ -240,6 +240,6 @@ The second trial (T-070) showed a tool that keeps records well and helps people 
 1. [x] **A right start** (built under T-070, SPEC §19): the login is checked first; plan, the leader's OK, skeleton, and only then a message; the board opens by itself; the report is made only when the leader asks for it on the board.
 2. [x] **T-072 freedom on your page, a stop before someone else's** (SPEC §20): `start "<what>"` for anything of your own, "Make it yours" on My work, and a hook that stops the AI before it edits a teammate's part.
     - Built so: one hook command answers both the news and the edit; nobody is stopped in a part whose owner hasn't joined, so the skeleton works; `hooks allow <lane>` for when the owner already agreed.
-    - Not yet tried inside the real Codex and Antigravity, only with the input their docs describe.
-3. [ ] **Ask and answer,** on the board and in both AI chats.
+    - Tried inside the real Claude Code (2026-12-31, with a stand-in model): it refused the edit in the other part and allowed the one in their own. Not yet inside the real Codex and Antigravity, only with the input their docs describe.
+3. [x] **T-073 ask and answer,** on the board and in both AI chats (SPEC §21): requests pop up with Yes, No and Let's talk, and the answer comes back by itself. `propose` is now part of `request`.
 4. [ ] **Share it:** one branch per person, requirements answered, clean history. Then delete `prototype`, `site` and `update`.

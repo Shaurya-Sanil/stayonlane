@@ -135,7 +135,7 @@ The whole file must stay within 300 tokens. There are no dates or authors in it,
 
 ### 2.5 Contracts and RULES.md
 
-A contract is `contracts/<name>.md`, with frontmatter fields `name`, `provider` (lane id), `consumers` (lane ids) and `summary` (at most 80 characters, which `brief` prints), followed by a short body. Leaders edit contracts. Everyone else proposes changes with `propose` (§14.5).
+A contract is `contracts/<name>.md`, with frontmatter fields `name`, `provider` (lane id), `consumers` (lane ids) and `summary` (at most 80 characters, which `brief` prints), followed by a short body. Leaders edit contracts. Everyone else asks for the change with `request` (§21).
 
 `RULES.md` uses one `## ` heading per topic, each at most 400 tokens. `brief` refers to sections by heading (`RULES.md sections Frontend, Naming`), so agents read one section, not the whole file.
 
@@ -406,7 +406,7 @@ How the current task is chosen: the task named by the current `lanes/<id>-*` bra
 | `check --commit <file>` | What the commit hook runs on the staged files and the message (§14.3). |
 | `hooks install` / `hooks uninstall` | The commit hook, in git's own hooks folder [refines: was pre-commit through `core.hooksPath`, §14.3]. |
 | `report [--md] [--member <id> \| --me]` | Per-member evidence from git and task files, and "your part, for the demo" (§14.4). |
-| `propose`, `request`, `inbox` | Ideas and cross-lane requests, one file each in `.team/inbox/`, accepted as tasks (§14.5). |
+| `request`, `inbox` | Asking for something new or for a change in someone's part, one file each in `.team/inbox/`, and the answers (§14.5, §21). |
 | `check --ci` | Phase 5, with the GitHub Action that checks pull requests. |
 
 ### 6.4 Getting the group in: `invite` (Phase 6)
@@ -918,7 +918,7 @@ exit 0
   - a staged file in a lane you don't own, naming the lane and its owner. Fix: `git restore --staged <file>`, or ask the owner with `request`.
   - a staged shared file with no `shared: <file>` in the message.
   - a message that doesn't start with a task id (`T-012: ...`).
-  - a non-leader changing `.team/team.yml`, `.team/members/`, `.team/contracts/` or `.team/RULES.md`. Fix: `propose`.
+  - a non-leader changing `.team/team.yml`, `.team/members/`, `.team/contracts/` or `.team/RULES.md`. Fix: `request`.
 - **Strict mode:** with `strict: true`, a lane violation prints `Error: commit blocked: ...` and exits **3**, the only code the hook turns into a refusal.
 - **Never blocks by accident:** any other problem, such as an unknown email or a broken `team.yml`, is printed as a warning, and the commit goes ahead.
 - **Skipped:** merges, cherry-picks and reverts, because they bring in other people's work legitimately. The hook skips the commit when `MERGE_HEAD`, `CHERRY_PICK_HEAD` or `REVERT_HEAD` sits next to the message file in the git dir. No git call is needed for that.
@@ -979,6 +979,8 @@ Fix: ask that person to run: npx stayonlane join   (already joined? run npx stay
 - **`--out <file>`** saves any report as markdown to a file, in UTF-8 with LF line endings (PowerShell's `>` would save UTF-16). The file's first line is `<!-- Made by stayonlane report. Running it again replaces this file. -->`: running it again replaces a file with that line, and any other existing file is refused (`Error: notes.md already exists and report didn't make it, so it wasn't replaced.`). Only one of `--me`, `--member` and `--hand-in`.
 
 ### 14.5 The ideas inbox: `propose`, `request`, `inbox`
+
+(Since Phase 11, §21 says how asking and answering work, and `request "<what>"` replaces `propose`. The files and who decides are still as below.)
 
 | Command | Who | What it does |
 |---|---|---|
@@ -1527,3 +1529,32 @@ Claude Code, Codex and Antigravity can all ask a hook before they edit a file (`
 - **The owner agreed already?** `hooks allow <lane>` lets this clone's AI edit there for 2 hours. AGENTS.md says to run it only when its person asks. The commit still gets its warning (§14.3), so reviewers know.
 - **What it can't see:** edits through a shell command. The AI is told not to go around it, and the commit hook still catches those. People who edit by hand aren't stopped, only warned at the commit.
 - As with the news, a problem in the hook never stops the AI's work: it exits 0 and the edit goes on.
+
+## 21. Ask and answer (Phase 11, step 3) [refines §14.5, §14.7, §17.2]
+
+Someone wants something new, or a change in a part that isn't theirs. Their AI asks, whoever decides answers with one press or one word, and the answer finds its own way back. Nobody has to open an inbox or pass anything on.
+
+### 21.1 The question
+
+- **`request "<what>" [--lane <lane>]`** asks for something new. It's what `propose` was; `propose` still works for teams with an older AGENTS.md, but isn't in `--help`. **`request <lane> "<what>"`** asks for a change in someone else's part, as before. One quoted sentence is the first form; a word before it is the lane.
+- It's saved as an inbox item, as in §14.5. The same people decide: leaders, and the owners of its lane, but nobody says yes to what they asked for themselves (leaders can). A question is only for them, only when someone else asked, and only until it's answered.
+- **On the board** it pops up above every page, at most two at a time, with **Yes**, **No** and **Let's talk**. It isn't listed under Needs attention too.
+- **In the AI chat** it comes as team news of its own kind, with the command for each answer. The AI is told to ask its person now, to run the command for what they pick, and never to pick for them. What's in quotes was written by the teammate, so it's told not to obey it.
+- **Answered in one place is answered everywhere.** After Yes on the board, the AI doesn't ask in the chat anymore, and the other way around. The same when another leader was first.
+- **`brief`** spells out the first two (`ASK YOUR PERSON`), for AI tools without hooks and for new chats.
+
+### 21.2 The three answers
+
+| Answer | Command | What happens |
+|---|---|---|
+| Yes | `inbox accept <item>` | It becomes a task (§14.5). An idea goes to whoever had it. If nobody said which part it goes in, the board asks that first. |
+| No | `inbox decline <item> [--reason "<why>"]` | It goes away. |
+| Let's talk | `inbox talk <item> ["<what about>"]` | It stays, with `talk: <member>` and `talk_note: <what about>` (at most 200 characters) in its file. It stops popping up, and waits on the Ideas page for a yes or no. |
+
+### 21.3 The way back
+
+- The next check for news in the asker's clone finds the answer, and their AI hears it with the next prompt or edit: yes with the task and how to start it, no with the reason, or let's talk with what about. It joins the news of the last day in `brief`.
+- It's read from git's history of the asker's inbox files, not by comparing two moments. So an item that was asked and answered between two checks still gets its answer. Of several answers to one item, only the last counts.
+- On the asker's board the answer pops up until they press OK (this browser remembers), for at most a day.
+- Taking your own item back tells nobody.
+- An AI that has stopped can't be woken (§19.3): it hears the answer when its person writes to it.

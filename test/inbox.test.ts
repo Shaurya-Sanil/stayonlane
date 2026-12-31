@@ -101,29 +101,26 @@ describe('propose, request, inbox', () => {
   it('tells everyone the AGENTS.md way to ask, instead of editing', async () => {
     const result = await gitIn(world.leader, 'show', 'main:AGENTS.md');
     expect(result).toContain('offer to ask: `npx stayonlane request <lane> "<what>"`.');
-    expect(result).toContain('run `npx stayonlane propose "<what>"` and tell your person.');
+    expect(result).toContain('Ask the leader: `npx stayonlane request "<what>"`.');
   });
 
   it('starts empty, with how to add something', async () => {
     const { stdout } = await cli(world.arjun, 'inbox');
     expect(stdout).toContain('The inbox is empty (');
-    expect(stdout).toContain('Have an idea? npx stayonlane propose "<idea>"');
+    expect(stdout).toContain('Have an idea? npx stayonlane request "<idea>"');
   });
 
   it('lets anyone propose an idea, for their own lane by default', async () => {
     const { stdout } = await cli(
       world.riya,
-      'propose',
+      'request',
       'Remember me checkbox',
       '--details',
       'Stay logged in\nfor 30 days.',
     );
-    expect(stdout).toContain('Added your idea to the inbox: riya-remember-me-checkbox (lane auth)');
+    expect(stdout).toContain('Asked Shaurya: "Remember me checkbox" (riya-remember-me-checkbox)');
     expect(stdout).toContain('Shared with the team (pushed to main).');
-    // Riya owns lane auth, so she can turn it into her own task.
-    expect(stdout).toContain(
-      'Next: npx stayonlane inbox accept riya-remember-me-checkbox   (it becomes your task)',
-    );
+    expect(stdout).toContain('The answer comes back by itself.');
     expect(await lastTeamCommit()).toBe('team: idea from riya: Remember me checkbox');
     const file = await gitIn(world.remote, 'show', 'main:.team/inbox/riya-remember-me-checkbox.md');
     expect(file).toBe(
@@ -152,9 +149,8 @@ describe('propose, request, inbox', () => {
       'The navbar shows the picture.',
     );
     expect(stdout).toContain(
-      'Sent your request to lane auth: arjun-add-avatar-url-to-the-user-api',
+      'Asked Shaurya or Riya: "Add avatar_url to the user API" (arjun-add-avatar-url-to-the-user-api)',
     );
-    expect(stdout).toContain('Next: tell Shaurya or Riya, and work on something else meanwhile.');
     expect(await lastTeamCommit()).toBe(
       'team: request to auth from arjun: Add avatar_url to the user API',
     );
@@ -165,6 +161,9 @@ describe('propose, request, inbox', () => {
     expect(result.code).toBe(1);
     expect(result.stderr).toContain('Error: there\'s no lane called "payments".');
     expect(result.stderr).toContain('Fix: use one of: auth, ui');
+    // Only a lane, and not what for.
+    const only = await runCli(world.arjun, 'request', 'auth');
+    expect(only.stderr).toContain('Fix: npx stayonlane request auth "<what>"');
   });
 
   it('lists the items, and marks the ones you can decide', async () => {
@@ -177,11 +176,12 @@ describe('propose, request, inbox', () => {
         '  request from Arjun to lane auth; you can accept or decline it',
         '  The navbar shows the picture.',
         'riya-remember-me-checkbox: Remember me checkbox',
-        '  idea from Riya, for lane auth; you can accept or decline it',
+        '  idea from Riya, for lane auth; waiting for Shaurya',
         '  Stay logged in for 30 days.',
         '',
         'Next: npx stayonlane inbox accept <item>   (it becomes a task; add --owner <id> to choose who builds it)',
         'Or: npx stayonlane inbox decline <item> --reason "<why>"',
+        'Or talk first: npx stayonlane inbox talk <item> "<what about>"',
       ].join('\n'),
     );
 
@@ -190,23 +190,30 @@ describe('propose, request, inbox', () => {
     expect(arjun.stdout).toContain(
       '  request from Arjun to lane auth; waiting for Shaurya or Riya',
     );
-    expect(arjun.stdout).toContain('  idea from Riya, for lane auth; Shaurya or Riya decides');
+    expect(arjun.stdout).toContain('  idea from Riya, for lane auth; Shaurya decides');
     expect(arjun.stdout).not.toContain('Next:');
   });
 
   it("puts a line in the brief of whoever decides, and nobody else's", async () => {
     const riya = await cli(world.riya, 'brief');
-    expect(riya.stdout).toContain('Inbox: 2 items for you (npx stayonlane inbox)');
+    expect(riya.stdout).toContain("ASK YOUR PERSON (Yes, No or Let's talk?)");
+    expect(riya.stdout).toContain(
+      '- Arjun asks for your part auth: "Add avatar_url to the user API" ("The navbar shows the picture.")\n' +
+        '  Yes: npx stayonlane inbox accept arjun-add-avatar-url-to-the-user-api | No: ',
+    );
+    // Her own idea isn't a question for her: the leader decides.
+    expect(riya.stdout).not.toContain('Remember me checkbox');
     const arjun = await cli(world.arjun, 'brief');
-    expect(arjun.stdout).not.toContain('Inbox:');
+    expect(arjun.stdout).not.toContain('ASK YOUR PERSON');
   });
 
   it('refuses to let someone else accept an item', async () => {
     const result = await runCli(world.arjun, 'inbox', 'accept', 'riya-remember');
     expect(result.code).toBe(1);
-    expect(result.stderr).toContain(
-      'Error: only Shaurya or Riya can accept riya-remember-me-checkbox.',
-    );
+    expect(result.stderr).toContain('Error: only Shaurya can accept riya-remember-me-checkbox.');
+    // Not her own either: she asked, so someone else says yes.
+    const own = await runCli(world.riya, 'inbox', 'accept', 'riya-remember');
+    expect(own.stderr).toContain('Error: only Shaurya can accept riya-remember-me-checkbox.');
   });
 
   it('turns an idea into a task for whoever had it, and credits them', async () => {
@@ -245,6 +252,7 @@ describe('propose, request, inbox', () => {
 
   it('asks for a lane when an idea has none, and lets people decline with a reason', async () => {
     // The leader owns no lane, so the idea has none.
+    // `propose` is the old name of `request`: an older AGENTS.md still says it.
     await cli(world.leader, 'propose', 'Write the README');
     const accept = await runCli(world.leader, 'inbox', 'accept', 'shaurya-write');
     expect(accept.code).toBe(1);

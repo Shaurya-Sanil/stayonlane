@@ -5,11 +5,18 @@
 
 import { LanesError } from '../core/errors.js';
 import { describeMainCheck } from '../core/git-help.js';
-import { describeAccepted } from '../core/inbox.js';
+import { describeAccepted, describeAsked } from '../core/inbox.js';
 import { finishTask, type DoneResult } from '../core/ops/done.js';
 import { AI_HOOKS_APPROVE, describeAiHooks, installAiHooks } from '../core/ops/ai-hooks.js';
 import { hookLine, installHook } from '../core/ops/hooks.js';
-import { acceptItem, declineItem, propose, request } from '../core/ops/inbox.js';
+import {
+  acceptItem,
+  declineItem,
+  propose,
+  request,
+  talkAboutItem,
+  type InboxChange,
+} from '../core/ops/inbox.js';
 import { joinTeam, type JoinResult } from '../core/ops/join.js';
 import { approvePlan, askForPlanChange } from '../core/ops/plan.js';
 import { askForReport } from '../core/ops/project-report.js';
@@ -31,7 +38,7 @@ export type Action =
   | { kind: 'sync' }
   | { kind: 'inbox-add' }
   | { kind: 'join' }
-  | { kind: 'accept' | 'decline'; itemId: string }
+  | { kind: 'accept' | 'decline' | 'talk'; itemId: string }
   | { kind: 'new-round' }
   | { kind: 'approve-plan' }
   | { kind: 'change-plan' }
@@ -75,8 +82,8 @@ export function matchAction(pathname: string): Action | null {
     return { kind: 'pick', slug: round[1] };
   }
   // Item ids are file names we made: lowercase letters, digits and dashes.
-  const item = /^\/api\/inbox\/([a-z0-9][a-z0-9-]*)\/(accept|decline)$/.exec(pathname);
-  if (item?.[1] && (item[2] === 'accept' || item[2] === 'decline')) {
+  const item = /^\/api\/inbox\/([a-z0-9][a-z0-9-]*)\/(accept|decline|talk)$/.exec(pathname);
+  if (item?.[1] && (item[2] === 'accept' || item[2] === 'decline' || item[2] === 'talk')) {
     return { kind: item[2], itemId: item[1] };
   }
   const task = /^\/api\/tasks\/(T-\d{3,})\/(assign|start|done)$/.exec(pathname);
@@ -165,11 +172,7 @@ export async function runAction(
           title: input.text('title'),
           ...extra,
         });
-        return teamChange(
-          `Sent your request to lane ${change.item.lane ?? ''}: ${change.item.id}`,
-          change,
-          command,
-        );
+        return describeSent(change);
       }
       if (kind !== 'idea') {
         throw unreadable('"kind" should be idea or request');
@@ -179,8 +182,7 @@ export async function runAction(
         ...(lane !== undefined && { lane }),
         ...extra,
       });
-      const where = change.item.lane !== undefined ? ` (lane ${change.item.lane})` : '';
-      return teamChange(`Added your idea to the inbox: ${change.item.id}${where}`, change, command);
+      return describeSent(change);
     }
     case 'accept': {
       const owner = input.optionalText('owner');
@@ -209,6 +211,21 @@ export async function runAction(
         ...(reason !== undefined && { reason }),
       });
       return teamChange(`Declined ${declined.item.id}: it's out of the inbox.`, declined, command);
+    }
+    case 'talk': {
+      const note = input.optionalText('note');
+      const talked = await talkAboutItem(repo, {
+        item: action.itemId,
+        ...(note !== undefined && { note }),
+      });
+      const name = displayName(talked.team, talked.item.from);
+      const described = teamChange(
+        `Told ${name} you want to talk about "${talked.item.title}" first.`,
+        talked,
+        command,
+      );
+      described.details.push('When you two agree, answer it on the Ideas page.');
+      return described;
     }
     case 'new-round': {
       const brief = input.optionalText('brief');
@@ -468,6 +485,14 @@ function note(message: string, fix: string | null = null): ActionNote {
 }
 
 /** Where a team change went (docs/SPEC.md section 5.2), like the CLI's reportTeamChange. */
+/** After asking: who answers, and that the answer comes back by itself. */
+function describeSent(change: InboxChange): ActionResult {
+  const { done, next } = describeAsked(change.team, change.item);
+  const described = teamChange(done, change, change.command);
+  described.details.push(next);
+  return described;
+}
+
 function teamChange(message: string, change: LeaderResult, command: string): ActionResult {
   const described = result(message);
   const outcome: TeamChangeOutcome = change.outcome;

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+Step 3 of the simpler stayonlane.
+
+- **Requests pop up with Yes, No and Let's talk.** On the board of whoever decides, above every page, and in their AI chat.
+- **The answer comes back by itself.** The AI of the person who asked hears it, with the reason or the task to start, and it pops up on their board.
+- **`request "<what>"` asks for something new.** It replaces `propose`, which still works.
+- **`inbox talk <item> "<what about>"`** is new: neither yes nor no yet.
+
 ## 0.3.0-beta.2
 
 Step 2 of the simpler stayonlane. Try it with `npx stayonlane@beta init`. A plain install still gets 0.2.0.

@@ -7,6 +7,7 @@ import { ActionsProvider } from './components/Actions.js';
 import { Fix } from './components/bits.js';
 import { Header, pagesFor } from './components/Header.js';
 import { PlanReview } from './components/PlanReview.js';
+import { NewAnswers, Questions } from './components/Questions.js';
 import { JoinPanel } from './components/Setup.js';
 import { TaskPanel } from './components/TaskPanel.js';
 import { capitalize } from './lib/board-view.js';
@@ -92,6 +93,9 @@ function Notices({ snapshot }: { snapshot: Snapshot }) {
       {snapshot.mode === 'local' && snapshot.me === null && <JoinPanel snapshot={snapshot} />}
       {/* The whole group waits for this answer, so it's on every page too. */}
       {snapshot.plan !== null && <PlanReview snapshot={snapshot} plan={snapshot.plan} />}
+      {/* Someone waits for these answers, or got one: on every page as well. */}
+      <Questions snapshot={snapshot} />
+      <NewAnswers snapshot={snapshot} />
       {snapshot.warnings.map((warning) => (
         <div key={warning} className="notice notice-warning">
           {warning}

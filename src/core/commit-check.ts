@@ -208,7 +208,7 @@ export async function checkCommit(root: string, messageFile: string): Promise<Co
   if (leaderOnly.length > 0 && me.role !== 'leader') {
     result.warnings.push({
       message: `only leaders change ${leaderOnly.join(', ')}.`,
-      fix: `git restore --staged ${leaderOnly.map(quoteFile).join(' ')}, then suggest the change: ${command} propose "<what>"`,
+      fix: `git restore --staged ${leaderOnly.map(quoteFile).join(' ')}, then suggest the change: ${command} request "<what>"`,
     });
   }
   return result;

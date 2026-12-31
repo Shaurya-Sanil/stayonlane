@@ -7,7 +7,7 @@
 
 import { parseArgs } from 'node:util';
 import { UsageError } from '../../core/errors.js';
-import { TERMINAL, changeNews, markRead, unreadBy } from '../../core/news.js';
+import { TERMINAL, changeNews, markRead, unreadBy, withHow } from '../../core/news.js';
 import { parseOrExplain } from '../args.js';
 import { say } from '../output.js';
 
@@ -52,7 +52,7 @@ export async function run(args: string[], cwd: string): Promise<void> {
     lockWaitMs: 15_000,
     tryOffline: true,
   });
-  const lines = unreadBy(news, TERMINAL).map((entry) => entry.text);
+  const lines = unreadBy(news, TERMINAL).map(withHow);
   await changeNews(repo.commonDir, 2_000, (latest) => markRead(latest, TERMINAL, new Date()));
   if (lines.length === 0) {
     say('Nothing new from your team.');

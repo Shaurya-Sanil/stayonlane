@@ -7,6 +7,19 @@
 /** What the team sees. "in-review" = done on its branch, waiting for the PR to merge. */
 export type TaskState = 'todo' | 'in-progress' | 'in-review' | 'done';
 
+/**
+ * clash: you and a teammate changed the same file.
+ * merge: for a leader, two teammates changed the same file. Nothing to stop
+ * editing, but good to know before merging both.
+ * change: something started, finished, was added or decided.
+ * work: a teammate pushed more commits on their task. Nice to know, but not
+ * worth interrupting an AI for: it waits for the next prompt.
+ * ask: you pressed a button on the board that is work for your AI (asks.ts).
+ * question: a teammate asks for something, and you decide (SPEC section 21).
+ * answer: a teammate answered what you asked for.
+ */
+export type NewsKind = 'clash' | 'merge' | 'change' | 'work' | 'ask' | 'question' | 'answer';
+
 export type Role = 'leader' | 'member';
 
 export interface TaskRef {
@@ -67,7 +80,7 @@ export interface BriefData {
   /** For leaders: "Riya (T-012 Login page) and Arjun (T-013 Navbar) both changed src/api.ts" */
   beforeMerging: string[];
   /** Inbox items you can accept (you lead, or own their lane). */
-  inbox: number;
+  questions: { text: string; how: string }[];
   /** What you asked your AI for on the board, not done yet (docs/SPEC.md section 19.3). */
   asks: string[];
   /** Prototypes the team picked to follow, newest round first, at most 2 (SPEC section 16). */
@@ -140,6 +153,8 @@ export interface SnapshotInboxItem {
   lane: string | null;
   title: string;
   details: string;
+  /** Someone who decides wants to talk about it first (section 21.2). */
+  talk: { by: string; note: string } | null;
   /** You may turn it into a task (always false on the site). */
   canAccept: boolean;
   /** You may remove it (always false on the site). */
@@ -292,7 +307,7 @@ export interface Snapshot {
    */
   lastUpdateAt: string | null;
   /** What teammates did, newest first (docs/SPEC.md section 17). Empty on the site. */
-  news: { at: string; text: string }[];
+  news: { at: string; text: string; kind: NewsKind }[];
   /** The last automatic download failed, so teammates' work may be older than it looks. */
   offline: boolean;
   /** Prototype rounds, newest first (docs/SPEC.md section 16). */

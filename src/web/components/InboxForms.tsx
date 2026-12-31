@@ -1,6 +1,6 @@
-// The ideas inbox's forms (docs/SPEC.md section 14.5): propose an idea or ask
-// another lane, and accept or decline an item. Like the leader's forms, each
-// shows the command it's the same as.
+// The forms for asking (docs/SPEC.md sections 14.5 and 21): something new, or
+// a change in someone else's part; and the longer ways to answer. Like the
+// leader's forms, each shows the command it's the same as.
 
 import { useState } from 'react';
 import type { Snapshot, SnapshotInboxItem } from '../../core/snapshot-types.js';
@@ -38,14 +38,14 @@ export function ProposeDialog({ snapshot, onClose }: FormProps) {
 
   return (
     <ActionForm
-      title={kind === 'idea' ? 'Propose an idea' : 'Ask another lane'}
-      submit={kind === 'idea' ? 'Add to the inbox' : 'Send the request'}
+      title={kind === 'idea' ? 'Ask for something new' : "Ask for a change in someone's part"}
+      submit="Send it"
       snapshot={snapshot}
       request={request}
       note={
         kind === 'idea'
-          ? "A leader, or the lane's owner, turns it into a task. The task remembers it was your idea, and it goes to you."
-          : "The lane's owner, or a leader, turns it into a task for that lane. Meanwhile, work on something else."
+          ? 'It pops up for the leader. If they say yes, you get the task to build it.'
+          : 'It pops up for whoever owns that part. Meanwhile, go on with your own.'
       }
       onClose={onClose}
     >
@@ -59,7 +59,7 @@ export function ProposeDialog({ snapshot, onClose }: FormProps) {
               checked={kind === 'idea'}
               onChange={() => setKind('idea')}
             />
-            An idea for the project
+            Something new for the project
           </label>
           <label className="check">
             <input
@@ -68,15 +68,12 @@ export function ProposeDialog({ snapshot, onClose }: FormProps) {
               checked={kind === 'request'}
               onChange={() => setKind('request')}
             />
-            A change I need from another lane
+            A change in someone else's part
           </label>
         </div>
       </fieldset>
       {kind === 'request' && (
-        <Field
-          label="Lane to ask"
-          hint="Instead of editing its files yourself (or letting your AI)."
-        >
+        <Field label="Whose part" hint="They own these files, so they change them.">
           <select value={askLane} onChange={(event) => setAskLane(event.target.value)} required>
             {snapshot.lanes.map((option) => (
               <option key={option.id} value={option.id}>
@@ -144,8 +141,8 @@ export function AcceptDialog({ snapshot, item, onClose }: ItemProps) {
 
   return (
     <ActionForm
-      title="Accept as a task"
-      submit="Make it a task"
+      title="Yes, make it a task"
+      submit="Yes"
       snapshot={snapshot}
       request={request}
       note={`The task says it was ${memberName(snapshot, item.from)}'s idea, and the report counts it.`}
@@ -176,41 +173,17 @@ export function AcceptDialog({ snapshot, item, onClose }: ItemProps) {
   );
 }
 
-export function DeclineDialog({ snapshot, item, onClose }: ItemProps) {
-  const [reason, setReason] = useState('');
-  const request: ActionRequest = {
-    kind: 'decline',
-    itemId: item.id,
-    body: { ...(reason.trim() !== '' && { reason }) },
-  };
-  const theirs = snapshot.me?.id === item.from;
-
+/** Your own item: you changed your mind. Someone else's gets a No (Questions.tsx). */
+export function WithdrawDialog({ snapshot, item, onClose }: ItemProps) {
   return (
     <ActionForm
-      title={theirs ? 'Withdraw your item' : 'Decline'}
-      submit={theirs ? 'Withdraw it' : 'Decline it'}
+      title="Take it back"
+      submit="Take it back"
       snapshot={snapshot}
-      request={request}
+      request={{ kind: 'decline', itemId: item.id, body: {} }}
       onClose={onClose}
     >
       <p className="dialog-lead">{item.title}</p>
-      <Field
-        label="Why"
-        optional
-        hint={
-          theirs
-            ? 'Goes in the commit message.'
-            : `Goes in the commit message, so ${memberName(snapshot, item.from)} knows why.`
-        }
-      >
-        <textarea
-          className="prose-input"
-          rows={2}
-          value={reason}
-          onChange={(event) => setReason(event.target.value)}
-          placeholder={theirs ? '' : 'Arjun already built this in T-014.'}
-        />
-      </Field>
     </ActionForm>
   );
 }

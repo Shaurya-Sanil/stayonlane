@@ -7,6 +7,7 @@ import { hookAnswer, newsText, parseHookInput } from '../src/cli/news-hook.js';
 import {
   addEntries,
   changeNews,
+  closeQuestions,
   markRead,
   readNews,
   recentNews,
@@ -45,6 +46,19 @@ describe('the news log', () => {
     addEntries(news, [{ text: 'two', kind: 'change' }], NOW);
     expect(unreadBy(news, 'claude:b').map((entry) => entry.text)).toEqual(['two']);
     expect(unreadBy(news, 'terminal').map((entry) => entry.text)).toEqual(['one', 'two']);
+  });
+
+  it('tells a new AI session every question that is still open, and never an answered one', () => {
+    const news = newsWith(['old', 'change']);
+    const ask = (item: string) =>
+      ({ text: `Riya asks: "${item}"`, kind: 'question', item }) as const;
+    addEntries(news, [ask('gallery'), ask('music')], NOW);
+    markRead(news, 'terminal', NOW);
+    markRead(news, 'claude:a', NOW);
+    closeQuestions(news, (item) => item === 'music');
+    expect(unreadBy(news, 'claude:b').map((entry) => entry.item)).toEqual(['gallery']);
+    // The session that heard it isn't asked twice.
+    expect(unreadBy(news, 'claude:a')).toEqual([]);
   });
 
   it('gives brief the changes of the last day', () => {

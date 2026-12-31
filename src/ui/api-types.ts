@@ -40,7 +40,7 @@ export interface AddLaneBody {
 }
 
 /**
- * POST /api/inbox: like `propose "<title>" [--lane] [--details]`, or with
+ * POST /api/inbox: like `request "<title>" [--lane] [--details]`, or with
  * kind "request", `request <lane> "<title>" [--details]`.
  */
 export interface InboxBody {
@@ -59,6 +59,11 @@ export interface AcceptBody {
 /** POST /api/inbox/<item>/decline: like `inbox decline <item> [--reason]`. */
 export interface DeclineBody {
   reason?: string;
+}
+
+/** POST /api/inbox/<item>/talk: like `inbox talk <item> ["<note>"]`. */
+export interface TalkBody {
+  note?: string;
 }
 
 /**

@@ -137,12 +137,13 @@ describe('news between clones', () => {
     await lastCheckLongAgo(world.riya);
     const riya = await hook(world.riya, 'claude', 'riya-1');
     expect(riya).toContain('- new task T-003 Logout for you');
-    expect(riya).toContain('- Arjun sent a new request for lane api: "Send the user id too"');
+    expect(riya).toContain("Ask your person now: Yes, No or Let's talk?");
+    expect(riya).toContain('- Arjun asks for your part api: "Send the user id too"');
 
     // On a fast computer the leader's sync was under 5 seconds ago, and news reuses that check.
     await lastCheckLongAgo(world.leader);
     const leader = (await cli(world.leader, 'news')).stdout;
-    expect(leader).toContain('Arjun sent a new request');
+    expect(leader).toContain('Arjun asks for the part api: "Send the user id too"');
     expect(leader).not.toContain('T-003');
     await lastCheckLongAgo(world.arjun);
     expect(await hook(world.arjun, 'codex', 'arjun-1')).not.toContain('Send the user id');
