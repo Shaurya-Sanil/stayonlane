@@ -34,3 +34,15 @@ export function compareUrl(remoteUrl: string | null, base: string, head: string)
     ? null
     : `https://github.com/${repoPath}/compare/${base}...${head}?expand=1`;
 }
+
+/**
+ * Where GitHub's checks run, when they merge tasks by themselves (merge: auto
+ * and a GitHub remote, docs/SPEC.md section 18.7); null otherwise.
+ */
+export function checksPage(
+  settings: { merge: 'auto' | 'leader' },
+  remoteUrl: string | null,
+): string | null {
+  const page = settings.merge === 'auto' ? repoPageUrl(remoteUrl) : null;
+  return page === null ? null : `${page}/actions`;
+}

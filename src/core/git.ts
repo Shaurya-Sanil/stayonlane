@@ -20,6 +20,11 @@ export interface ProgramOptions {
   input?: string;
   /** Extra environment variables (added to the current ones). */
   env?: Record<string, string>;
+  /**
+   * Only for npm on Windows, where it's a .cmd file that Node can't start
+   * directly. Never with arguments that come from a user: a shell reads them.
+   */
+  shell?: boolean;
 }
 
 /** Runs a program and collects its output. Rejects only if it can't start at all. */
@@ -33,6 +38,7 @@ export function runProgram(
       cwd: options.cwd,
       env: { ...process.env, ...options.env },
       windowsHide: true,
+      shell: options.shell ?? false,
     });
     const stdout: Buffer[] = [];
     const stderr: Buffer[] = [];

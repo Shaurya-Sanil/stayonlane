@@ -43,7 +43,12 @@ export interface BriefInput {
   othersClashes?: OthersClash[];
   /** The ideas inbox; only the items you can accept are counted. */
   inbox?: InboxItem[];
+  /** Where GitHub's checks run, when they merge tasks (merge: auto on GitHub); else null. */
+  checksUrl?: string | null;
 }
+
+/** How long a finished task may wait for its check to merge it before brief says so. */
+const MERGE_WAIT_MS = 15 * 60 * 1000;
 
 /** How many pairs of teammates in one file brief shows a leader. */
 const MAX_OTHERS_CLASHES = 3;
@@ -64,6 +69,7 @@ export function buildBrief({
   clashes = [],
   othersClashes = [],
   inbox = [],
+  checksUrl = null,
 }: BriefInput): BriefData {
   const command = team.config.settings.command;
   const myLanes = lanesOf(team, me.id);
@@ -136,6 +142,7 @@ export function buildBrief({
     fetchNote: fetchNote(board.fetchedAt, now, command),
     changes: capLines(news, `${command} status`),
     sameFiles: clashes.map(describeClash),
+    notMerged: notMerged(board, me, now, checksUrl),
     beforeMerging:
       me.role === 'leader'
         ? othersClashes.slice(0, MAX_OTHERS_CLASHES).map(describeOthersClash)
@@ -302,6 +309,29 @@ function unique(values: string[]): string[] {
 // ---------------------------------------------------------------------------
 // The text
 
+/**
+ * Your finished tasks still not on main a while after their last push: GitHub
+ * merges a task within a minute or two, so after 15 minutes its check has
+ * likely failed (SPEC 18.7).
+ */
+function notMerged(board: Board, me: Member, now: Date, checksUrl: string | null): string[] {
+  if (checksUrl === null) {
+    return [];
+  }
+  return board.tasks
+    .filter(
+      (entry) =>
+        entry.task.owner === me.id &&
+        entry.state === 'in-review' &&
+        entry.lastCommitAt !== null &&
+        now.getTime() - entry.lastCommitAt.getTime() > MERGE_WAIT_MS,
+    )
+    .map(
+      (entry) =>
+        `${entry.task.id} is finished but not merged yet: its check may have failed. See ${checksUrl}`,
+    );
+}
+
 /** "in-review" reads better as "in review" in text; JSON keeps the id. */
 export function stateLabel(state: TaskState): string {
   return state === 'in-review' ? 'in review' : state;
@@ -383,6 +413,10 @@ function briefParts(data: BriefData): Part[] {
         (clash) => `SAME FILE: ${clash}. Agree who changes it before you edit it more.`,
       ),
     });
+  }
+  if (data.notMerged.length > 0) {
+    // Never cut: a failed check is the one thing that stops work reaching main.
+    parts.push({ lines: data.notMerged });
   }
   if (data.beforeMerging.length > 0) {
     parts.push({

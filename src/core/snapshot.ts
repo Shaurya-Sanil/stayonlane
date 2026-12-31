@@ -8,7 +8,7 @@ import type { BoardTask } from './board.js';
 import { buildBrief, readTaskBody } from './brief.js';
 import { readProjectFile } from './hand-in.js';
 import { canAccept, canDecline, type InboxItem } from './inbox.js';
-import { repoPageUrl } from './github.js';
+import { checksPage, repoPageUrl } from './github.js';
 import { buildInvite } from './invite.js';
 import { recentNews } from './news.js';
 import { loadView, withTeamOnMain, type View } from './ops/view.js';
@@ -158,6 +158,7 @@ export function buildSnapshot({
           now,
           news: recentNews(view.news, now),
           inbox: view.inbox,
+          checksUrl: checksPage(team.config.settings, remoteUrl),
         })
       : null,
     fetchedAt: board.fetchedAt?.toISOString() ?? null,

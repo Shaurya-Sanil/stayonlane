@@ -11,8 +11,8 @@ import { git, runProgram } from '../git.js';
 import { compareUrl, githubRepoPath } from '../github.js';
 import { requireCommitIdentity, resolveMe } from '../identity.js';
 import { ARCHIVE_DIR, TASKS_DIR, toDiskPath } from '../paths.js';
-import { listRefs, remoteUrl, workingTree, type Repo } from '../repo.js';
-import { parsePushResult } from '../team-commit.js';
+import { atCommit, listRefs, remoteUrl, resolveRef, workingTree, type Repo } from '../repo.js';
+import { fetchMain, parsePushResult } from '../team-commit.js';
 import { displayName, loadTeam, type Settings } from '../team.js';
 import { normalizeTaskId, parseTask, serializeTask, taskIdFromName, type Task } from '../tasks.js';
 import { readTaskBody } from '../brief.js';
@@ -23,7 +23,8 @@ import {
   requireNothingUnfinished,
   type MainCheck,
 } from '../git-help.js';
-import { requireEmail } from './shared.js';
+import { quickChecks } from './ci.js';
+import { mainTarget, requireEmail } from './shared.js';
 
 export type PullRequest =
   | { kind: 'created'; url: string }
@@ -41,6 +42,11 @@ export interface DoneResult {
   committed: boolean;
   push: { ok: true } | { ok: false; reason: string };
   pr: PullRequest;
+  /**
+   * With merge: auto on GitHub, the page where the check that merges it runs
+   * (no pull request is opened); null otherwise.
+   */
+  checksUrl: string | null;
   /** How the branch stands against main (null if there's no main to compare with). */
   main: MainCheck | null;
   settings: Settings;
@@ -107,6 +113,15 @@ export async function finishTask(repo: Repo, options: DoneOptions): Promise<Done
     }),
   );
 
+  // With merge: auto, GitHub's check merges the task, and it fails on the
+  // quick checks: better to hear it here, before anything is pushed.
+  const url = await remoteUrl(repo, settings.remote);
+  const repoPath = url === null ? null : githubRepoPath(url);
+  const autoMerge = settings.merge === 'auto' && repoPath !== null;
+  if (autoMerge) {
+    await requireQuickChecks(repo, settings, task, fileName);
+  }
+
   const warnings: string[] = [];
   // Last chance to notice an out-of-lane edit before the pull request goes up.
   const changed = await branchChanges(repo, settings);
@@ -139,10 +154,45 @@ export async function finishTask(repo: Repo, options: DoneOptions): Promise<Done
   const main = await compareWithMain(repo, settings);
   const push = await pushBranch(repo, settings, branch);
   let pr: PullRequest = { kind: 'skipped' };
-  if (push.ok && options.openPr) {
+  if (push.ok && options.openPr && !autoMerge) {
     pr = await openPullRequest(repo, settings, branch, finished);
   }
-  return { task: finished, branch, committed, push, pr, main, settings, waiting, warnings };
+  const checksUrl = autoMerge ? `https://github.com/${repoPath}/actions` : null;
+  return {
+    task: finished,
+    branch,
+    committed,
+    push,
+    pr,
+    checksUrl,
+    main,
+    settings,
+    waiting,
+    warnings,
+  };
+}
+
+/** The checks GitHub runs before it merges (SPEC 18.7), against main as just downloaded. */
+async function requireQuickChecks(
+  repo: Repo,
+  settings: Settings,
+  task: Task,
+  fileName: string,
+): Promise<void> {
+  await fetchMain(repo, mainTarget(settings));
+  const main =
+    (await resolveRef(repo, `refs/remotes/${settings.remote}/${settings.mainBranch}`)) ??
+    (await resolveRef(repo, `refs/heads/${settings.mainBranch}`));
+  if (main === null) {
+    return;
+  }
+  const team = await loadTeam(atCommit(repo, main));
+  const failed = (await quickChecks(repo, team, main, task, fileName)).find(
+    (check) => check.ok === false,
+  );
+  if (failed !== undefined) {
+    throw new LanesError(failed.text, failed.fix ?? `fix it, commit, then run done again`);
+  }
 }
 
 /** The task branch you're on, checked against the id you typed (if any). */

@@ -29,6 +29,8 @@ import type { FileChanges } from './team-commit.js';
 import { displayName, type FileSource, type Lane, type Team } from './team.js';
 import { fillTemplate } from './templates.js';
 import { normalizeText } from './text.js';
+import { packageVersion } from './version.js';
+import { WORKFLOW_FILE, WORKFLOW_HEADER, wantsWorkflow, workflowText } from './workflow.js';
 
 const ROOT_NOTE = 'generated: edit .team/ instead';
 const LANE_NOTE = 'generated: edit .team/team.yml instead';
@@ -151,7 +153,21 @@ export async function generateFiles(
   }
 
   await antigravityRules(team, source, changes);
+  await workflow(team, source, changes);
   return changes;
+}
+
+/** The checks-on-push workflow: there when the team wants it, gone (if it's ours) when not. */
+async function workflow(team: Team, source: FileSource, changes: FileChanges): Promise<void> {
+  const current = await source.read(WORKFLOW_FILE);
+  if (wantsWorkflow(team.config.settings)) {
+    const next = workflowText(team.config.settings, packageVersion());
+    if (current === null || normalizeText(current) !== next) {
+      changes.set(WORKFLOW_FILE, next);
+    }
+  } else if (current?.startsWith(WORKFLOW_HEADER)) {
+    changes.set(WORKFLOW_FILE, null);
+  }
 }
 
 /**

@@ -52,6 +52,7 @@ export function brief(fields: Partial<BriefData> = {}): BriefData {
     fetchNote: '',
     changes: [],
     sameFiles: [],
+    notMerged: [],
     beforeMerging: [],
     inbox: 0,
     directions: [],

@@ -6,7 +6,9 @@ import { budgetFor } from '../../core/budgets.js';
 import { findSameFiles } from '../../core/clashes.js';
 import { recentNews } from '../../core/news.js';
 import { loadView, requireMe } from '../../core/ops/view.js';
-import { openRepo } from '../../core/repo.js';
+import { checksPage } from '../../core/github.js';
+import { openRepo, remoteUrl, type Repo } from '../../core/repo.js';
+import type { Settings } from '../../core/team.js';
 import { parseOrExplain } from '../args.js';
 import { say, sayJson, warn } from '../output.js';
 
@@ -35,6 +37,7 @@ export async function run(args: string[], cwd: string): Promise<void> {
     clashes: sameFiles.yours,
     othersClashes: sameFiles.others,
     inbox: view.inbox,
+    checksUrl: await checksUrl(repo, view.team.config.settings),
   });
 
   if (values.json) {
@@ -43,4 +46,11 @@ export async function run(args: string[], cwd: string): Promise<void> {
   }
   say(renderBrief(data, budgetFor(view.team.config.settings.budgets, 'brief')));
   view.board.warnings.forEach((warning) => warn(warning));
+}
+
+/** Only teams whose check merges by itself need the remote (one git call saved otherwise). */
+async function checksUrl(repo: Repo, settings: Settings): Promise<string | null> {
+  return settings.merge === 'auto'
+    ? checksPage(settings, await remoteUrl(repo, settings.remote))
+    : null;
 }

@@ -48,7 +48,13 @@ export async function run(args: string[], cwd: string): Promise<void> {
       `git push -u ${settings.remote} ${branch}, then run: ${settings.command} done`,
     );
   }
-  reportPullRequest(result);
+  if (result.checksUrl !== null && result.push.ok) {
+    say(
+      `GitHub checks ${task.id} and merges it into main by itself, in a minute or two: ${result.checksUrl}`,
+    );
+  } else {
+    reportPullRequest(result);
+  }
   result.waiting.forEach((waiting) => say(waitingLine(waiting)));
   say(`Share your update: ${settings.command} update   (paste it into your group chat)`);
   result.warnings.forEach((warning) => warn(warning));
