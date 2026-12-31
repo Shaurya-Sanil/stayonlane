@@ -1,6 +1,6 @@
 {
   "name": "stayonlane",
-  "version": "0.3.0-beta.0",
+  "version": "0.3.0-beta.1",
   "description": "Lanes for teams that build with AI: every teammate uses their own AI, all AIs follow the same rules, and git shows who built what.",
   "keywords": [
     "agents-md",
