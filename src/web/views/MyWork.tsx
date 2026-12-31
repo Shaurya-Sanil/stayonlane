@@ -10,7 +10,7 @@ import { attention } from '../lib/attention.js';
 import { nextStep } from '../lib/next-step.js';
 import { inSetup, stepToShow } from '../lib/setup.js';
 import { AttentionList, NextStepCard } from '../components/Attention.js';
-import { SetupCard } from '../components/Setup.js';
+import { InviteDialog, SetupCard } from '../components/Setup.js';
 import {
   Command,
   LaneChip,
@@ -31,6 +31,7 @@ export function MyWork({ snapshot, onOpen }: Props) {
   const { brief } = snapshot;
   // The new task form, from "Add a task" (in a lane, or any).
   const [creating, setCreating] = useState<{ lane?: string } | null>(null);
+  const [inviting, setInviting] = useState(false);
   if (brief === null) {
     return (
       <div className="empty-state">
@@ -46,6 +47,7 @@ export function MyWork({ snapshot, onOpen }: Props) {
   const newTask = isLeader(snapshot) ? (lane?: string) => setCreating({ lane }) : null;
   return (
     <div className="work">
+      {inviting && <InviteDialog snapshot={snapshot} onClose={() => setInviting(false)} />}
       {creating && (
         <NewTaskDialog snapshot={snapshot} lane={creating.lane} onClose={() => setCreating(null)} />
       )}
@@ -73,7 +75,7 @@ export function MyWork({ snapshot, onOpen }: Props) {
           calm="Nothing needs you right now."
           onOpen={onOpen}
           onNewTask={newTask}
-          invite={snapshot.invite?.message ?? null}
+          onInvite={() => setInviting(true)}
         />
         {step && (
           <NextStepCard

@@ -9,18 +9,20 @@ import {
   checkPlanDraft,
   planCounts,
   startPlan,
+  waitForPlanAnswer,
   writePlanDraft,
   type PlanAnswers,
   type PlanDraftCheck,
 } from '../../core/ops/plan.js';
 import { PLAN_FILE, PLAN_REQUEST_FILE } from '../../core/paths.js';
 import type { PlanCheck, PlanMember } from '../../core/plan.js';
-import { openRepo } from '../../core/repo.js';
+import { openRepo, type Repo } from '../../core/repo.js';
+import { skeletonSteps } from '../../core/start-stage.js';
 import type { Member, Team } from '../../core/team.js';
 import { plainStyle, slugify, type TextStyle } from '../../core/text.js';
 import { ID_PATTERN } from '../../core/yaml-io.js';
 import { parseOrExplain } from '../args.js';
-import { offerBoard } from '../board-offer.js';
+import { openBoard } from '../open-board.js';
 import { reportTeamChange, say, sayDone, warn } from '../output.js';
 import { ask, canAsk, confirm } from '../prompt.js';
 import { terminalStyle } from '../style.js';
@@ -32,17 +34,20 @@ import type { ProjectSize } from '../../core/size.js';
 export const usage = `Usage: stayonlane plan [--size <size>]   ask about your project and group (leaders)
        stayonlane plan --idea "<text>" [--size <size>]   the same, without questions
        stayonlane plan check            check the plan your AI filled in
+       stayonlane plan review [--wait <seconds>]   show it to the leader on the board
        stayonlane plan apply [--yes]    apply it as one commit (leaders)
 
 Plan the work with your AI. "plan" asks what you're building and who's in
 your group, then writes ${PLAN_FILE} and ${PLAN_REQUEST_FILE}.
 Your AI reads the request, fills in lanes and tasks, and runs "plan check"
-until it says OK. You read the summary and apply it. Nothing is shared
-until you apply.
+until it says OK. Then "plan review" opens your board with who builds what:
+press "Looks good", or say what to change. Nothing is shared until you say OK.
+After that your AI builds the skeleton, and only then is there a message to send.
   --idea  what you're building, in a sentence or two: skips the questions, so
           your AI can run it. The people are the team's members (add them first:
           stayonlane member add <id> --name "Their Name" --github <user>).
   --size  quick, normal or careful, if the team hasn't said yet (init asks it)
+  --wait  how long "plan review" waits for the leader's answer (default 90, at most 600)
   --yes   apply without asking (needed when there's no terminal to ask in)`;
 
 export async function run(args: string[], cwd: string): Promise<void> {
@@ -53,6 +58,7 @@ export async function run(args: string[], cwd: string): Promise<void> {
         yes: { type: 'boolean', short: 'y' },
         idea: { type: 'string' },
         size: { type: 'string' },
+        wait: { type: 'string' },
       },
       allowPositionals: true,
       strict: true,
@@ -61,12 +67,15 @@ export async function run(args: string[], cwd: string): Promise<void> {
   const [subcommand, extra] = positionals;
   if (
     extra !== undefined ||
-    (subcommand !== undefined && !['check', 'apply'].includes(subcommand))
+    (subcommand !== undefined && !['check', 'review', 'apply'].includes(subcommand))
   ) {
     throw new UsageError(
       `unknown command "plan ${positionals.join(' ')}".`,
       'stayonlane plan --help',
     );
+  }
+  if (values.wait !== undefined && subcommand !== 'review') {
+    throw new UsageError('--wait is only for "plan review".', 'stayonlane plan review --wait 90');
   }
   if (values.yes && subcommand !== 'apply') {
     throw new UsageError('--yes is only for "plan apply".', 'stayonlane plan apply --yes');
@@ -79,6 +88,8 @@ export async function run(args: string[], cwd: string): Promise<void> {
   }
   if (subcommand === 'check') {
     await check(cwd);
+  } else if (subcommand === 'review') {
+    await review(cwd, parseWait(values.wait));
   } else if (subcommand === 'apply') {
     await apply(cwd, values.yes === true);
   } else {
@@ -92,7 +103,77 @@ async function check(cwd: string): Promise<void> {
   const repo = await openRepo(cwd);
   const draft = await checkPlanDraft(repo);
   showPlan(draft);
-  say(`OK: the plan is ready. Your leader applies it with: ${draft.command} plan apply`);
+  say(`OK: the plan is ready. Next, show it to your leader: ${draft.command} plan review`);
+}
+
+const DEFAULT_WAIT_S = 90;
+const MAX_WAIT_S = 600;
+
+function parseWait(text: string | undefined): number {
+  const seconds = text === undefined ? DEFAULT_WAIT_S : Number(text);
+  if (!Number.isInteger(seconds) || seconds < 0 || seconds > MAX_WAIT_S) {
+    throw new UsageError(
+      `--wait should be 0 to ${MAX_WAIT_S} seconds.`,
+      'stayonlane plan review --wait 90',
+    );
+  }
+  return seconds;
+}
+
+/**
+ * plan review: opens the board with the plan, and waits for the leader's
+ * answer there. The wait is short because AI tools stop a command after about
+ * two minutes; no answer isn't a problem, and the last lines say how to go on.
+ */
+async function review(cwd: string, waitSeconds: number): Promise<void> {
+  const repo = await openRepo(cwd);
+  const { command } = (await startPlan(repo)).team.config.settings;
+  const draft = await checkPlanDraft(repo);
+  showPlan(draft);
+  say();
+  const url = await openBoard(
+    repo,
+    command,
+    'the plan is on it, with who builds what. They press "Looks good", or write what to change.',
+  );
+  const answer =
+    url === null ? { kind: 'none' as const } : await waitForPlanAnswer(repo, waitSeconds * 1000);
+  say();
+  switch (answer.kind) {
+    case 'approved':
+      sayDone('They said OK, and the plan is applied.');
+      await sayAfterPlan(repo);
+      return;
+    case 'change':
+      say(`They want a change: ${answer.text}`);
+      say(
+        `Next: change ${PLAN_FILE}, then: ${command} plan check, and ${command} plan review again.`,
+      );
+      return;
+    case 'none':
+      say(
+        'No answer yet. Ask your person in the chat: does this split look good, or what should change?',
+      );
+      say(`  They pressed "Looks good" on the board: ${command} brief   (says what's next)`);
+      say(`  They say OK in the chat:                ${command} plan apply --yes`);
+      say(
+        `  They want a change: change ${PLAN_FILE}, then ${command} plan check and plan review again.`,
+      );
+  }
+}
+
+/** After the OK: the skeleton if it isn't there, else the messages to send. */
+async function sayAfterPlan(repo: Repo): Promise<void> {
+  const invites = await loadInvites(repo);
+  if (invites.stage.kind === 'skeleton') {
+    say(`Next: ${skeletonSteps(invites.stage.missing, invites.command)}`);
+  } else if (invites.blocked !== null) {
+    say(`Next: ${invites.blocked.fix}`);
+  } else if (invites.people.length > 0) {
+    printInvites(invites);
+  } else {
+    say(`Next: teammates see the new tasks after: ${invites.command} sync`);
+  }
 }
 
 /** plan apply: the same summary, a y/N question, then one team commit. */
@@ -120,15 +201,7 @@ async function apply(cwd: string, yes: boolean): Promise<void> {
   sayDone(`Applied the plan for ${result.project}.`);
   reportTeamChange(result.outcome, result.command);
   say();
-  // The moment the group can join: hand the leader what to send each person
-  // who hasn't joined yet, whether the plan added them or member add did.
-  const invites = await loadInvites(repo);
-  if (invites.people.length > 0) {
-    printInvites(invites);
-  } else {
-    say(`Next: teammates see the new tasks after: ${result.command} sync`);
-  }
-  await offerBoard(cwd, result.command);
+  await sayAfterPlan(repo);
 }
 
 /** The summary (docs/SPEC.md section 13.5), then any warnings. */
@@ -208,7 +281,8 @@ export interface PlanFlags {
 /** The questions, then the drafts. `init` calls this too, when the leader says yes. */
 export async function askAndWrite(cwd: string, flags: PlanFlags = {}): Promise<void> {
   const repo = await openRepo(cwd);
-  const { team, me, draftExists } = await startPlan(repo);
+  const { team, me, draftExists, notes } = await startPlan(repo);
+  notes.forEach((note) => warn(note));
   const command = team.config.settings.command;
   // A size only goes into the plan when the team hasn't got one yet.
   const needsSize = team.config.settings.size === null;
@@ -263,10 +337,8 @@ export async function askAndWrite(cwd: string, flags: PlanFlags = {}): Promise<v
     `Wrote ${PLAN_FILE} (${people} ${people === 1 ? 'person' : 'people'}) and ${PLAN_REQUEST_FILE}.`,
   );
   say(`Next: tell your AI:  "Read ${PLAN_REQUEST_FILE} and do what it says."`);
-  say('  It fills in the plan and builds the skeleton, so nobody waits for it.');
-  say(
-    `Then: ${command} plan apply   (then: ${command} invite, for the message to send each person)`,
-  );
+  say('  It splits the work and shows you the plan on your board. You say OK, it builds the');
+  say('  skeleton, and then you get a message to send each person. Send nothing before that.');
 }
 
 /** How the questions reach the leader. Tests pass a script instead. */

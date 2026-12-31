@@ -27,9 +27,11 @@ import {
   servablePath,
   sourceKey,
 } from '../core/prototype-files.js';
+import { PLAN_FILE } from '../core/paths.js';
 import { prototypeFolder } from '../core/prototypes.js';
 import { atCommit, openRepo, workingTree } from '../core/repo.js';
 import { loadSnapshot } from '../core/snapshot.js';
+import { readState } from '../core/state.js';
 import { loadTeam } from '../core/team.js';
 import { matchAction, runAction } from './actions.js';
 import type { RefreshBody } from './api-types.js';
@@ -62,12 +64,16 @@ export interface UiServerOptions {
    * says how to install the check instead.
    */
   cliPath?: string;
+  /** `ui --stop` asked this server to stop. */
+  onStop?: () => void;
 }
 
 export interface UiServer {
   url: string;
   port: number;
   token: string;
+  /** When anything last asked this server something (ms since 1970). */
+  lastRequestAt(): number;
   close(): Promise<void>;
 }
 
@@ -79,6 +85,10 @@ interface Context {
   /** Actions run one at a time: two at once could both try to commit. */
   writes: WriteQueue;
   cliPath: string | null;
+  onStop: () => void;
+  lastRequestAt: number;
+  /** When the page last asked for the board, or null: someone is looking at it. */
+  pageSeenAt: number | null;
 }
 
 /** A refusal with its own HTTP status (the body is the usual error + fix). */
@@ -103,6 +113,9 @@ export async function startUiServer(options: UiServerOptions): Promise<UiServer>
     port: 0,
     writes: new WriteQueue(),
     cliPath: options.cliPath ?? null,
+    onStop: options.onStop ?? (() => undefined),
+    lastRequestAt: Date.now(),
+    pageSeenAt: null,
   };
   const server = createServer((request, response) => {
     void handle(request, response, context);
@@ -113,6 +126,7 @@ export async function startUiServer(options: UiServerOptions): Promise<UiServer>
     url: `http://127.0.0.1:${context.port}/`,
     port: context.port,
     token: context.token,
+    lastRequestAt: () => context.lastRequestAt,
     close: () =>
       new Promise((resolve, reject) => {
         server.close((error) => (error ? reject(error) : resolve()));
@@ -171,7 +185,22 @@ async function handleApi(
     });
     return;
   }
+  if (request.method === 'GET' && url.pathname === '/api/health') {
+    // Another stayonlane command asks if this board is alive (board-process.ts).
+    // It doesn't count as someone using it.
+    sendJson(response, 200, {
+      pageSeenMsAgo: context.pageSeenAt === null ? null : Date.now() - context.pageSeenAt,
+    });
+    return;
+  }
+  if (request.method === 'POST' && url.pathname === '/api/stop') {
+    sendJson(response, 200, {});
+    response.once('finish', context.onStop);
+    return;
+  }
+  context.lastRequestAt = Date.now();
   if (request.method === 'GET' && url.pathname === '/api/snapshot') {
+    context.pageSeenAt = Date.now();
     // Wait for an action in progress (say, start switching branches), so we
     // never read the repo halfway through a change.
     await context.writes.idle();
@@ -180,6 +209,7 @@ async function handleApi(
   }
   if (request.method === 'POST' && url.pathname === '/api/refresh') {
     const { key } = (await readJson(request)) as RefreshBody;
+    context.pageSeenAt = Date.now();
     sendJson(response, 200, await refresh(context, key));
     return;
   }
@@ -216,12 +246,25 @@ async function refresh(context: Context, shown: string | undefined) {
     fetchWaitMs: REFRESH_FETCH_WAIT_MS,
   });
   await context.writes.idle();
-  const [refs, fetchedAt] = await Promise.all([
+  const [refs, fetchedAt, plan, state] = await Promise.all([
     gitValue(repo.root, ['for-each-ref', '--format=%(objectname) %(refname)']),
     lastFetch(repo),
+    // The plan and what you asked for aren't in git: your AI changes them while you look.
+    workingTree(repo).read(PLAN_FILE),
+    readState(repo),
   ]);
   const key = createHash('sha256')
-    .update(JSON.stringify([refs, repo.branch, news.offlineUntil !== null, news.entries.at(-1)?.n]))
+    .update(
+      JSON.stringify([
+        refs,
+        repo.branch,
+        news.offlineUntil !== null,
+        news.entries.at(-1)?.n,
+        plan,
+        state.planNote,
+        state.reportAskedAt,
+      ]),
+    )
     .digest('hex');
   return {
     key,

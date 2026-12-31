@@ -14,7 +14,7 @@ import { openRepo } from '../../core/repo.js';
 import type { Member } from '../../core/team.js';
 import type { BoardTask } from '../../core/board.js';
 import { parseOrExplain, requireArg } from '../args.js';
-import { offerBoard } from '../board-offer.js';
+import { openBoard } from '../open-board.js';
 import { reportTeamChange, say, sayDone, warn } from '../output.js';
 import { ask, canAsk } from '../prompt.js';
 import { installHooks } from './hooks.js';
@@ -84,7 +84,11 @@ export async function run(args: string[], cwd: string): Promise<void> {
   printWelcome(result.welcome);
   result.warnings.forEach((warning) => warn(warning));
   say();
-  await offerBoard(cwd, result.welcome.command);
+  await openBoard(
+    repo,
+    result.welcome.command,
+    'it shows their part, what everyone is building right now, and where to send an idea. It keeps itself up to date.',
+  );
 }
 
 /** Asks which member you are, from a numbered list, or adds you when you're not on it. */

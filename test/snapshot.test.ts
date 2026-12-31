@@ -126,8 +126,14 @@ describe('snapshot', () => {
     expect(snapshot.report?.members.map((member) => member.id)).toEqual(['riya', 'shaurya']);
     expect(snapshot.brief?.current?.id).toBe('T-001');
     expect(snapshot.fetchedAt).toMatch(/^\d{4}-\d\d-\d\dT/);
-    expect(snapshot.invite).toMatchObject({ cloneUrl: world.remote, accessUrl: null });
-    expect(snapshot.invite?.message).toContain(`git clone ${world.remote}`);
+    // Everyone in this team has joined, so there's nobody to invite.
+    expect(snapshot.invite).toEqual({
+      people: [],
+      withoutWork: [],
+      blocked: null,
+      accessUrl: null,
+    });
+    expect(snapshot).toMatchObject({ plan: null, written: null, reportAsked: false });
   });
 
   it("never contains anyone's email", async () => {

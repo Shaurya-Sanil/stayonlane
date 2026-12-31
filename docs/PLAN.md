@@ -230,4 +230,14 @@ Shaurya's direction (2026-12-31): the leader does the whole start alone, then is
 4. [x] **T-069 checks on push, and merging when they pass:** a generated `.github/workflows/stayonlane.yml` runs `ci` on every push: files in the owner's lanes, team files left alone, no conflict with main, the project builds; a finished task that passes is merged into main with TODO.md refreshed. `settings.merge` (auto or leader); `done` runs the same quick checks first and opens no pull request when the check merges.
     - Built so: the quick checks are one function, shared by `ci` and `done`; the merge is built in memory (`merge-tree`, then one commit with both parents and TODO.md), so the runner's files are never touched; the workflow comes with a size, so older teams (like this repo) get none until they set one.
 5. [ ] **T-070 three-person run, timed:** three fresh AIs (Sonnet, after Shaurya's OK) build a small site with the new flow from an empty repo. Fix what it finds; put the real times on the flow page.
+    - Shaurya ran it for real instead (2026-12-31, two accounts, Claude Code and Antigravity, a small site) and hated using it. The invite existed 28 minutes after `init`, before any plan; the friend's first task started after 1 h 44 min; 26 of 38 commits were bookkeeping or merges; a hidden sign-in window hung for 9 minutes; and nobody knew there was a board. What it changed: Phase 11.
 6. [ ] **T-071 finish:** README, TRIAL.md, CHANGELOG, the package test.
+
+## Phase 11: the simpler stayonlane [new]
+
+The second trial (T-070) showed a tool that keeps records well and helps people little. The direction, decided with Shaurya on 2026-12-31, is docs/SIMPLER.md: everyone builds their own part their own way, nobody breaks anyone else's, and you watch it come together. Four steps, one at a time.
+
+1. [x] **A right start** (built under T-070, SPEC §19): the login is checked first; plan, the leader's OK, skeleton, and only then a message; the board opens by itself; the report is made only when the leader asks for it on the board.
+2. [ ] **Freedom on your page, a stop before someone else's.**
+3. [ ] **Ask and answer,** on the board and in both AI chats.
+4. [ ] **Share it:** one branch per person, requirements answered, clean history. Then delete `prototype`, `site` and `update`.

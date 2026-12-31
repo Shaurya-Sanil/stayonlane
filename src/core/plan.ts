@@ -9,7 +9,6 @@ import { LineCounter, parseDocument, type Document } from 'yaml';
 import { budgetFor } from './budgets.js';
 import { LanesError } from './errors.js';
 import { notOwnerWarning, overlapWarning, overlappingLanes } from './lanes.js';
-import { laneHome } from './generate.js';
 import { PLAN_FILE, PLAN_REQUEST_FILE, PROJECT_FILE } from './paths.js';
 import { PROJECT_SIZES, isProjectSize, type ProjectSize } from './size.js';
 import type { Lane, Team } from './team.js';
@@ -67,11 +66,6 @@ export interface PlanContext {
   branchTaskIds: string[];
   /** True if PROJECT.md is still the file init wrote, so plan apply may fill it in. */
   projectUntouched: boolean;
-  /**
-   * Every folder on main, so a lane whose folder isn't there yet can be
-   * flagged: the skeleton should come before the invites. Left out, no check.
-   */
-  folders?: Set<string>;
 }
 
 // The fields each part of the plan may have. Anything else is reported, because
@@ -531,17 +525,6 @@ function planWarnings(plan: Plan, context: PlanContext): string[] {
       warnings.push(
         `task ${task.id} (${task.title}): its file is over the ${taskBudget}-token budget; shorten the goal or acceptance.`,
       );
-    }
-  }
-
-  if (context.folders !== undefined) {
-    for (const lane of plan.lanes) {
-      const home = laneHome(lane);
-      if (home !== null && !context.folders.has(home)) {
-        warnings.push(
-          `lane ${lane.id}: ${home} isn't on main yet. Have your AI build the skeleton (see ${PLAN_REQUEST_FILE}) before you invite anyone.`,
-        );
-      }
     }
   }
 

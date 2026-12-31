@@ -10,9 +10,11 @@ import type {
   SnapshotReport,
   SnapshotTask,
 } from '../../core/snapshot-types.js';
-import { count, memberName } from '../lib/board-view.js';
+import { isLeader, type ActionRequest } from '../lib/actions.js';
+import { capitalize, count, leaderNames, memberName } from '../lib/board-view.js';
 import { Command, LaneChip, PathCode, Person, StateBadge } from '../components/bits.js';
 import { CrossingIcon } from '../components/icons.js';
+import { ActionButton } from '../components/TaskActions.js';
 
 interface Props {
   snapshot: Snapshot;
@@ -24,23 +26,10 @@ export function Report({ snapshot, onOpen }: Props) {
     <div className="report">
       <header className="page-header">
         <h1>Report</h1>
-        <p className="muted">Who built what, from git. The numbers are evidence, not a ranking.</p>
+        <p className="muted">What you built together, for the demo or to hand in.</p>
       </header>
-      <section className="hand-in-offer" aria-labelledby="hand-in-offer-title">
-        <div>
-          <h2 id="hand-in-offer-title" className="section-title">
-            The report to hand in
-          </h2>
-          <p className="muted">
-            For the end of the project: what you built, who owned which part, each person's work
-            with dates, and a timeline. Save it as a PDF, or paste it into Google Docs or Word.
-          </p>
-        </div>
-        <a className="button button-primary" href="#/hand-in">
-          Make the hand-in report
-        </a>
-      </section>
-      {snapshot.report === null ? (
+      <ProjectReport snapshot={snapshot} />
+      {snapshot.written === null ? null : snapshot.report === null ? (
         <div className="card-section">
           <p>The report couldn't be read from git here. In the terminal, try:</p>
           <Command>{`${snapshot.command} report`}</Command>
@@ -52,6 +41,54 @@ export function Report({ snapshot, onOpen }: Props) {
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * There's no report until the leader asks for one: then their AI writes it
+ * (docs/SPEC.md section 19.4). This says where that stands.
+ */
+function ProjectReport({ snapshot }: { snapshot: Snapshot }) {
+  const { written, reportAsked } = snapshot;
+  const leader = isLeader(snapshot);
+  const ask: ActionRequest = { kind: 'ask-report' };
+  return (
+    <section className="hand-in-offer" aria-labelledby="hand-in-offer-title">
+      <div>
+        <h2 id="hand-in-offer-title" className="section-title">
+          {reportAsked
+            ? 'Your AI makes the report next'
+            : written !== null
+              ? 'Your project report is ready'
+              : leader
+                ? 'Create a report of your project'
+                : 'No report yet'}
+        </h2>
+        <p className="muted">
+          {reportAsked
+            ? 'It shows you the text first. If it isn\'t working right now, send it any message, like "go on".'
+            : written !== null
+              ? 'Save it as a PDF, or paste it into Google Docs or Word.'
+              : leader
+                ? 'Your AI writes it from what really happened: what you built, how it works, and who built what. You read it before anyone else does.'
+                : `${capitalize(leaderNames(snapshot))} can create it when the project is done.`}
+        </p>
+      </div>
+      <div className="report-buttons">
+        {written !== null && (
+          <a className="button button-primary" href="#/hand-in">
+            Open the report
+          </a>
+        )}
+        {leader && !reportAsked && (
+          <ActionButton
+            request={ask}
+            label={written === null ? 'Create the report' : 'Create it again'}
+            primary={written === null}
+          />
+        )}
+      </div>
+    </section>
   );
 }
 

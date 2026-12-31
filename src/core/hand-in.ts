@@ -17,6 +17,8 @@ import type {
 
 export interface HandIn {
   project: string;
+  /** The report the leader's AI wrote, as markdown: it comes first, the facts after it. */
+  written: string | null;
   about: string | null;
   stack: string[];
   /** In team order. */
@@ -121,6 +123,7 @@ export function handIn(snapshot: Snapshot): HandIn {
 
   return {
     project: snapshot.project,
+    written: snapshot.written,
     about: snapshot.about,
     stack: snapshot.stack,
     team: snapshot.members.map((m) => ({ id: m.id, name: m.name, leader: m.role === 'leader' })),
@@ -349,12 +352,18 @@ export function renderHandIn(handIn: HandIn, command: string): string {
     lines.push(`- **Code:** <${handIn.repoUrl}>`);
   }
   lines.push('');
+  if (handIn.written !== null) {
+    lines.push(handIn.written.trim(), '', '# The facts', '');
+  }
   lines.push(`_${FACTS_NOTE}_`, '');
 
-  lines.push('## What we built', '');
-  if (handIn.about) {
+  if (handIn.written !== null) {
+    // The written report says what we built, better than one line can.
+  } else if (handIn.about) {
+    lines.push('## What we built', '');
     lines.push(handIn.about, '');
   } else {
+    lines.push('## What we built', '');
     lines.push(
       `_No description yet. Write 2-3 sentences under the title in .team/PROJECT.md, then run ${command} report --hand-in again._`,
       '',

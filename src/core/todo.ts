@@ -118,33 +118,40 @@ function personSection(team: Team, member: Member, tasks: MainTasks, githubPath:
     lanes.length === 0
       ? 'none yet'
       : lanes.map((lane) => `${lane.id} (${lane.paths.join(', ')})`).join(', ');
-  return [
-    `## ${member.name}`,
-    '',
-    `Your part: ${part}`,
-    '',
-    'Paste this into your AI:',
-    '',
-    '```text',
-    ...prompt(team, member, githubPath),
-    '```',
-    '',
-    ...taskLines(team, member, tasks),
-  ];
+  const clone = githubPath === null ? null : `https://github.com/${githubPath}.git`;
+  // A prompt with nothing behind it got sent to a teammate once, before there
+  // was a plan. So there's no prompt to send until the work is split.
+  const planned = team.config.lanes.length > 0 && tasks.open.length + tasks.done.length > 0;
+  const paste = planned
+    ? [
+        'Paste this into your AI:',
+        '',
+        '```text',
+        ...personPrompt(team, member, clone),
+        '```',
+        '',
+        ...taskLines(team, member, tasks),
+      ]
+    : ["Nothing to do yet: the work isn't planned. Your prompt shows up here when it is."];
+  return [`## ${member.name}`, '', `Your part: ${part}`, '', ...paste];
 }
 
-/** The one prompt a person gives their AI: the same for all their tasks, so it's pasted once. */
-function prompt(team: Team, member: Member, githubPath: string | null): string[] {
+/**
+ * The one prompt a person gives their AI, here and in their invite: the same
+ * for all their tasks, so it's pasted once. It starts with the person, not the
+ * task list: it's their part, and they'll have their own ideas for it.
+ */
+export function personPrompt(team: Team, member: Member, cloneFrom: string | null): string[] {
   const { project, settings } = team.config;
   // "22.20.0" reads better as "22.20".
   const node = MIN_NODE_VERSION.replace(/\.0$/, '');
-  const clone =
-    githubPath === null ? 'clone this repo' : `git clone https://github.com/${githubPath}.git`;
+  const clone = cloneFrom === null ? 'clone this repo' : `git clone ${cloneFrom}`;
   return [
     `I'm ${member.name} (${member.id}) on the ${project} team, and you're my AI. We use stayonlane.`,
     `1. If this folder isn't the repo yet: ${clone} and work in it. It needs Node.js ${node}+ and git; if one is missing, tell me how to install it.`,
-    `2. Run: ${settings.command} join ${member.id}`,
-    '3. Read AGENTS.md and follow it: build my tasks one at a time (start, build, done), and carry on until none are left.',
+    `2. Run: ${settings.command} join ${member.id}   Our team's board opens in my browser: tell me it's there and what I can do on it.`,
+    '3. Tell me in a few sentences what I am building and how it fits with the others, and ask me how I want it to look and work.',
+    '4. Read AGENTS.md and follow it: build my tasks one at a time (start, build, done), showing me each one, until none are left.',
   ];
 }
 

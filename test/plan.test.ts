@@ -282,16 +282,6 @@ tasks:
 });
 
 describe('checkPlan: warnings', () => {
-  it("warns when a lane's folder isn't on main yet: the skeleton comes first", () => {
-    const missing = checkPlan(GOOD_PLAN, context({ folders: new Set(['src']) })).warnings;
-    expect(missing).toEqual([
-      "lane web: src/pages isn't on main yet. Have your AI build the skeleton (see .team/plan-request.md) before you invite anyone.",
-      "lane api: server isn't on main yet. Have your AI build the skeleton (see .team/plan-request.md) before you invite anyone.",
-    ]);
-    const built = new Set(['src', 'src/pages', 'server']);
-    expect(checkPlan(GOOD_PLAN, context({ folders: built })).warnings).toEqual([]);
-  });
-
   it('warns about overlaps, people without work, owners outside their lane and PROJECT.md', () => {
     const text = GOOD_PLAN.replace('paths: [server/**]', 'paths: [src/pages/admin/**]')
       .replace('owner: riya', 'owner: shaurya')

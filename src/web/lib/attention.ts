@@ -22,8 +22,8 @@ export type AttentionAction =
   | { kind: 'open-task'; taskId: string; label: string }
   | { kind: 'link'; href: string; label: string }
   | { kind: 'new-task'; lane: string; label: string }
-  /** Copy the invite message (snapshot.invite), to send to the group. */
-  | { kind: 'copy-invite'; label: string };
+  /** Open each person's message (snapshot.invite), to send to them. */
+  | { kind: 'invite'; label: string };
 
 export interface AttentionItem {
   kind: AttentionKind;
@@ -207,14 +207,14 @@ function notJoined(snapshot: Snapshot): AttentionItem[] {
     waiting.map((member) => member.name),
     'and',
   );
-  const canInvite = snapshot.mode === 'local' && snapshot.invite !== null;
+  const canInvite = snapshot.invite !== null && snapshot.invite.people.length > 0;
   return [
     {
       kind: 'not-joined',
       tone: 'info',
       text: `${names} ${waiting.length === 1 ? "hasn't" : "haven't"} joined yet.`,
-      who: `Send ${waiting.length === 1 ? 'them' : 'each of them'} the invite: it says how to get the repo and join.`,
-      action: canInvite ? { kind: 'copy-invite', label: 'Copy the invite' } : null,
+      who: `Send ${waiting.length === 1 ? 'them' : 'each of them'} their message: it says what they build and how to join.`,
+      action: canInvite ? { kind: 'invite', label: 'Get the messages' } : null,
       mine: isLeader(snapshot),
     },
   ];

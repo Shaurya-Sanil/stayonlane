@@ -30,6 +30,7 @@ import {
 } from '../../core/hand-in.js';
 import type { Snapshot } from '../../core/snapshot-types.js';
 import { LaneChip, SameAs } from '../components/bits.js';
+import { boldParts, reportBlocks } from '../lib/report-text.js';
 
 export function HandInPage({ snapshot }: { snapshot: Snapshot }) {
   const report = useMemo(() => handIn(snapshot), [snapshot]);
@@ -102,10 +103,16 @@ function Sheet({ snapshot, report }: { snapshot: Snapshot; report: HandIn }) {
           </>
         )}
       </dl>
+      {report.written !== null && (
+        <>
+          <Written markdown={report.written} />
+          <h2>The facts</h2>
+        </>
+      )}
       <p className="hand-in-note">{FACTS_NOTE}</p>
 
-      <h2>What we built</h2>
-      {report.about ? (
+      {report.written === null && <h2>What we built</h2>}
+      {report.written !== null ? null : report.about ? (
         report.about.split(/\n\s*\n/).map((paragraph) => <p key={paragraph}>{paragraph}</p>)
       ) : (
         <p className="hand-in-missing">
@@ -222,6 +229,46 @@ function Sheet({ snapshot, report }: { snapshot: Snapshot; report: HandIn }) {
         <p>{madeByLine(report)}</p>
       </footer>
     </>
+  );
+}
+
+/** The report their AI wrote. Built from plain text, never as HTML. */
+function Written({ markdown }: { markdown: string }) {
+  return (
+    <>
+      {reportBlocks(markdown).map((block, index) => {
+        switch (block.kind) {
+          case 'heading':
+            return block.level === 2 ? (
+              <h2 key={index}>{block.text}</h2>
+            ) : (
+              <h3 key={index}>{block.text}</h3>
+            );
+          case 'paragraph':
+            return (
+              <p key={index}>
+                <Bold text={block.text} />
+              </p>
+            );
+          case 'list':
+            return (
+              <ul key={index}>
+                {block.items.map((item, at) => (
+                  <li key={at}>
+                    <Bold text={item} />
+                  </li>
+                ))}
+              </ul>
+            );
+        }
+      })}
+    </>
+  );
+}
+
+function Bold({ text }: { text: string }) {
+  return boldParts(text).map((part, index) =>
+    part.bold ? <strong key={index}>{part.text}</strong> : <span key={index}>{part.text}</span>,
   );
 }
 

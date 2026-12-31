@@ -37,10 +37,10 @@ npm install -g stayonlane   # adds the "stayonlane" command
    stayonlane init             # creates .team/ and AGENTS.md, pushes to main
    stayonlane plan             # asks what you're building and who's in your group
    # tell your AI: "Read .team/plan-request.md and do what it says."
-   stayonlane plan apply       # read the summary, say yes: everyone's lanes and tasks in one commit
    ```
 
-3. `plan apply` ends with **the invite**: a message to paste into your group chat, with the repo's link and the three steps to join. Get it again any time with `stayonlane invite`, or "Invite your group" on the board's Team page.
+3. Your AI splits the work, and **your board opens by itself** with who builds what. Press **Looks good**, or write what to change.
+4. Your AI builds the starting code and pushes it. Only then do you get **a message for each person**, with what they're building, how it fits with your part, and the prompt for their AI. Get them again with `stayonlane invite`, or "Get the messages" on the board. Before that, `invite` refuses: nobody should join to nothing.
 
 Or set the team up by hand instead of `plan` (see [Plan the work with your AI](#plan-the-work-with-your-ai) for the AI way):
 
@@ -50,13 +50,12 @@ stayonlane lane add auth --paths "src/auth/**" --owner riya
 stayonlane task new "Login page" --lane auth --owner riya --goal "Email + password login form."
 ```
 
-**Everyone else** follows the invite (about 5 minutes):
+**Everyone else** pastes the prompt from their message into their AI. It runs these, and their board opens too:
 
 ```sh
 git clone <the repo's link>
 cd <its folder>
 stayonlane join             # pick yourself from the list (Enter, if it guessed right)
-stayonlane ui               # the team's board in your browser
 ```
 
 On the board, **Getting your group going** shows who the group is still waiting for, until everyone has joined and started a task. Someone who opens the board before joining can pick themselves there too ("Which one are you?").
@@ -121,7 +120,7 @@ You describe the app and your group; your own AI (Claude Code, Codex, Gemini, an
      line 22: lane "data": path "server\db\**" uses "\"; write paths with "/".
      line 70: task "Menu page": owner "Riya" isn't a member (members: arjun, riya, shaurya).
    ```
-3. `stayonlane plan apply` shows you the plan and asks before saving anything:
+3. `stayonlane plan review` opens the plan on your board, where you press **Looks good** or say what to change. Rather stay in the terminal? `stayonlane plan apply` shows you the plan and asks before saving anything:
    ```
    Plan for Campus Eats: 2 new members, 3 lanes, 3 contracts, 7 tasks
    Lanes
@@ -187,21 +186,18 @@ The report is evidence, not a ranking. Commits in someone else's lane are listed
 
 ## At the end: the report to hand in
 
-When the project is due, stayonlane writes the report your teacher asks for, from what really happened in git:
+When the project is done, the leader opens **Report** on the board and presses **Create the report**. Their AI writes it from what really happened in git, and shows it to them before anyone else sees it. Nothing is made until they ask. It has:
 - what you built;
 - who owned which part;
 - how the parts fit together;
 - what each person built, with the day each task was finished;
 - a week-by-week timeline.
 
-```sh
-stayonlane report --hand-in --out hand-in.md      # saves it as a file (UTF-8, so it's safe in PowerShell too)
-```
-
-Or, in the browser (`stayonlane ui`), open **Report** and press **Make the hand-in report**:
+Everyone in the team can then open it on the Report page:
 - **Save as PDF** prints it as a clean document.
 - **Copy for Google Docs or Word** copies it with its headings and tables, ready to paste.
 - It's in the `site` export too, so you can send your teacher a link.
+- `stayonlane report --hand-in --out hand-in.md` saves it as a file, and works without the written part too.
 
 "What we built" comes from the text under the title in `.team/PROJECT.md`, which `plan` writes from your idea. If it's empty, write 2-3 sentences there. The report states facts only: people are listed in team order, never ranked, and it says so at the top.
 
@@ -229,7 +225,7 @@ stayonlane ui               # opens http://127.0.0.1:4848 (only this computer ca
 - **Ideas:** ideas and requests waiting for a decision, and who decides. The tab shows how many wait.
 - **Prototypes:** each round's prototypes, live and side by side, each with its note. Leaders get Start a round and Pick this direction.
 - **Team:** members, their lanes, current tasks and last commit, and everyone's updates from the last 24 hours, with Copy all.
-- **Report:** who built what, from git, and each person's part for the demo. **Make the hand-in report** opens the report to hand in, to save as a PDF or paste into a document.
+- **Report:** who built what, from git, and each person's part for the demo. **Create the report** (leaders) has your AI write the report to hand in, to save as a PDF or paste into a document.
 - **Buttons:** New task, Assign, Add member, Add lane, Start a round and Pick this direction for leaders; Start, Done, Sync now and Propose an idea for everyone; Make it a task and Decline for whoever decides. Each one makes the same commit as its command, shows you that command, and explains any error with its fix.
 
 Every page also works on a phone, and in dark mode.

@@ -78,6 +78,17 @@ export interface PickBody {
   why: string;
 }
 
+/** POST /api/plan/approve: the leader's "Looks good", like `plan apply`. */
+export interface ApprovePlanBody {
+  /** The plan they read (snapshot.plan.key). */
+  key: string;
+}
+
+/** POST /api/plan/change: what the leader wants changed, for their AI. */
+export interface ChangePlanBody {
+  text: string;
+}
+
 /** POST /api/refresh: the page asks this by itself, every few seconds while you look at it. */
 export interface RefreshBody {
   /** The `key` of the last answer: what the page is showing now. */

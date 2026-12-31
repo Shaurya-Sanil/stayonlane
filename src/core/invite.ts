@@ -1,29 +1,13 @@
-// The invite (docs/SPEC.md sections 6.4 and 18.4): what the leader sends so
-// people can join. Each person gets their own message, linking to their part
-// of TODO.md, where the prompt for their AI is. Pure functions: the caller
-// reads the remote URL and the team.
+// The invite (docs/SPEC.md sections 6.4 and 19.2): what the leader sends each
+// person. It says what they're building, how it fits with the others' parts,
+// and holds the prompt for their AI, so one message is all they need. Pure
+// functions: the caller reads the repo, and decides whether it's time to send.
 
+import { readTaskBody } from './brief.js';
 import { githubRepoPath } from './github.js';
-import { TODO_FILE } from './paths.js';
-import type { Member, Team } from './team.js';
-import { todoAnchors } from './todo.js';
-
-export interface Invite {
-  /** One message for the whole group ("find your name"), ready to paste. Plain ASCII. */
-  message: string;
-  /** What teammates clone, or null when the repo has no remote yet. */
-  cloneUrl: string | null;
-  /** GitHub's page where the repo's owner gives people access, or null for other hosts. */
-  accessUrl: string | null;
-}
-
-export interface InviteInput {
-  project: string;
-  /** The remote's URL as git has it (may hold a password or token), or null. */
-  remoteUrl: string | null;
-  /** The team's main branch, where TODO.md lives. */
-  mainBranch: string;
-}
+import type { Task } from './tasks.js';
+import { displayName, lanesOf, type Lane, type Member, type Team } from './team.js';
+import { personPrompt, todoGithubPath, type MainTasks } from './todo.js';
 
 /** The message for one person who hasn't joined yet. */
 export interface PersonInvite {
@@ -34,33 +18,22 @@ export interface PersonInvite {
   message: string;
 }
 
+export interface InviteInput {
+  team: Team;
+  tasks: MainTasks;
+  /** What the project is, from PROJECT.md, or null. */
+  about: string | null;
+  /** The remote's URL as git has it (may hold a password or token), or null. */
+  remoteUrl: string | null;
+}
+
 /** Where people accept GitHub's invite, if the email doesn't come. */
 const GITHUB_NOTIFICATIONS = 'https://github.com/notifications';
 
-export function buildInvite(input: InviteInput): Invite {
-  const repoPath = input.remoteUrl === null ? null : githubRepoPath(input.remoteUrl);
-  return {
-    message: [
-      `You're in the ${input.project} team on stayonlane. Two steps:`,
-      ...steps(input, null),
-    ].join('\n'),
-    cloneUrl: input.remoteUrl === null ? null : cloneLink(input.remoteUrl),
-    accessUrl: repoPath === null ? null : `https://github.com/${repoPath}/settings/access`,
-  };
-}
-
-/** A message for each teammate who hasn't joined yet (no email linked), in team order. */
-export function personInvites(input: InviteInput, team: Team): PersonInvite[] {
-  const anchors = todoAnchors(team);
-  return notJoined(team).map((member) => ({
-    id: member.id,
-    name: member.name,
-    github: member.github ?? null,
-    message: [
-      `Hi ${member.name}, you're in the ${input.project} team. Two steps:`,
-      ...steps(input, anchors.get(member.id) ?? null),
-    ].join('\n'),
-  }));
+/** GitHub's page where the repo's owner gives people access, or null for other hosts. */
+export function accessPage(remoteUrl: string | null): string | null {
+  const repoPath = remoteUrl === null ? null : githubRepoPath(remoteUrl);
+  return repoPath === null ? null : `https://github.com/${repoPath}/settings/access`;
 }
 
 /** People who are on the team but haven't run join: join is what links an email. */
@@ -68,29 +41,121 @@ export function notJoined(team: Team): Member[] {
   return team.members.filter((member) => member.emails.length === 0);
 }
 
-/**
- * The two steps: get access to the repo, then open the to-do list and paste
- * the prompt. On GitHub the list is a link (to the person's part, given an
- * anchor); elsewhere they clone first and open the file.
- */
-function steps(input: InviteInput, anchor: string | null): string[] {
-  const repoPath = input.remoteUrl === null ? null : githubRepoPath(input.remoteUrl);
-  if (repoPath !== null) {
-    const todo = `https://github.com/${repoPath}/blob/${input.mainBranch}/${TODO_FILE}`;
-    return [
-      `1. Accept the invite GitHub emails you (it's also on ${GITHUB_NOTIFICATIONS}).`,
-      anchor === null
-        ? '2. Open the to-do list, find your name, and paste its prompt into your AI:'
-        : '2. Open your part of the to-do list, and paste its prompt into your AI:',
-      `   ${anchor === null ? todo : `${todo}#${anchor}`}`,
-    ];
-  }
+/** True if there's something for them to build: a task of theirs, or a free one in their lane. */
+export function hasWork(team: Team, tasks: MainTasks, member: Member): boolean {
+  const lanes = lanesOf(team, member.id).map((lane) => lane.id);
+  return tasks.open.some(
+    (task) => task.owner === member.id || (task.owner === undefined && lanes.includes(task.lane)),
+  );
+}
+
+export function personInvite(input: InviteInput, member: Member): PersonInvite {
+  return {
+    id: member.id,
+    name: member.name,
+    github: member.github ?? null,
+    message: messageFor(input, member),
+  };
+}
+
+function messageFor(input: InviteInput, member: Member): string {
+  const { team, remoteUrl } = input;
+  const { project } = team.config;
+  const repoPath = remoteUrl === null ? null : githubRepoPath(remoteUrl);
+  // A long PROJECT.md isn't for a chat message: its first paragraph says what it is.
+  const about =
+    input.about
+      ?.split(/\n\s*\n/)[0]
+      ?.replace(/\s+/g, ' ')
+      .trim() ?? '';
+  const steps =
+    repoPath === null
+      ? ['Paste this into your AI, in an empty folder:']
+      : [
+          `1. Accept GitHub's invite: it's in your email, and on ${GITHUB_NOTIFICATIONS}`,
+          '2. Paste this into your AI, in an empty folder:',
+        ];
   return [
-    input.remoteUrl === null
-      ? "1. Get the repo from your team leader (it isn't online yet)."
-      : `1. Get the repo: git clone ${cloneLink(input.remoteUrl)}`,
-    `2. Open ${TODO_FILE} in it, find your name, and paste its prompt into your AI.`,
-  ];
+    `Hi ${member.name}, you're in the ${project} team!${about === '' ? '' : ` We're building: ${about}`}`,
+    '',
+    ...partLines(input, member),
+    'The starting code is there already, so you can begin right away.',
+    '',
+    ...steps,
+    '',
+    ...personPrompt(team, member, cloneSource(remoteUrl)),
+  ].join('\n');
+}
+
+/** What git clone needs: lowercase like TODO.md on GitHub, the safe link anywhere else. */
+function cloneSource(remoteUrl: string | null): string | null {
+  const path = todoGithubPath(remoteUrl);
+  if (path !== null) {
+    return `https://github.com/${path}.git`;
+  }
+  return remoteUrl === null ? null : cloneLink(remoteUrl);
+}
+
+/** What this person builds, how it meets the others' parts, and who builds what. */
+function partLines({ team, tasks }: InviteInput, member: Member): string[] {
+  const lanes = lanesOf(team, member.id);
+  const mine = tasks.open.filter((task) => task.owner === member.id);
+  const free = tasks.open.filter(
+    (task) => task.owner === undefined && lanes.some((lane) => lane.id === task.lane),
+  );
+  const lines =
+    lanes.length === 0 ? [] : [`Your part: ${lanes.map((lane) => laneWords(lane)).join('; ')}`];
+  lines.push(...(mine.length > 0 ? mine : free).map(taskLine));
+  const fits = fitLines(team, lanes);
+  if (fits.length > 0) {
+    lines.push('', 'How it fits with the others:', ...fits);
+  }
+  const others = team.config.lanes.filter(
+    (lane) => lane.owners.length > 0 && !lane.owners.includes(member.id),
+  );
+  if (others.length > 0) {
+    const who = others.map((lane) => `${ownerNames(team, lane)} (${lane.id})`);
+    lines.push('', `Also building: ${who.join(', ')}`);
+  }
+  return [...lines, ''];
+}
+
+/** "site (src/app, src/components/site)": folders, not globs, for people. */
+export function laneWords(lane: Lane): string {
+  return `${lane.id} (${lane.paths.map((glob) => glob.replace(/\/\*\*?$/, '')).join(', ')})`;
+}
+
+function taskLine(task: Task): string {
+  const { goal } = readTaskBody(task.body);
+  // `task new` without a goal leaves a TODO there: not something to send a friend.
+  const written = goal !== null && !goal.startsWith('TODO:');
+  return `- ${task.title}${written ? `: ${goal}` : ''}`;
+}
+
+/** Where these lanes meet other people's, from the contracts, seen from their side. */
+export function fitLines(team: Team, lanes: Lane[]): string[] {
+  const mine = new Set(lanes.map((lane) => lane.id));
+  const names = (ids: string[]) =>
+    ids
+      .map((id) => team.config.lanes.find((lane) => lane.id === id))
+      .map((lane) =>
+        lane === undefined ? 'another part' : `${ownerNames(team, lane)}'s ${lane.id}`,
+      )
+      .join(' and ');
+  return team.contracts.flatMap((contract) => {
+    const what = contract.summary ?? contract.name;
+    const consumers = contract.consumers.filter((id) => !mine.has(id));
+    if (contract.provider !== undefined && mine.has(contract.provider)) {
+      return consumers.length > 0 ? [`- You make this for ${names(consumers)}: ${what}`] : [];
+    }
+    return contract.consumers.some((id) => mine.has(id)) && contract.provider !== undefined
+      ? [`- You use this from ${names([contract.provider])}: ${what}`]
+      : [];
+  });
+}
+
+function ownerNames(team: Team, lane: Lane): string {
+  return lane.owners.map((id) => displayName(team, id)).join(' and ') || 'nobody yet';
 }
 
 /**

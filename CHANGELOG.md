@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+**A right start**
+
+- **The order is plan, your OK, skeleton, then the message.** `invite` refuses while something before it is missing, and says what.
+- **`plan review`:** your board shows who builds what. Press "Looks good", or write what to change: your AI hears it.
+- **The board opens by itself** when a plan waits for your OK and when someone joins. It runs in the background on your computer only; `ui --stop` stops it.
+- **One message holds everything:** what you're building, their part, how it fits with yours, and the prompt for their AI.
+- **The project report is made when the leader asks:** "Create the report" on the board has the leader's AI write it (`report write`, `report save`).
+- **No more hanging on a hidden sign-in window:** without a terminal, git fails at once and says how to sign in. `plan` checks the login first.
+
 ## 0.3.0-beta.0
 
 A beta, for trying Phase 10 before it's released: `npx stayonlane@beta init`. A plain install still gets 0.2.0. A team set up with the beta runs `npx stayonlane@beta` everywhere, so the whole group (and GitHub's check) uses the same beta.

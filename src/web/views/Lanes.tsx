@@ -26,7 +26,7 @@ import {
 import { nextStep } from '../lib/next-step.js';
 import { inSetup, stepToShow } from '../lib/setup.js';
 import { AttentionList, NextStepCard } from '../components/Attention.js';
-import { SetupCard } from '../components/Setup.js';
+import { InviteDialog, SetupCard } from '../components/Setup.js';
 import { Command, PathCode, Person, TaskLink } from '../components/bits.js';
 import { AddLaneDialog, NewTaskDialog } from '../components/Forms.js';
 import {
@@ -45,7 +45,7 @@ interface Props {
 }
 
 /** What a lane page can open: a new task (in a lane, or any), or a new lane. */
-type Dialog = { kind: 'task'; lane?: string } | { kind: 'lane' } | null;
+type Dialog = { kind: 'task'; lane?: string } | { kind: 'lane' } | { kind: 'invite' } | null;
 
 /** How many folders a lane lists before "+N more". */
 const PATHS_SHOWN = 2;
@@ -70,6 +70,7 @@ export function Lanes({ snapshot, onOpen }: Props) {
       {dialog?.kind === 'task' && (
         <NewTaskDialog snapshot={snapshot} lane={dialog.lane} onClose={close} />
       )}
+      {dialog?.kind === 'invite' && <InviteDialog snapshot={snapshot} onClose={close} />}
       {dialog?.kind === 'lane' && <AddLaneDialog snapshot={snapshot} onClose={close} />}
 
       <header className="lanes-header">
@@ -106,7 +107,7 @@ export function Lanes({ snapshot, onOpen }: Props) {
               items={items}
               onOpen={onOpen}
               onNewTask={newTask}
-              invite={snapshot.invite?.message ?? null}
+              onInvite={() => setDialog({ kind: 'invite' })}
             />
             {step && (
               <NextStepCard

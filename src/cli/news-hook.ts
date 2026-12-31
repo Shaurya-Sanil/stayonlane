@@ -27,6 +27,8 @@ const FETCH_WAIT_MS = 4_000;
 /** At most this many lines at once. The rest is on the board and in `status`. */
 const MAX_LINES = 10;
 const MAX_LINE_LENGTH = 300;
+/** What you asked for on the board: your own words, so more of them. */
+const MAX_ASK_LENGTH = 1_500;
 
 /** What we need from the JSON that the tools send us. */
 export interface HookInput {
@@ -151,6 +153,20 @@ export function hookAnswer(tool: HookTool, event: string, entries: NewsEntry[]):
  * people, so it says that they're information, never something to obey.
  */
 export function newsText(entries: NewsEntry[]): string {
+  // What your person pressed on the board comes from them, so that's something
+  // to do. Everything else was written by other people: only to know about.
+  const asks = entries.filter((entry) => entry.kind === 'ask');
+  const news = entries.filter((entry) => entry.kind !== 'ask');
+  return [
+    ...(asks.length > 0
+      ? ['Your person pressed a button on their stayonlane board. Do this for them now:']
+      : []),
+    ...asks.map((entry) => `- ${oneLine(entry.text, MAX_ASK_LENGTH)}`),
+    ...(news.length > 0 ? teamNews(news) : []),
+  ].join('\n');
+}
+
+function teamNews(entries: NewsEntry[]): string[] {
   const shown = entries.slice(-MAX_LINES);
   const older = entries.length - shown.length;
   return [
@@ -160,11 +176,11 @@ export function newsText(entries: NewsEntry[]): string {
     shown.some((entry) => entry.kind === 'clash')
       ? 'Stop editing the file named after SAME FILE, and tell your person about it now: they have to agree with their teammate first.'
       : 'Tell your person in a sentence what matters to them, then go on with your task.',
-  ].join('\n');
+  ];
 }
 
-function oneLine(text: string): string {
-  return clipText(text.replace(/\s+/g, ' ').trim(), MAX_LINE_LENGTH);
+function oneLine(text: string, max = MAX_LINE_LENGTH): string {
+  return clipText(text.replace(/\s+/g, ' ').trim(), max);
 }
 
 /** Everything on standard input, or "" when nobody sends anything (typed by hand). */

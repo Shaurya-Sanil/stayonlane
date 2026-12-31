@@ -65,7 +65,7 @@ beforeAll(async () => {
   expect(init.code, init.stderr).toBe(0);
   // Without a terminal, init doesn't ask: it names plan as the first next step.
   expect(init.stdout).toContain('  1. Plan the work:  npx stayonlane plan');
-  // The leader's AI builds the skeleton before the plan is applied (SPEC 18.2).
+  // The leader's AI builds the skeleton here before the plan, to keep these tests short.
   await writeRepoFile(world.leader, 'src/pages/index.ts', 'export {};\n');
   await writeRepoFile(world.leader, 'server/index.ts', 'export {};\n');
   await gitIn(world.leader, 'add', 'src', 'server');
@@ -84,7 +84,7 @@ describe('plan check', () => {
     expect(result.stderr).toBe('');
     expect(result.code).toBe(0);
     expect(result.stdout).toBe(
-      `${SUMMARY}\nOK: the plan is ready. Your leader applies it with: npx stayonlane plan apply\n`,
+      `${SUMMARY}\nOK: the plan is ready. Next, show it to your leader: npx stayonlane plan review\n`,
     );
     expect(await lastCommitOnMain()).toBe('setup: skeleton');
   });
@@ -123,21 +123,12 @@ describe('plan apply', () => {
     const result = await runCli(world.leader, 'plan', 'apply', '--yes');
     expect(result.stderr).toBe('');
     expect(result.code).toBe(0);
-    expect(result.stdout).toBe(
-      `${SUMMARY}\n` +
-        'Applied the plan for Campus Eats.\n' +
-        'Shared with the team (pushed to main).\n' +
-        '\n' +
-        // The plan added a teammate, so the leader gets the message to send them.
-        'Send each person their own message:\n' +
-        '\n' +
-        '--- To Riya Sharma ---\n' +
-        "Hi Riya Sharma, you're in the Campus Eats team. Two steps:\n" +
-        `1. Get the repo: git clone ${world.remote}\n` +
-        '2. Open TODO.md in it, find your name, and paste its prompt into your AI.\n' +
-        '--- end ---\n' +
-        '\n' +
-        "See your team's board in your browser:  npx stayonlane ui\n",
+    expect(result.stdout).toContain(
+      `${SUMMARY}\nApplied the plan for Campus Eats.\nShared with the team (pushed to main).\n`,
+    );
+    // The skeleton is there and the plan added a teammate, so now there's a message to send.
+    expect(result.stdout).toContain(
+      "--- To Riya Sharma ---\nHi Riya Sharma, you're in the Campus Eats team!",
     );
     expect(await lastCommitOnMain()).toBe(
       'team: apply plan (1 new member, 2 lanes, 1 contract, 2 tasks)',

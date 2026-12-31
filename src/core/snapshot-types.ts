@@ -68,6 +68,8 @@ export interface BriefData {
   beforeMerging: string[];
   /** Inbox items you can accept (you lead, or own their lane). */
   inbox: number;
+  /** What you asked your AI for on the board, not done yet (docs/SPEC.md section 19.3). */
+  asks: string[];
   /** Prototypes the team picked to follow, newest round first, at most 2 (SPEC section 16). */
   directions: Direction[];
   next: string;
@@ -268,8 +270,16 @@ export interface Snapshot {
   warnings: string[];
   /** How to run stayonlane here, e.g. "npx stayonlane", for "Same as:" hints. */
   command: string;
-  /** The message to send the group so they can join (null on the site). */
+  /** What to send each person so they can join (null on the site). */
   invite: SnapshotInvite | null;
+  /** Where the team is in its start (docs/SPEC.md section 19); null on the site. */
+  start: 'plan' | 'skeleton' | 'push' | 'ready' | null;
+  /** The plan that waits for the leader's OK, for leaders only. */
+  plan: SnapshotPlan | null;
+  /** The project report their AI wrote, as markdown, or null until the leader has it made. */
+  written: string | null;
+  /** The leader pressed "Create the report", and their AI hasn't saved it yet. */
+  reportAsked: boolean;
   /** The repo's page on GitHub, for the hand-in report, or null for other hosts. */
   repoUrl: string | null;
   /** What we're building: the text under PROJECT.md's title, or null if it's still empty. */
@@ -322,11 +332,34 @@ export interface SnapshotPrototype {
   note: string | null;
 }
 
-/** See src/core/invite.ts: the same message `stayonlane invite` prints. */
+/** See src/core/ops/invite.ts: the same messages `stayonlane invite` prints. */
 export interface SnapshotInvite {
-  message: string;
-  /** What teammates clone, or null when the repo has no remote yet. */
-  cloneUrl: string | null;
+  /** Empty when everyone has joined, or while it's too early. */
+  people: { id: string; name: string; github: string | null; message: string }[];
+  /** People who haven't joined and have nothing to build yet. */
+  withoutWork: string[];
+  /** Why nobody can be invited yet, or null. */
+  blocked: { message: string; fix: string } | null;
   /** GitHub's page where the repo's owner gives people access, or null. */
   accessUrl: string | null;
+}
+
+/** The plan as the leader reads it before saying OK (src/core/plan-view.ts). */
+export interface SnapshotPlan {
+  /** Names this exact plan, so an OK can't land on a newer one. */
+  key: string;
+  /** False while the AI is still filling it in. */
+  ready: boolean;
+  idea: string;
+  people: {
+    id: string;
+    name: string;
+    parts: { lane: string; paths: string[]; notes: string | null }[];
+    tasks: { title: string; goal: string | null }[];
+    /** Where their part meets the others', one sentence each. */
+    fits: string[];
+  }[];
+  warnings: string[];
+  /** The change the leader asked for, until their AI has made it. */
+  note: string | null;
 }

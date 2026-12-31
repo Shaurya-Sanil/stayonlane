@@ -19,6 +19,9 @@ export const PROJECT_FILE = '.team/PROJECT.md';
 /** Drafts from `stayonlane plan` (docs/SPEC.md section 13): never committed. */
 export const PLAN_FILE = '.team/plan.yml';
 export const PLAN_REQUEST_FILE = '.team/plan-request.md';
+/** The project report your AI wrote (docs/SPEC.md section 19.4), and its draft (never committed). */
+export const REPORT_FILE = '.team/REPORT.md';
+export const REPORT_DRAFT_FILE = '.team/report-draft.md';
 /** Each person's tasks and prompt, at the repo root (docs/SPEC.md section 18.3). */
 export const TODO_FILE = 'TODO.md';
 

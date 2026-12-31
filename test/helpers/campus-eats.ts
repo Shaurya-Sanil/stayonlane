@@ -56,6 +56,7 @@ export function brief(fields: Partial<BriefData> = {}): BriefData {
     beforeMerging: [],
     inbox: 0,
     directions: [],
+    asks: [],
     next: '',
     command: 'npx stayonlane',
     ...fields,
@@ -133,8 +134,16 @@ export function campusEats(tasks: SnapshotTask[]): Snapshot {
     warnings: [],
     command: 'npx stayonlane',
     invite: {
-      message: "You're in the Campus Eats team on stayonlane. To join (about 5 minutes): ...",
-      cloneUrl: 'https://github.com/campus/campus-eats.git',
+      people: [
+        {
+          id: 'arjun',
+          name: 'Arjun Mehta',
+          github: 'arjun-m',
+          message: "Hi Arjun Mehta, you're in the Campus Eats team! ...",
+        },
+      ],
+      withoutWork: [],
+      blocked: null,
       accessUrl: 'https://github.com/campus/campus-eats/settings/access',
     },
     repoUrl: null,
@@ -144,5 +153,9 @@ export function campusEats(tasks: SnapshotTask[]): Snapshot {
     news: [],
     offline: false,
     prototypes: [],
+    start: 'ready',
+    plan: null,
+    written: null,
+    reportAsked: false,
   };
 }

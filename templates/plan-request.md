@@ -2,8 +2,8 @@
 
 The team leader asked you to split this project between the people in their group.
 Fill in `.team/plan.yml`: `stack`, `lanes`, `shared`, `contracts` and `tasks`.
-Leave `version`, `idea`, `size` and `members` as they are. Then build the skeleton (below);
-apart from that, don't change any other file.
+Leave `version`, `idea`, `size` and `members` as they are, and don't change any other file yet.
+The order matters: the plan, your leader's OK, the skeleton, and only then a message to anyone.
 
 ## The project
 
@@ -44,7 +44,8 @@ A good split:
 - Every person owns a lane that suits the work they said they like.
 - Lanes don't overlap: each file belongs to one lane, or it's shared.
 - Nobody's first task waits on someone else's (`plan check` refuses it): where lanes meet, a contract lets both sides start.
-- No scaffold or setup task: you build the skeleton yourself first (below), so nobody waits for it.
+- No scaffold or setup task: you build the skeleton yourself after the OK (below), so nobody waits for it.
+- No requirement nobody can meet yet, such as a component that isn't in the repo or a key you don't have. Get it first, or leave it out.
 - Tasks are small and concrete, so they're finished and checked quickly.
 - Checking matches the size: {{checks}} Don't add testing, review or CI steps beyond that, to tasks or to RULES.md: stayonlane checks every push on GitHub already.
 
@@ -84,17 +85,23 @@ tasks:
     contracts: [api-menu]
 ```
 
-## Build the skeleton, before anyone is invited
+## Show it to your leader
 
-So that every person can start at once, build the bare skeleton yourself now, on the main branch:
+1. Run `{{command}} plan check` and fix `.team/plan.yml` until it prints OK.
+2. Run `{{command}} plan review`. It opens their board with the plan and waits for their answer.
+   Tell them it's there. They press "Looks good", or write what to change.
+   They may answer you in the chat instead: the command says what to do then.
+3. Don't run `plan apply` before they said OK, and don't give them anything to send yet.
+
+## After their OK: build the skeleton
+
+So that every person can start at once, build the bare skeleton yourself, on the main branch:
 - the stack's starter files (the package file, configs), installed and building;
 - each lane's folder, with a placeholder file so it exists;
 - the shared files every lane needs, such as a layout or router with a place for each lane, and the types or stubs the contracts describe.
 
 Keep it bare: no real features and no styling work. Commit it as `setup: skeleton` and push it (`git push`).
 
-## When you're done
+## Last: the messages
 
-Run `{{command}} plan check` and fix `.team/plan.yml` until it prints OK.
-Then tell the leader the plan is ready. Don't run `plan apply` yourself: the leader does, after reading the summary.
-After `plan apply`, `{{command}} invite` prints one message per person, for the leader to send.
+Run `{{command}} invite` and give your leader each person's message exactly as printed. It refuses while something above is missing.

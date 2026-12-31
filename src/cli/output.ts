@@ -3,6 +3,7 @@
 // and on a terminal the labels in color (./style.ts).
 
 import { LanesError, UsageError } from '../core/errors.js';
+import { isLoginReason, signInFix } from '../core/access.js';
 import type { TeamChangeOutcome } from '../core/team-commit.js';
 import { paint, success } from './style.js';
 
@@ -67,7 +68,9 @@ export function reportTeamChange(outcome: TeamChangeOutcome, command: string): v
         `saved on this computer only: ${outcome.reason}.`,
         outcome.reason === 'no remote'
           ? `git remote add origin <your GitHub repo URL>, then: ${command} sync`
-          : `${command} sync   (shares it once the remote is reachable)`,
+          : isLoginReason(outcome.reason)
+            ? `${signInFix()}. Then: ${command} sync`
+            : `${command} sync   (shares it once the remote is reachable)`,
       );
       break;
     case 'pull-request':

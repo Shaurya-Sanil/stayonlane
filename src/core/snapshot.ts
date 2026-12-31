@@ -9,15 +9,16 @@ import { buildBrief, readTaskBody } from './brief.js';
 import { readProjectFile } from './hand-in.js';
 import { canAccept, canDecline, type InboxItem } from './inbox.js';
 import { checksPage, repoPageUrl } from './github.js';
-import { buildInvite } from './invite.js';
 import { recentNews } from './news.js';
+import { loadInvites, type Invites } from './ops/invite.js';
+import { loadPlanView } from './ops/plan.js';
 import { loadView, withTeamOnMain, type View } from './ops/view.js';
 import { findPrototypeSources, sourceKey, type PrototypeSource } from './prototype-files.js';
 import { PROTOTYPE_PAGE, newestFirst, roundEntries } from './prototypes.js';
-import { ARCHIVE_DIR, PROJECT_FILE, TASKS_DIR } from './paths.js';
-import { remoteUrl, workingTree, type Repo } from './repo.js';
+import { ARCHIVE_DIR, PROJECT_FILE, REPORT_FILE, TASKS_DIR } from './paths.js';
+import { atCommit, remoteUrl, workingTree, type Repo } from './repo.js';
 import { buildReport, type Report } from './report.js';
-import type { Snapshot, SnapshotTask } from './snapshot-types.js';
+import type { Snapshot, SnapshotPlan, SnapshotTask } from './snapshot-types.js';
 import { lanesOf } from './team.js';
 
 /** How many news lines My work lists. */
@@ -33,7 +34,13 @@ export interface SnapshotInput {
   inbox?: InboxItem[];
   /** Who built what (it needs a git log, so loadSnapshot reads it). */
   report?: Report | null;
-  /** The remote's URL, for the invite (local mode only) and the repo's page. */
+  /** What to send each person (local mode only). */
+  invites?: Invites | null;
+  /** The plan that waits for an OK (for the leader's own board). */
+  plan?: SnapshotPlan | null;
+  /** The report on main, or null. */
+  written?: string | null;
+  /** The remote's URL, for the repo's page. */
   remoteUrl?: string | null;
   /** .team/PROJECT.md as written, or null if it's missing. */
   projectText?: string | null;
@@ -65,7 +72,16 @@ export async function loadSnapshot(
     view.team.config.settings.remote,
     mode === 'local',
   );
+  const local = mode === 'local';
+  const [invites, plan, written] = await Promise.all([
+    local ? loadInvites(repo) : null,
+    local && view.me?.role === 'leader' ? loadPlanView(repo) : null,
+    atCommit(repo, view.board.mainRev).read(REPORT_FILE),
+  ]);
   return buildSnapshot({
+    invites,
+    plan,
+    written,
     view,
     branch: repo.branch,
     mode,
@@ -86,6 +102,9 @@ export function buildSnapshot({
   inbox = view.inbox,
   report = null,
   remoteUrl = null,
+  invites = null,
+  plan = null,
+  written = null,
   projectText = null,
   prototypeSources = new Map(),
 }: SnapshotInput): Snapshot {
@@ -165,15 +184,20 @@ export function buildSnapshot({
     generatedAt: now.toISOString(),
     warnings: board.warnings,
     command: team.config.settings.command,
-    // The invite is only for the people on the team, so the public site skips it.
+    // The invites are only for the people on the team, so the public site skips them.
     invite:
-      mode === 'local'
-        ? buildInvite({
-            project: team.config.project,
-            remoteUrl,
-            mainBranch: team.config.settings.mainBranch,
-          })
-        : null,
+      invites === null
+        ? null
+        : {
+            people: invites.people,
+            withoutWork: invites.withoutWork,
+            blocked: invites.blocked,
+            accessUrl: invites.accessUrl,
+          },
+    start: invites?.stage.kind ?? null,
+    plan,
+    written,
+    reportAsked: mode === 'local' && view.state.reportAskedAt !== null,
     repoUrl: repoPageUrl(remoteUrl),
     about,
     stack,
@@ -182,6 +206,8 @@ export function buildSnapshot({
     news:
       mode === 'local'
         ? view.news.entries
+            // What you asked your own AI for isn't news from the team.
+            .filter((entry) => entry.kind !== 'ask')
             .slice(-NEWS_SHOWN)
             .reverse()
             .map(({ at, text }) => ({ at, text }))

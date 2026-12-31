@@ -22,5 +22,7 @@ process.env.GIT_TERMINAL_PROMPT = '0';
 delete process.env.FORCE_COLOR;
 // New teams run "npx stayonlane", whatever version (a beta, say) is being tested.
 process.env.STAYONLANE_COMMAND = 'npx stayonlane';
+// Tests never open a browser or leave a board running (src/cli/open-board.ts).
+process.env.STAYONLANE_BROWSER = 'off';
 delete process.env.NO_COLOR;
 delete process.env.NODE_DISABLE_COLORS;
