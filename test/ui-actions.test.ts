@@ -176,7 +176,7 @@ describe('actions in the ui', () => {
   });
 
   it('an idea goes through the inbox and becomes a task that remembers whose it was', async () => {
-    // Riya owns one lane, so her idea is for that lane, and she may decide on it too.
+    // Riya owns one lane, so her idea is for that lane. The leader decides: she asked.
     const idea = await act(riya, '/api/inbox', {
       kind: 'idea',
       title: 'Dark mode toggle',
@@ -192,7 +192,7 @@ describe('actions in the ui', () => {
         title: 'Dark mode toggle',
         details: 'Follow the system setting.',
         talk: null,
-        canAccept: true,
+        canAccept: false,
         canDecline: true,
       },
     ]);

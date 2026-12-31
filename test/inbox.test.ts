@@ -176,7 +176,7 @@ describe('propose, request, inbox', () => {
         '  request from Arjun to lane auth; you can accept or decline it',
         '  The navbar shows the picture.',
         'riya-remember-me-checkbox: Remember me checkbox',
-        '  idea from Riya, for lane auth; you can accept or decline it',
+        '  idea from Riya, for lane auth; waiting for Shaurya',
         '  Stay logged in for 30 days.',
         '',
         'Next: npx stayonlane inbox accept <item>   (it becomes a task; add --owner <id> to choose who builds it)',
@@ -190,7 +190,7 @@ describe('propose, request, inbox', () => {
     expect(arjun.stdout).toContain(
       '  request from Arjun to lane auth; waiting for Shaurya or Riya',
     );
-    expect(arjun.stdout).toContain('  idea from Riya, for lane auth; Shaurya or Riya decides');
+    expect(arjun.stdout).toContain('  idea from Riya, for lane auth; Shaurya decides');
     expect(arjun.stdout).not.toContain('Next:');
   });
 
@@ -210,9 +210,10 @@ describe('propose, request, inbox', () => {
   it('refuses to let someone else accept an item', async () => {
     const result = await runCli(world.arjun, 'inbox', 'accept', 'riya-remember');
     expect(result.code).toBe(1);
-    expect(result.stderr).toContain(
-      'Error: only Shaurya or Riya can accept riya-remember-me-checkbox.',
-    );
+    expect(result.stderr).toContain('Error: only Shaurya can accept riya-remember-me-checkbox.');
+    // Not her own either: she asked, so someone else says yes.
+    const own = await runCli(world.riya, 'inbox', 'accept', 'riya-remember');
+    expect(own.stderr).toContain('Error: only Shaurya can accept riya-remember-me-checkbox.');
   });
 
   it('turns an idea into a task for whoever had it, and credits them', async () => {

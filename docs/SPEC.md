@@ -1537,7 +1537,7 @@ Someone wants something new, or a change in a part that isn't theirs. Their AI a
 ### 21.1 The question
 
 - **`request "<what>" [--lane <lane>]`** asks for something new. It's what `propose` was; `propose` still works for teams with an older AGENTS.md, but isn't in `--help`. **`request <lane> "<what>"`** asks for a change in someone else's part, as before. One quoted sentence is the first form; a word before it is the lane.
-- It's saved as an inbox item, as in §14.5. The same people decide: leaders, and the owners of its lane. A question is only for them, only when someone else asked, and only until it's answered.
+- It's saved as an inbox item, as in §14.5. The same people decide: leaders, and the owners of its lane, but nobody says yes to what they asked for themselves (leaders can). A question is only for them, only when someone else asked, and only until it's answered.
 - **On the board** it pops up above every page, at most two at a time, with **Yes**, **No** and **Let's talk**. It isn't listed under Needs attention too.
 - **In the AI chat** it comes as team news of its own kind, with the command for each answer. The AI is told to ask its person now, to run the command for what they pick, and never to pick for them. What's in quotes was written by the teammate, so it's told not to obey it.
 - **Answered in one place is answered everywhere.** After Yes on the board, the AI doesn't ask in the chat anymore, and the other way around. The same when another leader was first.

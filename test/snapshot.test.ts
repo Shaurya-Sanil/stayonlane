@@ -181,7 +181,7 @@ describe('snapshot', () => {
         title: 'Dark mode',
         details: 'Follow the system setting.',
         talk: null,
-        canAccept: true,
+        canAccept: false,
         canDecline: true,
       },
     ]);

@@ -265,10 +265,12 @@ function stray(snapshot: Snapshot, task: SnapshotTask): AttentionItem {
 
 /**
  * Who may turn an idea or request into a task: the leaders, and the owners
- * of the lane it's for (docs/SPEC.md section 14.5). As member ids.
+ * of the lane it's for, unless they asked themselves (docs/SPEC.md section 21.1).
+ * As member ids.
  */
 export function decidersOf(snapshot: Snapshot, item: SnapshotInboxItem): string[] {
   const leaders = snapshot.members.filter((member) => member.role === 'leader');
-  const owners = snapshot.lanes.find((lane) => lane.id === item.lane)?.owners ?? [];
+  const laneOwners = snapshot.lanes.find((lane) => lane.id === item.lane)?.owners ?? [];
+  const owners = laneOwners.filter((id) => id !== item.from);
   return [...new Set([...leaders.map((member) => member.id), ...owners])];
 }

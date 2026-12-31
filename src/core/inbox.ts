@@ -144,9 +144,14 @@ export function findInboxItem(items: InboxItem[], typed: string, command: string
   );
 }
 
-/** Leaders decide every item. The owners of an item's lane decide it too. */
+/**
+ * Leaders decide every item. The owners of an item's lane decide it too, but
+ * not what they asked for themselves: asking means someone else says yes.
+ */
 export function canAccept(team: Team, me: Member, item: InboxItem): boolean {
-  return me.role === 'leader' || laneOwners(team, item.lane).includes(me.id);
+  return (
+    me.role === 'leader' || (item.from !== me.id && laneOwners(team, item.lane).includes(me.id))
+  );
 }
 
 /** Whoever can accept an item can decline it, and so can the person who made it. */
@@ -159,9 +164,10 @@ export function canDecline(team: Team, me: Member, item: InboxItem): boolean {
  * owners), leaving out `except` (you, when you're one of them).
  */
 export function deciders(team: Team, item: InboxItem, except?: string): string {
-  const ids = [
-    ...new Set([...leaders(team).map((leader) => leader.id), ...laneOwners(team, item.lane)]),
-  ].filter((id) => id !== except);
+  const owners = laneOwners(team, item.lane).filter((id) => id !== item.from);
+  const ids = [...new Set([...leaders(team).map((leader) => leader.id), ...owners])].filter(
+    (id) => id !== except,
+  );
   const names = ids.map((id) => team.members.find((member) => member.id === id)?.name ?? id);
   return names.length > 0 ? names.join(' or ') : 'a leader';
 }
