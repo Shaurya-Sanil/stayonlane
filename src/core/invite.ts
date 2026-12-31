@@ -106,7 +106,7 @@ function partLines({ team, tasks }: InviteInput, member: Member): string[] {
   const lines =
     lanes.length === 0 ? [] : [`Your part: ${lanes.map((lane) => laneWords(lane)).join('; ')}`];
   lines.push(...(mine.length > 0 ? mine : free).map(taskLine));
-  const fits = fitLines(team, lanes);
+  const fits = fitLines(team, lanes, true);
   if (fits.length > 0) {
     lines.push('', 'How it fits with the others:', ...fits);
   }
@@ -132,8 +132,12 @@ function taskLine(task: Task): string {
   return `- ${task.title}${written ? `: ${goal}` : ''}`;
 }
 
-/** Where these lanes meet other people's, from the contracts, seen from their side. */
-export function fitLines(team: Team, lanes: Lane[]): string[] {
+/**
+ * Where these lanes meet other people's, from the contracts, seen from their
+ * side. `you`: it's them reading it (a message), not the leader (the plan).
+ */
+export function fitLines(team: Team, lanes: Lane[], you: boolean): string[] {
+  const [make, use] = you ? ['You make', 'You use'] : ['Makes', 'Uses'];
   const mine = new Set(lanes.map((lane) => lane.id));
   const names = (ids: string[]) =>
     ids
@@ -146,10 +150,10 @@ export function fitLines(team: Team, lanes: Lane[]): string[] {
     const what = contract.summary ?? contract.name;
     const consumers = contract.consumers.filter((id) => !mine.has(id));
     if (contract.provider !== undefined && mine.has(contract.provider)) {
-      return consumers.length > 0 ? [`- You make this for ${names(consumers)}: ${what}`] : [];
+      return consumers.length > 0 ? [`- ${make} this for ${names(consumers)}: ${what}`] : [];
     }
     return contract.consumers.some((id) => mine.has(id)) && contract.provider !== undefined
-      ? [`- You use this from ${names([contract.provider])}: ${what}`]
+      ? [`- ${use} this from ${names([contract.provider])}: ${what}`]
       : [];
   });
 }

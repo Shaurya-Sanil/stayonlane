@@ -11,6 +11,9 @@ import { ActionButton } from './TaskActions.js';
 
 export function PlanReview({ snapshot, plan }: { snapshot: Snapshot; plan: SnapshotPlan }) {
   const id = useId();
+  // Your own part first: that's what you check first.
+  const mine = (person: { id: string }) => person.id === snapshot.me?.id;
+  const people = [...plan.people].sort((a, b) => Number(mine(b)) - Number(mine(a)));
   if (!plan.ready || plan.note !== null) {
     return (
       <section className="plan-review" aria-labelledby={id}>
@@ -31,14 +34,14 @@ export function PlanReview({ snapshot, plan }: { snapshot: Snapshot; plan: Snaps
       <h2 id={id}>Does this split look good?</h2>
       <p className="plan-idea">{plan.idea}</p>
       <ul className="plan-people">
-        {plan.people.map((person) => (
+        {people.map((person) => (
           <li key={person.id} className="plan-person">
             <h3>
               <span className="avatar" aria-hidden="true">
                 {initials(person.name)}
               </span>
               {person.name}
-              {person.id === snapshot.me?.id && <span className="muted"> (you)</span>}
+              {mine(person) && <span className="muted"> (you)</span>}
             </h3>
             <PersonPlan person={person} />
           </li>

@@ -41,7 +41,7 @@ export function planPeople(check: PlanCheck, before: Team): SnapshotPlan['people
         tasks: check.plan.tasks
           .filter((task) => task.owner === member.id)
           .map((task) => ({ title: task.title, goal: readTaskBody(task.body).goal })),
-        fits: fitLines(team, lanes).map((line) => line.replace(/^- /, '')),
+        fits: fitLines(team, lanes, false).map((line) => line.replace(/^- /, '')),
       };
     })
     .filter((person) => person.parts.length > 0 || person.tasks.length > 0);

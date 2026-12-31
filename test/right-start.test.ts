@@ -33,6 +33,12 @@ tasks:
     owner: riya
     goal: List the dishes.
     acceptance: [Shows the dishes]
+contracts:
+  - name: menu
+    provider: api
+    consumers: [web]
+    summary: GET /menu -> dishes
+    body: GET /menu
 `;
 
 let world: World;
@@ -80,6 +86,8 @@ describe('the plan waits for the leader', () => {
     expect(plan?.people.find(({ id }) => id === 'riya')).toMatchObject({
       name: 'Riya Sharma',
       tasks: [{ title: 'Menu page', goal: 'List the dishes.' }],
+      // The leader reads it, so it isn't "you".
+      fits: ["Uses this from Shaurya's api: GET /menu -> dishes"],
     });
   });
 

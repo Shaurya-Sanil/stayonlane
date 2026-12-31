@@ -126,7 +126,7 @@ function joinStep(snapshot: Snapshot): SetupStep {
       ? null
       : tooEarly
         ? 'Nothing to send yet: the steps above come first.'
-        : `Waiting for ${names(snapshot, waiting)}. Send each of them their message.`,
+        : `Waiting for ${names(snapshot, waiting)}. ${waiting.length === 1 ? 'Send them their' : 'Send each of them their'} message.`,
     action: done || !canInvite ? null : { kind: 'invite', label: 'Get the messages' },
   };
 }
