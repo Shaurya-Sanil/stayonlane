@@ -65,10 +65,10 @@ describe('needs attention', () => {
     ]);
   });
 
-  it('names people, never "you", on the public site, and offers no buttons that change things', () => {
+  it('names people, never "you", in the report, and offers no buttons that change things', () => {
     const site: Snapshot = {
       ...campusEats(tasks),
-      mode: 'site',
+      mode: 'report',
       me: null,
       brief: null,
       lanes: [...campusEats([]).lanes, { id: 'docs', owners: ['shaurya'], paths: [], notes: null }],
@@ -282,8 +282,8 @@ describe('your next step', () => {
     });
   });
 
-  it('has no "you" on the public site or before join', () => {
-    expect(nextStep(onT002({ mode: 'site', me: null, brief: null }))).toBeNull();
+  it('has no "you" in the report or before join', () => {
+    expect(nextStep(onT002({ mode: 'report', me: null, brief: null }))).toBeNull();
     expect(nextStep(onT002({ me: null, brief: null }))).toBeNull();
   });
 });

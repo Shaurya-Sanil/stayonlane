@@ -1,7 +1,7 @@
 // The web UI's data (docs/SPEC.md section 12.1): the team, the board and your
 // brief, the inbox and the report, turned into one plain JSON object.
 // loadSnapshot reads them (like brief, inbox and report do); buildSnapshot is
-// pure. So `ui` and `site` show exactly what the terminal commands show.
+// pure. So `ui` shows exactly what the terminal commands show.
 
 import { isQuiet, progressOf } from './activity.js';
 import type { BoardTask } from './board.js';
@@ -13,8 +13,6 @@ import { recentNews } from './news.js';
 import { loadInvites, type Invites } from './ops/invite.js';
 import { loadPlanView } from './ops/plan.js';
 import { loadView, withTeamOnMain, type View } from './ops/view.js';
-import { findPrototypeSources, sourceKey, type PrototypeSource } from './prototype-files.js';
-import { PROTOTYPE_PAGE, newestFirst, roundEntries } from './prototypes.js';
 import { ARCHIVE_DIR, PROJECT_FILE, REPORT_FILE, TASKS_DIR } from './paths.js';
 import { atCommit, remoteUrl, workingTree, type Repo } from './repo.js';
 import { buildReport, type Report } from './report.js';
@@ -44,8 +42,6 @@ export interface SnapshotInput {
   remoteUrl?: string | null;
   /** .team/PROJECT.md as written, or null if it's missing. */
   projectText?: string | null;
-  /** Which prototypes have a page to show, and from where (loadSnapshot reads them). */
-  prototypeSources?: Map<string, PrototypeSource>;
 }
 
 /**
@@ -65,13 +61,6 @@ export async function loadSnapshot(
   const report = await buildReport(repo, view.team, view.board, inbox);
   const remote = await remoteUrl(repo, view.team.config.settings.remote);
   const projectText = await workingTree(repo).read(PROJECT_FILE);
-  // The site only has what's merged: it copies those folders (src/site/export.ts).
-  const prototypeSources = await findPrototypeSources(
-    repo,
-    view.board,
-    view.team.config.settings.remote,
-    mode === 'local',
-  );
   const local = mode === 'local';
   const [invites, plan, written] = await Promise.all([
     local ? loadInvites(repo) : null,
@@ -90,7 +79,6 @@ export async function loadSnapshot(
     report,
     remoteUrl: remote,
     projectText,
-    prototypeSources,
   });
 }
 
@@ -106,11 +94,10 @@ export function buildSnapshot({
   plan = null,
   written = null,
   projectText = null,
-  prototypeSources = new Map(),
 }: SnapshotInput): Snapshot {
   const { team, board } = view;
   const { about, stack } = readProjectFile(projectText);
-  // The site is for everyone to read, so it has no "you" in it.
+  // The report is for everyone to read, so it has no "you" in it.
   const me = mode === 'local' ? view.me : null;
 
   return {
@@ -119,7 +106,7 @@ export function buildSnapshot({
     mode,
     me: me ? { id: me.id, name: me.name, role: me.role } : null,
     branch: mode === 'local' ? branch : null,
-    // Emails are left out on purpose: the site is public.
+    // Emails are left out on purpose: the report uses this too.
     members: team.members.map((member) => ({
       id: member.id,
       name: member.name,
@@ -163,7 +150,7 @@ export function buildSnapshot({
             members: report.members,
             outOfLane: report.outOfLane,
             clashes: report.clashes,
-            // Emails stay off the public site.
+            // Emails stay out of the report.
             unknownAuthors: mode === 'local' ? report.unknownAuthors : [],
             taskDates: report.taskDates,
             firstAt: report.firstAt,
@@ -185,7 +172,7 @@ export function buildSnapshot({
     generatedAt: now.toISOString(),
     warnings: board.warnings,
     command: team.config.settings.command,
-    // The invites are only for the people on the team, so the public site skips them.
+    // The invites are only for the people on the team, so the report skips them.
     invite:
       invites === null
         ? null
@@ -202,8 +189,7 @@ export function buildSnapshot({
     repoUrl: repoPageUrl(remoteUrl),
     about,
     stack,
-    lastUpdateAt: mode === 'local' ? view.state.lastUpdateAt : null,
-    // News is about what's new to you, so the public site has none.
+    // News is about what's new to you, so the report has none.
     news:
       mode === 'local'
         ? view.news.entries
@@ -218,26 +204,6 @@ export function buildSnapshot({
       mode === 'local' &&
       view.news.offlineUntil !== null &&
       now.getTime() < Date.parse(view.news.offlineUntil),
-    prototypes: newestFirst(board.rounds).map((round) => ({
-      slug: round.slug,
-      title: round.title,
-      brief: round.brief,
-      started: round.started ?? null,
-      picked: round.picked ?? null,
-      why: round.why ?? null,
-      prototypes: roundEntries(round, board).map((entry) => {
-        const source = prototypeSources.get(sourceKey(round.slug, entry.member));
-        return {
-          member: entry.member,
-          taskId: entry.taskId,
-          state: entry.state,
-          folder: entry.folder,
-          shownFrom: source?.from ?? null,
-          page: source === undefined ? null : `${entry.folder}/${PROTOTYPE_PAGE}`,
-          note: source?.note ?? null,
-        };
-      }),
-    })),
   };
 }
 

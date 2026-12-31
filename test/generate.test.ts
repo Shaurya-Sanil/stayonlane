@@ -64,7 +64,6 @@ describe('generateFiles', () => {
       'request "<what>"',
       'request <lane>',
       'done',
-      'update',
     ];
     const at = order.map((command) => block.indexOf(`\`npx stayonlane ${command}`));
     expect(at.every((index) => index >= 0)).toBe(true);

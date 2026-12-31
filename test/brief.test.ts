@@ -78,7 +78,7 @@ const fetchedAt = new Date('2026-12-04T10:00:00Z');
 const twoHoursLater = new Date('2026-12-04T12:00:00Z');
 
 function makeBoard(tasks: BoardTask[]): Board {
-  return { tasks, mainRev: 'abc', rounds: [], fetchedAt, warnings: [] };
+  return { tasks, mainRev: 'abc', fetchedAt, warnings: [] };
 }
 
 const login = entry('T-012', 'Login page', 'in-progress', 'riya', {

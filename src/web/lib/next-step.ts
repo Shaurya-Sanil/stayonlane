@@ -21,7 +21,7 @@ export interface NextStep {
   task: SnapshotTask | null;
 }
 
-/** Your next step, or null where there's no "you" (the public site, or before `join`). */
+/** Your next step, or null where there's no "you" (before `join`). */
 export function nextStep(snapshot: Snapshot): NextStep | null {
   const { brief } = snapshot;
   if (snapshot.mode !== 'local' || snapshot.me === null || brief === null) {

@@ -297,9 +297,7 @@ export interface NewTaskOptions {
   contracts?: string[];
   /** Whose idea it was (set by `inbox accept`). */
   from?: string;
-  /** The prototype round it's for (set by `prototype new`). */
-  prototype?: string;
-  /** The whole body, instead of the Goal/Acceptance template (`prototype new` writes its own). */
+  /** The whole body, instead of the Goal/Acceptance template (for tasks that bring their own). */
   body?: string;
 }
 
@@ -387,7 +385,6 @@ export async function addTask(
       }),
     ...(options.owner !== undefined && { owner: options.owner }),
     ...(options.from !== undefined && { from: options.from }),
-    ...(options.prototype !== undefined && { prototype: options.prototype }),
   };
   const budget = budgetFor(current.config.settings.budgets, 'task');
   if (estimateTokens(serializeTask(task)) > budget) {

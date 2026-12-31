@@ -37,7 +37,6 @@ export type { NewsKind };
 export interface Seen {
   mainRev: string | null;
   tasks: { id: string; owner: string | null; state: TaskState; lastCommit: string | null }[];
-  rounds: { slug: string; picked: string | null }[];
   inbox: string[];
   /** Same-file warnings already given (clashKey), so each is said once. */
   clashes: string[];

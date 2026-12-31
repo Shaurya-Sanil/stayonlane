@@ -20,7 +20,6 @@ import {
 import { joinTeam, type JoinResult } from '../core/ops/join.js';
 import { approvePlan, askForPlanChange } from '../core/ops/plan.js';
 import { askForReport } from '../core/ops/project-report.js';
-import { newRound, pickPrototype } from '../core/ops/prototype.js';
 import { addLane, addMember, assignTask, newTask, type LeaderResult } from '../core/ops/leader.js';
 import { startOwn, startTask, type StartResult } from '../core/ops/start.js';
 import { syncRepo, type SyncResult } from '../core/ops/sync.js';
@@ -39,12 +38,10 @@ export type Action =
   | { kind: 'inbox-add' }
   | { kind: 'join' }
   | { kind: 'accept' | 'decline' | 'talk'; itemId: string }
-  | { kind: 'new-round' }
   | { kind: 'approve-plan' }
   | { kind: 'change-plan' }
   | { kind: 'ask-report' }
-  | { kind: 'start-own' }
-  | { kind: 'pick'; slug: string };
+  | { kind: 'start-own' };
 
 /** What the server knows that a request doesn't say. */
 export interface ActionEnv {
@@ -66,8 +63,6 @@ export function matchAction(pathname: string): Action | null {
       return { kind: 'inbox-add' };
     case '/api/join':
       return { kind: 'join' };
-    case '/api/prototypes':
-      return { kind: 'new-round' };
     case '/api/plan/approve':
       return { kind: 'approve-plan' };
     case '/api/plan/change':
@@ -76,10 +71,6 @@ export function matchAction(pathname: string): Action | null {
       return { kind: 'ask-report' };
     case '/api/own':
       return { kind: 'start-own' };
-  }
-  const round = /^\/api\/prototypes\/([a-z0-9][a-z0-9-]*)\/pick$/.exec(pathname);
-  if (round?.[1]) {
-    return { kind: 'pick', slug: round[1] };
   }
   // Item ids are file names we made: lowercase letters, digits and dashes.
   const item = /^\/api\/inbox\/([a-z0-9][a-z0-9-]*)\/(accept|decline|talk)$/.exec(pathname);
@@ -227,28 +218,6 @@ export async function runAction(
       described.details.push('When you two agree, answer it on the Ideas page.');
       return described;
     }
-    case 'new-round': {
-      const brief = input.optionalText('brief');
-      const members = input.list('members');
-      const started = await newRound(repo, {
-        // Core checks the title (1-60 characters) and the brief, like the CLI's.
-        title: input.text('title'),
-        ...(brief !== undefined && { brief }),
-        ...(members.length > 0 && { members }),
-      });
-      const tasks = started.tasks
-        .map((task) => `${task.id} ${displayName(started.team, task.member)}`)
-        .join(', ');
-      const described = teamChange(
-        `Started the prototype round "${started.round.title}": ${tasks}.`,
-        started,
-        command,
-      );
-      described.details.push(
-        'Each person says "work on my part" to their AI: it starts its task and builds only in its folder.',
-      );
-      return described;
-    }
     case 'approve-plan': {
       const approved = await approvePlan(repo, input.requiredText('key', 'the plan you read'));
       if (approved.outcome === null) {
@@ -272,23 +241,6 @@ export async function runAction(
       await askForReport(repo);
       const described = result('Your AI makes the report next.');
       described.details.push(YOUR_AI_KNOWS);
-      return described;
-    }
-    case 'pick': {
-      const member = input.requiredText('member', 'whose prototype');
-      const picked = await pickPrototype(repo, {
-        slug: action.slug,
-        member,
-        why: input.text('why'),
-      });
-      const described = teamChange(
-        `Picked ${displayName(picked.team, member)}'s prototype as the team's direction.`,
-        picked,
-        command,
-      );
-      described.details.push(
-        "Every teammate's brief now says to follow it, after their next sync.",
-      );
       return described;
     }
   }

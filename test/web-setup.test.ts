@@ -95,8 +95,8 @@ describe('setupSteps', () => {
     );
   });
 
-  it('has no buttons on the public site', () => {
-    const site = early({ mode: 'site', me: null, invite: null, start: null });
+  it('has no buttons in the report', () => {
+    const site = early({ mode: 'report', me: null, invite: null, start: null });
     expect(setupSteps(site).map((step) => step.action)).toEqual([null, null, null, null]);
   });
 

@@ -21,8 +21,6 @@ export interface Task {
   contracts: string[];
   /** The member whose idea this task was (from the ideas inbox). */
   from?: string;
-  /** The prototype round this task makes a prototype for (docs/SPEC.md section 16). */
-  prototype?: string;
   /** The markdown under the header: Goal, Acceptance, notes. */
   body: string;
 }
@@ -116,10 +114,6 @@ export function parseTask(text: string, file: string): Task {
   if (from !== undefined) {
     task.from = from;
   }
-  const prototype = optionalString(data, 'prototype', context, 'prototype: first-look');
-  if (prototype !== undefined) {
-    task.prototype = prototype;
-  }
   return task;
 }
 
@@ -135,7 +129,6 @@ export function serializeTask(task: Task): string {
       depends_on: task.dependsOn.length > 0 ? task.dependsOn : undefined,
       contracts: task.contracts.length > 0 ? task.contracts : undefined,
       from: task.from,
-      prototype: task.prototype,
     },
     task.body,
   );

@@ -34,7 +34,7 @@ export interface AttentionItem {
   text: string;
   /** Who should act, one sentence. */
   who: string;
-  /** The one thing to click. The public site never gets one that changes anything. */
+  /** The one thing to click. */
   action: AttentionAction | null;
   /** Yours to act on: My work lists only these. */
   mine: boolean;

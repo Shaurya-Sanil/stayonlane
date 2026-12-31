@@ -12,7 +12,6 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { git } from './git.js';
 import { lanesForPath } from './lanes.js';
-import { isPrototypeLane } from './prototypes.js';
 import { RULES_FILE, TEAM_FILE } from './paths.js';
 import { listRefs, workingTree, type Repo } from './repo.js';
 import { displayName, loadTeam, type Lane, type Member, type Settings, type Team } from './team.js';
@@ -59,15 +58,8 @@ export function laneViolations(team: Team, memberId: string, files: string[]): L
   return violations;
 }
 
-/**
- * The second way out of a lane violation: ask the lane for the change. A
- * prototype folder takes no requests: it's one person's take, so you make
- * your own instead.
- */
+/** The second way out of a lane violation: ask the lane for the change. */
 export function askOwnerFix(command: string, lane: Lane | undefined): string {
-  if (lane !== undefined && isPrototypeLane(lane)) {
-    return "or leave it: that's their prototype, and yours goes in prototypes/<round>/<your id>/";
-  }
   return `or ask the owner: ${command} request ${lane?.id ?? '<lane>'} "<what you need>"`;
 }
 

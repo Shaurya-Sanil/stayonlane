@@ -100,13 +100,6 @@ const COMMANDS = new Map<string, CommandEntry>([
     },
   ],
   [
-    'site',
-    {
-      summary: 'write the board as a read-only website (for GitHub Pages)',
-      load: () => import('./commands/site.js'),
-    },
-  ],
-  [
     'sync',
     {
       summary: "catch up with your team's changes (safe: fast-forward only)",
@@ -147,20 +140,6 @@ const COMMANDS = new Map<string, CommandEntry>([
     {
       summary: 'what teammates asked for; accept, decline or talk answers it',
       load: () => import('./commands/inbox.js'),
-    },
-  ],
-  [
-    'prototype',
-    {
-      summary: "prototypes: each person's AI tries their part in their style; pick a direction",
-      load: () => import('./commands/prototype.js'),
-    },
-  ],
-  [
-    'update',
-    {
-      summary: 'your update for the group: what you finished, what you are on, what is next',
-      load: () => import('./commands/update.js'),
     },
   ],
   [

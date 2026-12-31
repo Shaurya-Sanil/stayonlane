@@ -56,7 +56,6 @@ export async function run(args: string[], cwd: string): Promise<void> {
     reportPullRequest(result);
   }
   result.waiting.forEach((waiting) => say(waitingLine(waiting)));
-  say(`Share your update: ${settings.command} update   (paste it into your group chat)`);
   result.warnings.forEach((warning) => warn(warning));
   // Only a conflict is worth a line here; main moving on is normal.
   const conflict =

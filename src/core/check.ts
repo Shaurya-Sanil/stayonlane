@@ -19,7 +19,6 @@ import { globsMayOverlap, lanesForPath, overlapWarning } from './lanes.js';
 import { readHook } from './ops/hooks.js';
 import { readInbox } from './inbox.js';
 import { loadView } from './ops/view.js';
-import { readRounds } from './prototypes.js';
 import { RULES_FILE, TASKS_DIR, TEAM_FILE } from './paths.js';
 import { workingTree, type Repo } from './repo.js';
 import { displayName, type Team } from './team.js';
@@ -80,24 +79,6 @@ export async function checkTeam(repo: Repo): Promise<CheckResult> {
   // brief and status skip an inbox file that doesn't parse, so it's reported here.
   try {
     await readInbox(source);
-  } catch (error) {
-    if (!(error instanceof LanesError)) {
-      throw error;
-    }
-    result.errors.push({ message: error.message, fix: error.fix });
-  }
-  // The same for prototype rounds; and each round's people must be on the team.
-  try {
-    for (const round of await readRounds(source)) {
-      for (const id of round.members.filter(
-        (member) => !team.members.some((m) => m.id === member),
-      )) {
-        result.warnings.push({
-          message: `prototype round ${round.slug} lists "${id}", who isn't a team member.`,
-          fix: `remove ${id} from "members" in .team/prototypes/${round.slug}.md, then commit`,
-        });
-      }
-    }
   } catch (error) {
     if (!(error instanceof LanesError)) {
       throw error;

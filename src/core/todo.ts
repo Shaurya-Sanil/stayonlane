@@ -1,5 +1,5 @@
 // TODO.md (docs/SPEC.md section 18.3): each person's tasks, and the one prompt
-// they paste into their AI. It's a view of main, like the site: written by
+// they paste into their AI. It's a view of main: written by
 // every team change and by `ci` on main, never on a task branch, so two
 // people finishing at once can't conflict over it.
 //
