@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+**Your part is yours**
+
+- **Add anything to your own part, without asking:** `start "Photo gallery"`, or "Make it yours" on the board's My work page. The leader doesn't have to add a task first.
+- **Your AI stops before it edits a teammate's part.** It says whose it is, and offers to ask them. Works in Claude Code, Codex and Antigravity. Already joined? Run `sync` once. In Codex, approve the hook with `/hooks`.
+- Your AI asks how you want your part to look and work, and keeps what you edited by hand.
+
 ## 0.3.0-beta.1
 
 Step 1 of a simpler stayonlane, after a second real trial. Try it with `npx stayonlane@beta init`. A plain install still gets 0.2.0.

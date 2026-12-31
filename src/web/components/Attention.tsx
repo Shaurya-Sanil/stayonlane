@@ -217,6 +217,12 @@ function NextAction({
           </div>
         )
       );
+    case 'own':
+      return (
+        <a className="button button-primary" href="#/work">
+          Add it on My work
+        </a>
+      );
     case 'ask':
       return null;
   }

@@ -61,7 +61,7 @@ describe('generateFiles', () => {
     const at = order.map((command) => block.indexOf(`\`npx stayonlane ${command}`));
     expect(at.every((index) => index >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
-    expect(block).toContain('tell them in one or two plain sentences what it did');
+    expect(block).toContain('tell them in a sentence what it did');
     // The team's decisions stay with people.
     expect(block).toContain("don't run assign, task new, inbox accept");
     expect(block).toMatch(/^[\x20-\x7e\n]*$/);
@@ -240,7 +240,7 @@ describe('Antigravity lane rules', () => {
         '---',
         '<!-- stayonlane: generated from .team/team.yml; edit that instead -->',
         'These files are lane auth (owner: Riya). Edit them only if auth is your lane (`npx stayonlane brief` says).',
-        'Otherwise run `npx stayonlane request auth "<what>"` yourself, and tell your person.',
+        'Otherwise stop before editing: tell your person whose part it is, and offer to ask with `npx stayonlane request auth "<what>"`.',
         'Use the useAuth() hook.',
         '',
       ].join('\n'),

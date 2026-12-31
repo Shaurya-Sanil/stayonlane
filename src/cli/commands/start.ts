@@ -2,26 +2,42 @@
 
 import { parseArgs } from 'node:util';
 import { UsageError } from '../../core/errors.js';
-import { startTask, type StartResult } from '../../core/ops/start.js';
+import { startOwn, startTask, type StartResult } from '../../core/ops/start.js';
 import { openRepo } from '../../core/repo.js';
 import { parseOrExplain, requireArg } from '../args.js';
 import { say, sayDone, warn } from '../output.js';
 
 export const usage = `Usage: stayonlane start <task>      e.g. stayonlane start T-012
+       stayonlane start "<what>" [--lane <lane>]
 
 Claims a task and switches to its branch (lanes/<task>). The claim is pushed
-so your teammates see it. If the task is already yours, it just switches.`;
+so your teammates see it. If the task is already yours, it just switches.
+
+Want to add something of your own to your part? Say what, in a few words:
+stayonlane start "Photo gallery". Nobody has to add a task or say yes first.
+  --lane  which of your parts it goes in, if you have more than one`;
 
 export async function run(args: string[], cwd: string): Promise<void> {
-  const { positionals } = parseOrExplain(usage, () =>
-    parseArgs({ args, options: {}, allowPositionals: true, strict: true }),
+  const { values, positionals } = parseOrExplain(usage, () =>
+    parseArgs({
+      args,
+      options: { lane: { type: 'string' } },
+      allowPositionals: true,
+      strict: true,
+    }),
   );
   if (positionals.length > 1) {
-    throw new UsageError('start takes one task id.', 'stayonlane start T-012');
+    throw new UsageError(
+      'start takes one task id, or what you want to add in quotes.',
+      `stayonlane start "${positionals.join(' ')}"`,
+    );
   }
-  const taskId = requireArg(positionals[0], 'the task id', usage);
+  const what = requireArg(positionals[0], 'the task id, or what you want to add', usage);
 
-  const result = await startTask(await openRepo(cwd), taskId);
+  const repo = await openRepo(cwd);
+  const result = looksLikeTaskId(what)
+    ? await startTask(repo, what)
+    : await startOwn(repo, what, values.lane);
   sayDone(headline(result));
   if (result.carriedChanges) {
     say(`Your uncommitted changes came along to ${result.branch}.`);
@@ -35,6 +51,11 @@ export async function run(args: string[], cwd: string): Promise<void> {
   say(`Your AI gets the details from AGENTS.md and: ${command} brief`);
   say(`Then: ${command} done   (when it's finished)`);
   result.warnings.forEach((warning) => warn(warning));
+}
+
+/** "T-12", "12", and also a mistyped "T-1x": that shouldn't become a new task. */
+function looksLikeTaskId(text: string): boolean {
+  return /^(t-?)?\d\S*$/i.test(text.trim());
 }
 
 function headline({ kind, task, branch }: StartResult): string {

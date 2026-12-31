@@ -59,6 +59,7 @@ describe('AI hooks', () => {
       hooks: {
         SessionStart: [{ hooks: [hook('codex')] }],
         UserPromptSubmit: [{ hooks: [hook('codex')] }],
+        PreToolUse: [{ matcher: 'Edit|Write|NotebookEdit|apply_patch', hooks: [hook('codex')] }],
         PostToolUse: [
           {
             matcher: 'Edit|Write|NotebookEdit|apply_patch|Bash|PowerShell',
@@ -68,7 +69,10 @@ describe('AI hooks', () => {
       },
     });
     expect(await json('.agents/hooks.json')).toEqual({
-      'stayonlane-news': { PreInvocation: [hook('antigravity')] },
+      'stayonlane-news': {
+        PreInvocation: [hook('antigravity')],
+        PreToolUse: [{ matcher: 'write_file|edit_file', hooks: [hook('antigravity')] }],
+      },
     });
     expect(await gitIn(dir, 'status', '--porcelain')).toBe('');
     // Again: nothing to do, and nothing twice.
@@ -116,5 +120,11 @@ describe('AI hooks', () => {
     await repointAiHooks(repo, CLI_PATH);
     expect(await read(CLAUDE)).toContain(CLI_PATH.split(path.sep).join('/'));
     expect(await read(CLAUDE)).not.toContain('gone');
+
+    // Hooks from an older version had the news but no stop before an edit: they get it too.
+    const old = (await read(CLAUDE)).replace('"PreToolUse"', '"Stop"');
+    await writeRepoFile(dir, CLAUDE, old);
+    await repointAiHooks(repo, CLI_PATH);
+    expect(await read(CLAUDE)).toContain('"PreToolUse"');
   });
 });

@@ -203,7 +203,11 @@ Everyone in the team can then open it on the Report page:
 
 ![The hand-in report for a demo team: the project, team, dates and progress, a note that counts show activity and not effort, what we built, and a table of who owned which part, with Save as PDF and Copy for Google Docs or Word above it](https://raw.githubusercontent.com/Shaurya-Sanil/stayonlane/main/docs/screenshots/hand-in.png)
 
-**Staying in your lane:** `join` installs a commit hook. When a commit changes a file in someone else's lane, you (or your AI) get a warning that names the owner and says how to leave the file out. `generate` also writes `.github/CODEOWNERS`, so a pull request that touches Riya's lane asks Riya to review it, and a pull request template that asks for the task id.
+**Your part is yours:** change or add anything in it, by hand or with your AI. Nobody has to add a task first: `stayonlane start "Photo gallery"`, or "Make it yours" on the board.
+
+**A stop before someone else's part:** when your AI is about to edit a teammate's file, it stops, tells you whose it is, and offers to ask them. This works in Claude Code, Codex and Antigravity.
+
+**Staying in your lane:** `join` also installs a commit hook. When a commit changes a file in someone else's lane, you (or your AI) get a warning that names the owner and says how to leave the file out. `generate` also writes `.github/CODEOWNERS`, so a pull request that touches Riya's lane asks Riya to review it, and a pull request template that asks for the task id.
 
 ## Try the UI
 

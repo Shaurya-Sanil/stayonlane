@@ -15,6 +15,8 @@ export interface LocalState {
   reviewUntil: string | null;
   /** When the leader pressed "Create the report" (ISO time), until the report is saved. */
   reportAskedAt: string | null;
+  /** Other people's lanes that were agreed on (`hooks allow`): lane id -> until when (ISO). */
+  allowed: Record<string, string>;
 }
 
 const EMPTY_STATE: LocalState = {
@@ -22,6 +24,7 @@ const EMPTY_STATE: LocalState = {
   planNote: null,
   reviewUntil: null,
   reportAskedAt: null,
+  allowed: {},
 };
 
 export function statePath(commonDir: string): string {
@@ -40,6 +43,7 @@ export async function readState(repo: Repo): Promise<LocalState> {
       planNote: typeof raw.planNote === 'string' ? raw.planNote : null,
       reviewUntil: time(raw.reviewUntil),
       reportAskedAt: time(raw.reportAskedAt),
+      allowed: times(raw.allowed),
     };
   } catch {
     return { ...EMPTY_STATE };
@@ -49,6 +53,14 @@ export async function readState(repo: Repo): Promise<LocalState> {
 /** An ISO time, or null for anything else. */
 function time(value: unknown): string | null {
   return typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : null;
+}
+
+function times(value: unknown): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(typeof value === 'object' && value !== null ? value : {}).flatMap(
+      ([key, until]) => (time(until) === null ? [] : [[key, until as string]]),
+    ),
+  );
 }
 
 /** Saves the given fields and keeps the rest. */

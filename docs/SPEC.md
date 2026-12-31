@@ -1499,3 +1499,31 @@ The message holds everything: what the project is, their part, their tasks with 
 - Their AI then runs `report write` (what to write, and the facts from git), writes `.team/report-draft.md`, shows it to the leader, and runs `report save`, which puts it on main as `.team/REPORT.md` for everyone.
 - The Report page then opens it, with the facts from git after the written part, to save as a PDF or copy. The leader can create it again. Who built what (§14.4) shows below it.
 - The page builds the report from plain text (headings, lists, paragraphs, bold). Nothing in it can become HTML.
+
+## 20. Your part is yours, and a stop before someone else's (Phase 11, step 2) [refines §6.1, §9, §15.3, §17.2]
+
+### 20.1 Your own part
+
+- Everything in your lane is yours to change, by hand or with your AI, planned or not. While you're on a task, extras go in with it.
+- **`start "<what>" [--lane <lane>]`** starts something nobody planned: it adds a task in your own lane, owned by you, and starts it. No leader is needed. `--lane` only matters if you own more than one. Someone else's lane is refused, with `request` as the fix. A word that starts with a number or `T-` is still read as a task id, so a typo doesn't become a task.
+- Edits you made by hand before starting come along to the task branch, as for every `start`.
+- With nothing planned, `brief` tells the AI to ask what its person would like to add. It no longer sends them to the leader, unless they own no lane.
+- My work has **Make it yours**: one field and a button, or, while you're on a task, a line that says extras go in with it.
+- AGENTS.md tells the AI to ask how its person wants their part, and to keep and commit what they edited by hand.
+
+### 20.2 The stop
+
+Claude Code, Codex and Antigravity can all ask a hook before they edit a file (`PreToolUse`), and take no for an answer. `hooks install` (and `join`, `init`) adds it next to the news hook, with the same command: `news --hook <tool>`. `sync` adds it to hooks from before this version. Codex asks you to approve the changed hook (`/hooks`).
+
+| Tool | Asked before | The file | The no |
+|---|---|---|---|
+| Claude Code | `Edit`, `Write`, `NotebookEdit` | `tool_input.file_path` or `notebook_path` | `hookSpecificOutput.permissionDecision: "deny"` |
+| Codex | `apply_patch` | the `*** Update File:` lines in `tool_input.command` | the same |
+| Antigravity | `write_file`, `edit_file` | `toolCall.args.Path` | `decision: "deny"` |
+
+- **When:** the file is in a lane you don't own, and an owner of that lane has joined. Before that there's nobody to run into, and the leader's AI has to build the skeleton everywhere.
+- **Never:** in your own lanes, in shared files, in files no lane owns, in the lane of the task you're on (a leader gave it to you), or during a merge.
+- **What the AI hears:** whose part it is, that nothing was changed, and two things to offer its person: ask the owner (`request`), or get it done inside their own part.
+- **The owner agreed already?** `hooks allow <lane>` lets this clone's AI edit there for 2 hours. AGENTS.md says to run it only when its person asks. The commit still gets its warning (§14.3), so reviewers know.
+- **What it can't see:** edits through a shell command. The AI is told not to go around it, and the commit hook still catches those. People who edit by hand aren't stopped, only warned at the commit.
+- As with the news, a problem in the hook never stops the AI's work: it exits 0 and the edit goes on.

@@ -1,6 +1,7 @@
 // `news --hook <tool>`: how the team news reaches an AI by itself
 // (docs/SPEC.md section 17.2). The AI tool runs this when its person sends a
 // prompt and after each edit, and adds what we print to what its AI reads.
+// It also asks before an edit: that part is in edit-hook.ts.
 //
 // Three promises:
 // - Quiet: no news, no output. The AI's context isn't filled for nothing.
@@ -8,6 +9,7 @@
 //   and after an edit ask git which files changed.
 // - Harmless: whatever goes wrong here, the AI's work goes on (exit code 0).
 
+import { answerBeforeEdit, isBeforeEdit } from './edit-hook.js';
 import { possibleClashes } from '../core/early-clash.js';
 import { changeNews, checkedRecently, markRead, readNews, unreadBy } from '../core/news.js';
 import type { NewsEntry } from '../core/news.js';
@@ -51,7 +53,14 @@ export async function runHook(tool: HookTool, cwd: string): Promise<void> {
   // Antigravity expects JSON even when there's nothing to say. The others expect silence.
   let answer = tool === 'antigravity' ? '{}\n' : '';
   try {
-    const input = parseHookInput(tool, await readStdin(), cwd);
+    const stdin = await readStdin();
+    const raw = parseJson(stdin);
+    if (isBeforeEdit(raw)) {
+      const stop = await answerBeforeEdit(tool, raw, cwd);
+      process.stdout.write(stop === null ? answer : `${JSON.stringify(stop)}\n`);
+      return;
+    }
+    const input = parseHookInput(tool, stdin, cwd);
     const entries = input.subagent ? [] : await newsFor(tool, input);
     if (entries.length > 0) {
       answer = `${JSON.stringify(hookAnswer(tool, input.event, entries))}\n`;
@@ -108,14 +117,19 @@ async function newsFor(tool: HookTool, input: HookInput): Promise<NewsEntry[]> {
   return entries ?? [];
 }
 
+/** The tool's JSON, or nothing when it isn't JSON: then we work with what we know. */
+function parseJson(text: string): Record<string, unknown> {
+  try {
+    const raw: unknown = JSON.parse(text);
+    return typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
 /** Reads the tool's JSON. Field names differ: docs/SPEC.md section 11 has the sources. */
 export function parseHookInput(tool: HookTool, text: string, cwd: string): HookInput {
-  let raw: Record<string, unknown> = {};
-  try {
-    raw = JSON.parse(text) as Record<string, unknown>;
-  } catch {
-    // No input, or not JSON: work with what we know.
-  }
+  const raw = parseJson(text);
   const field = (name: string) => (typeof raw[name] === 'string' ? raw[name] : undefined);
   if (tool === 'antigravity') {
     const folders = Array.isArray(raw.workspacePaths) ? (raw.workspacePaths as unknown[]) : [];

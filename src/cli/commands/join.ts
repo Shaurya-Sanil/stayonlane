@@ -147,6 +147,7 @@ function printWelcome(welcome: Welcome): void {
   } else {
     const lanes = welcome.lanes.map((lane) => `${lane.id} (${lane.paths.join(', ')})`);
     say(`Your lanes: ${lanes.join('; ')}`);
+    say('Everything in there is yours: change or add what you like, by hand or with your AI.');
   }
   printTasks('Your tasks:', welcome.myTasks);
   printTasks('Free tasks in your lanes:', welcome.unclaimed);
@@ -158,6 +159,10 @@ function printWelcome(welcome: Welcome): void {
   } else if (welcome.isLeader) {
     say(
       `Next: add a task: ${welcome.command} task new "<title>" --lane <lane>   (or plan the work: ${welcome.command} plan)`,
+    );
+  } else if (welcome.lanes.length > 0) {
+    say(
+      `Next: nothing is planned for you yet, so start something of your own: ${welcome.command} start "<what, in a few words>"`,
     );
   } else {
     say(`Next: ask ${leaderNames} for a task. Meanwhile, see the board: ${welcome.command} status`);

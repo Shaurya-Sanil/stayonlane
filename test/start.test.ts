@@ -73,9 +73,9 @@ describe('start', () => {
   });
 
   it('explains a mistyped task id', async () => {
-    const result = await runCli(world.riya, 'start', 'login');
+    const result = await runCli(world.riya, 'start', 'T-1x');
     expect(result.code).toBe(2);
-    expect(result.stderr).toContain(`Error: "login" isn't a task id.`);
+    expect(result.stderr).toContain(`Error: "T-1x" isn't a task id.`);
 
     const missing = await runCli(world.riya, 'start', 'T-099');
     expect(missing.code).toBe(1);

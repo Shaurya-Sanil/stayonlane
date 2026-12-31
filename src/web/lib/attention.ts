@@ -235,10 +235,11 @@ function emptyLane(snapshot: Snapshot, lane: LaneRow): AttentionItem {
     who: leader
       ? 'Add its first task.'
       : ownsIt
-        ? `Ask ${leaderNames(snapshot)} for a task, or propose one.`
+        ? "It's yours: add something of your own on My work."
         : `${capitalize(leaderNames(snapshot))} adds its first task.`,
     action: leader ? { kind: 'new-task', lane: lane.id, label: 'Add a task' } : null,
-    mine: leader || ownsIt,
+    // On My work, "Make it yours" offers it already: nothing there is waiting for you.
+    mine: leader,
   };
 }
 

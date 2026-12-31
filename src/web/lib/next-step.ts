@@ -8,10 +8,10 @@ import type { Snapshot, SnapshotTask } from '../../core/snapshot-types.js';
 import { canFinish, isLeader, startKind } from './actions.js';
 import { leaderNames } from './board-view.js';
 
-export type NextStepKind = 'start' | 'switch' | 'done' | 'review' | 'add-task' | 'ask';
+export type NextStepKind = 'start' | 'switch' | 'done' | 'review' | 'own' | 'add-task' | 'ask';
 
 export interface NextStep {
-  /** Which button the page shows (review and ask have none). */
+  /** Which button the page shows (review, own and ask have none). */
   kind: NextStepKind;
   /** What to do, one sentence. */
   text: string;
@@ -48,8 +48,19 @@ export function nextStep(snapshot: Snapshot): NextStep | null {
     }
   }
 
-  // Nothing to pick up: leaders make the next task, members ask for one.
   const inReview = brief.yourTasks.some((ref) => ref.state === 'in-review');
+  // Nothing planned: your own part is still yours to add to, with nobody's yes.
+  if (brief.lanes.length > 0) {
+    return {
+      kind: 'own',
+      text: inReview
+        ? 'Your work is in review. Meanwhile, add something of your own.'
+        : 'Add something of your own to your part.',
+      detail: "It's yours, so you don't need to ask anyone.",
+      task: null,
+    };
+  }
+  // No part of your own: leaders make the next task, members ask for one.
   if (isLeader(snapshot)) {
     return {
       kind: 'add-task',

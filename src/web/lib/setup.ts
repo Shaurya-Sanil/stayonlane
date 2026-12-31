@@ -39,7 +39,7 @@ export function inSetup(snapshot: Snapshot): boolean {
  * the group is on (say, sending the invite). A task to start or finish stays.
  */
 export function stepToShow(snapshot: Snapshot, step: NextStep | null): NextStep | null {
-  if (step !== null && (step.kind === 'add-task' || step.kind === 'ask') && inSetup(snapshot)) {
+  if (step !== null && ['own', 'add-task', 'ask'].includes(step.kind) && inSetup(snapshot)) {
     return null;
   }
   return step;

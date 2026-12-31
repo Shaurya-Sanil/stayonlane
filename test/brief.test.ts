@@ -127,7 +127,7 @@ describe('brief', () => {
         'Teammates (as of last fetch: 2h ago; refresh: npx stayonlane sync):',
         '  Arjun T-010 Navbar [in-progress] | Meera T-014 Dashboard [in review]',
         'News from your team: RULES.md (Naming); new task T-015 for you',
-        'Next: commit as "T-012: <what>"; when finished run `npx stayonlane done`.',
+        'Next: commit as "T-012: <what>" (extras your person wants on their part go in too); when finished run `npx stayonlane done`.',
       ].join('\n'),
     );
     expect(estimateTokens(text)).toBeLessThanOrEqual(250);
@@ -165,7 +165,7 @@ describe('brief', () => {
     expect(data.next).toBe('Next: npx stayonlane start T-015');
   });
 
-  it('offers free tasks in your lanes when you have none, else says who to ask', () => {
+  it('offers free tasks in your lanes when you have none, else asks what your person wants', () => {
     const free = makeBoard([
       entry('T-020', 'Logout', 'todo', undefined, { lane: 'auth' }),
       entry('T-021', 'Theme', 'todo', undefined, { lane: 'ui' }),
@@ -175,7 +175,10 @@ describe('brief', () => {
     expect(data.next).toBe('Next: npx stayonlane start T-020');
 
     const empty = buildBrief(input({ board: makeBoard([]), branch: 'main' }));
-    expect(empty.next).toBe('Next: ask Shaurya for a task.');
+    // Their part is theirs: no leader has to think of a task first.
+    expect(empty.next).toBe(
+      'Next: ask your person what they\'d like to add to their part, then: npx stayonlane start "<what, in a few words>"',
+    );
   });
 
   it('tells a leader with nothing to do to add a task, not to ask themselves', () => {

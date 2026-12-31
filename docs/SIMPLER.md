@@ -42,11 +42,11 @@ People shouldn't type any of them after setup. Their AI or the board does it.
 Each step is usable by itself. No new features in between.
 
 1. **A right start (built, SPEC §19):** login check, plan, your OK, skeleton, then the message. The board opens by itself. The report is made when the leader asks.
-2. **Freedom on your page, a stop before someone else's.**
+2. **Freedom on your page, a stop before someone else's (built, SPEC §20).**
 3. **Ask and answer,** on the board and in both AI chats.
 4. **Share it:** one branch each, requirements answered, clean history. Then the deletions.
 
-**To check first:** whether Antigravity and Codex can stop an edit before it happens, as Claude Code can. If not, those AIs get the rule in their instructions and the warning right after the edit.
+**Checked (2026-12-31, their docs):** Claude Code, Codex and Antigravity can all stop an edit before it happens.
 
 ## How we know it works
 
