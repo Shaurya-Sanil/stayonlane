@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.0-beta.1
+
+Step 1 of a simpler stayonlane, after a second real trial. Try it with `npx stayonlane@beta init`. A plain install still gets 0.2.0.
 
 **A right start**
 
