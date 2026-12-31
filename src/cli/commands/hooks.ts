@@ -9,14 +9,21 @@ import {
   uninstallAiHooks,
 } from '../../core/ops/ai-hooks.js';
 import { hookLine, installHook, uninstallHook, type InstallResult } from '../../core/ops/hooks.js';
+import { loadTeamAndMe } from '../../core/ops/shared.js';
+import { readState, writeState } from '../../core/state.js';
+import { ownerNames } from '../../core/stop-edit.js';
 import { openRepo, workingTree, type Repo } from '../../core/repo.js';
 import { DEFAULT_SETTINGS, loadTeam } from '../../core/team.js';
 import { parseOrExplain } from '../args.js';
 import { say, sayDone, warn } from '../output.js';
 import { parseArgs } from 'node:util';
 
+/** Long enough for one change, short enough that nobody forgets it's on. */
+const ALLOW_HOURS = 2;
+
 export const usage = `Usage: stayonlane hooks install
        stayonlane hooks uninstall
+       stayonlane hooks allow <lane>
 
 Sets up (or removes) two things in this clone. join does it for you.
 
@@ -30,6 +37,10 @@ you send a prompt and while they work, so your AI knows what teammates did.
 The settings are yours only: git ignores them (.claude/settings.local.json,
 .codex/hooks.json, .agents/hooks.json).
 
+The same settings stop your AI before it edits a teammate's part. It tells you
+whose part it is and offers to ask them. They said yes already? allow <lane>
+lets your AI edit there for ${ALLOW_HOURS} hours.
+
 It never touches a hook you wrote yourself.`;
 
 export async function run(args: string[], cwd: string): Promise<void> {
@@ -37,6 +48,10 @@ export async function run(args: string[], cwd: string): Promise<void> {
     parseArgs({ args, options: {}, allowPositionals: true, strict: true }),
   );
   const action = positionals[0];
+  if (action === 'allow') {
+    await allow(await openRepo(cwd), positionals.slice(1));
+    return;
+  }
   if (positionals.length !== 1 || (action !== 'install' && action !== 'uninstall')) {
     throw new UsageError('hooks needs "install" or "uninstall".', 'stayonlane hooks install');
   }
@@ -72,6 +87,30 @@ export async function run(args: string[], cwd: string): Promise<void> {
       say(`${relative(repo, file)} isn't stayonlane's hook, so it was left alone.`);
       break;
   }
+}
+
+/** hooks allow <lane>: the lane's owner agreed, so the AI may edit there for a while. */
+async function allow(repo: Repo, ids: string[]): Promise<void> {
+  const { team, me } = await loadTeamAndMe(repo);
+  const lanes = team.config.lanes.map((lane) => lane.id);
+  const lane = team.config.lanes.find(({ id }) => id === ids[0]);
+  if (ids.length !== 1 || lane === undefined) {
+    throw new UsageError(
+      'hooks allow needs one lane.',
+      `${team.config.settings.command} hooks allow <lane>   (lanes: ${lanes.join(', ') || 'none yet'})`,
+    );
+  }
+  if (lane.owners.includes(me.id)) {
+    say(`${lane.id} is your own part: you never need this there.`);
+    return;
+  }
+  const until = new Date(Date.now() + ALLOW_HOURS * 60 * 60_000).toISOString();
+  await writeState(repo, {
+    allowed: { ...(await readState(repo)).allowed, [lane.id]: until },
+  });
+  sayDone(
+    `Your AI may edit ${ownerNames(team, lane)}'s part (${lane.id}) for ${ALLOW_HOURS} hours.`,
+  );
 }
 
 /** Sets up the AI tools to get the team news by themselves, and says so. */

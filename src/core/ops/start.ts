@@ -11,10 +11,12 @@ import { requireCommitIdentity, resolveMe } from '../identity.js';
 import { TASKS_DIR, toDiskPath } from '../paths.js';
 import { prototypeFolder } from '../prototypes.js';
 import { listRefs, remoteUrl, workingTree, type Repo } from '../repo.js';
-import { parsePushResult } from '../team-commit.js';
-import { displayName, lanesOf, type Member, type Settings, type Team } from '../team.js';
+import { commitTeamChange, parsePushResult } from '../team-commit.js';
+import { slugify } from '../text.js';
+import { displayName, lanesOf, type Lane, type Member, type Settings, type Team } from '../team.js';
 import { normalizeTaskId, parseTask, serializeTask, type Task } from '../tasks.js';
-import { loadFreshTeam, requireEmail } from './shared.js';
+import { addTask, taskIdsOnBranches } from './leader.js';
+import { loadFreshTeam, loadTeamAndMe, mainTarget, requireEmail } from './shared.js';
 import { requireNothingUnfinished } from '../git-help.js';
 
 export interface StartResult {
@@ -94,6 +96,76 @@ export async function startTask(repo: Repo, input: string): Promise<StartResult>
     settings,
     warnings,
   };
+}
+
+/**
+ * `start "<what>"`: something of your own, on your own part. No leader has to
+ * add a task for it first: it becomes a task by itself, so everyone still
+ * sees on the board what you're up to.
+ */
+export async function startOwn(repo: Repo, what: string, laneId?: string): Promise<StartResult> {
+  const { team, me } = await loadTeamAndMe(repo);
+  const { settings } = team.config;
+  const title = what.trim().replace(/\s+/g, ' ');
+  if (title === '' || title.length > 80) {
+    throw new LanesError(
+      'say in 1-80 characters what you want to add.',
+      `${settings.command} start "Photo gallery"`,
+    );
+  }
+  const lane = ownLane(team, me, laneId, title);
+  // Before anything is saved: start would refuse these too, but then the task would be there.
+  await requireNothingUnfinished(repo, `${settings.command} start "${title}"`);
+  const branchIds = await taskIdsOnBranches(repo, team);
+  let id = '';
+  const outcome = await commitTeamChange(repo, mainTarget(settings), {
+    message: `team: ${me.name} adds ${title}`,
+    slug: `own-${slugify(title, 30)}`,
+    async apply(files) {
+      const task = {
+        title,
+        lane: lane.id,
+        owner: me.id,
+        from: me.id,
+        body: `Goal: ${title}\nAcceptance:\n- ${me.name} likes how it looks and works\n`,
+      };
+      ({ id } = await addTask(files, branchIds, task, []));
+    },
+  });
+  if (outcome.kind === 'pull-request') {
+    throw new LanesError(
+      `main only changes through pull requests here, so ${id} waits in one${outcome.url === null ? '' : `: ${outcome.url}`}.`,
+      `merge it, then: ${settings.command} start ${id}`,
+    );
+  }
+  return startTask(repo, id);
+}
+
+/** Which of your lanes it goes in. */
+function ownLane(team: Team, me: Member, laneId: string | undefined, title: string): Lane {
+  const { command } = team.config.settings;
+  const lanes = lanesOf(team, me.id);
+  const lane = laneId === undefined ? lanes[0] : lanes.find(({ id }) => id === laneId);
+  if (lane === undefined) {
+    throw laneId === undefined
+      ? new LanesError(
+          "you don't have a part of your own yet.",
+          me.role === 'leader'
+            ? `${command} plan   (or: ${command} task new "${title}" --lane <lane>)`
+            : 'ask your leader to give you one',
+        )
+      : new LanesError(
+          `${laneId} isn't your part.`,
+          `ask its owner: ${command} request ${laneId} "${title}"`,
+        );
+  }
+  if (laneId === undefined && lanes.length > 1) {
+    throw new LanesError(
+      `you have more than one part: ${lanes.map(({ id }) => id).join(', ')}.`,
+      `say which: ${command} start "${title}" --lane ${lane.id}`,
+    );
+  }
+  return lane;
 }
 
 /** May `me` start this task? Throws a clear error if not. */

@@ -79,6 +79,7 @@ function messageFor(input: InviteInput, member: Member): string {
     `Hi ${member.name}, you're in the ${project} team!${about === '' ? '' : ` We're building: ${about}`}`,
     '',
     ...partLines(input, member),
+    "It's your part: make it look and work the way you want, and add your own ideas.",
     'The starting code is there already, so you can begin right away.',
     '',
     ...steps,

@@ -20,6 +20,7 @@ import type {
   JoinBody,
   NewRoundBody,
   NewTaskBody,
+  OwnBody,
   PickBody,
 } from '../../ui/api-types.js';
 
@@ -39,7 +40,8 @@ export type ActionRequest =
   | { kind: 'pick'; slug: string; body: PickBody }
   | { kind: 'approve-plan'; body: ApprovePlanBody }
   | { kind: 'change-plan'; body: ChangePlanBody }
-  | { kind: 'ask-report' };
+  | { kind: 'ask-report' }
+  | { kind: 'start-own'; body: OwnBody };
 
 /** Where the request goes (relative, like every address the page uses). */
 export function endpoint(request: ActionRequest): string {
@@ -73,6 +75,8 @@ export function endpoint(request: ActionRequest): string {
       return './api/plan/change';
     case 'ask-report':
       return './api/report';
+    case 'start-own':
+      return './api/own';
   }
 }
 
@@ -288,6 +292,12 @@ function commandWords(request: ActionRequest): string[] {
       return ['plan', 'review'];
     case 'ask-report':
       return ['report', 'write'];
+    case 'start-own':
+      return [
+        'start',
+        arg(request.body.what, '"<what you want to add>"'),
+        ...(request.body.lane === undefined ? [] : ['--lane', request.body.lane]),
+      ];
   }
 }
 

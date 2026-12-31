@@ -19,6 +19,7 @@ import {
   StateBadge,
   TaskLink,
 } from '../components/bits.js';
+import { AddYourOwn } from '../components/AddYourOwn.js';
 import { NewTaskDialog } from '../components/Forms.js';
 import { YourUpdate } from '../components/Updates.js';
 
@@ -77,7 +78,8 @@ export function MyWork({ snapshot, onOpen }: Props) {
           onNewTask={newTask}
           onInvite={() => setInviting(true)}
         />
-        {step && (
+        {/* "Add something of your own" has its own card below. */}
+        {step && step.kind !== 'own' && (
           <NextStepCard
             snapshot={snapshot}
             step={step}
@@ -87,6 +89,7 @@ export function MyWork({ snapshot, onOpen }: Props) {
           />
         )}
 
+        {brief.lanes.length > 0 && <AddYourOwn snapshot={snapshot} brief={brief} />}
         <CurrentTask brief={brief} onOpen={onOpen} />
         <YourUpdate snapshot={snapshot} />
 

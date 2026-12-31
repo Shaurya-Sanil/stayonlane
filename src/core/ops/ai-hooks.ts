@@ -33,6 +33,9 @@ const OURS = /\bnews --hook (claude|codex|antigravity)\b/;
 const TIMEOUT_S = 20;
 /** The tools' names for editing a file and running a command: when files change. */
 const EDITS = 'Edit|Write|NotebookEdit|apply_patch|Bash|PowerShell';
+/** Only the ones that name the file they change: we answer before those (SPEC 20.2). */
+const FILE_EDITS = 'Edit|Write|NotebookEdit|apply_patch';
+const ANTIGRAVITY_FILE_EDITS = 'write_file|edit_file';
 const ANTIGRAVITY_NAME = 'stayonlane-news';
 
 const TOOLS: AiTool[] = [
@@ -58,6 +61,12 @@ const TOOLS: AiTool[] = [
     add: (settings, command) => {
       settings[ANTIGRAVITY_NAME] = {
         PreInvocation: [{ type: 'command', command, timeout: TIMEOUT_S }],
+        PreToolUse: [
+          {
+            matcher: ANTIGRAVITY_FILE_EDITS,
+            hooks: [{ type: 'command', command, timeout: TIMEOUT_S }],
+          },
+        ],
       };
     },
     remove: (settings) => {
@@ -76,6 +85,7 @@ function addEventHooks(settings: Json, command: string): void {
   };
   add('SessionStart', { hooks: [hook] });
   add('UserPromptSubmit', { hooks: [hook] });
+  add('PreToolUse', { matcher: FILE_EDITS, hooks: [hook] });
   add('PostToolUse', { matcher: EDITS, hooks: [hook] });
   settings.hooks = events;
 }
@@ -195,16 +205,22 @@ export async function uninstallAiHooks(repo: Repo): Promise<string[]> {
 
 /**
  * The hooks run the stayonlane that installed them. If that copy has gone
- * (reinstalled, npx cache cleared), `sync` points them at this one.
+ * (reinstalled, npx cache cleared), `sync` points them at this one. It also adds
+ * the stop before an edit to hooks from before 0.3.0-beta.2, which had only the news.
  */
 export async function repointAiHooks(repo: Repo, cli: string): Promise<void> {
   for (const tool of TOOLS) {
     const current = await installedCli(repo, tool);
-    if (current !== null && !(await exists(current))) {
+    if (current !== null && (!(await exists(current)) || !(await stopsEdits(repo, tool)))) {
       await installAiHooks(repo, cli);
       return;
     }
   }
+}
+
+async function stopsEdits(repo: Repo, tool: AiTool): Promise<boolean> {
+  const text = await readFile(toDiskPath(repo.root, tool.file), 'utf8').catch(() => '');
+  return text.includes('"PreToolUse"');
 }
 
 /** Works in sh, PowerShell and cmd.exe alike: the tools use different ones on Windows. */

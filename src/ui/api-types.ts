@@ -11,6 +11,12 @@ export interface NewTaskBody {
   dependsOn?: string[];
 }
 
+/** POST /api/own: like `start "<what>" [--lane]`, something of your own on your own part. */
+export interface OwnBody {
+  what: string;
+  lane?: string;
+}
+
 /** POST /api/tasks/<id>/assign: like `assign <id> <member> [--force]`. */
 export interface AssignBody {
   member: string;

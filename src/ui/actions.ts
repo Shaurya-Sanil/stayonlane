@@ -15,7 +15,7 @@ import { approvePlan, askForPlanChange } from '../core/ops/plan.js';
 import { askForReport } from '../core/ops/project-report.js';
 import { newRound, pickPrototype } from '../core/ops/prototype.js';
 import { addLane, addMember, assignTask, newTask, type LeaderResult } from '../core/ops/leader.js';
-import { startTask, type StartResult } from '../core/ops/start.js';
+import { startOwn, startTask, type StartResult } from '../core/ops/start.js';
 import { syncRepo, type SyncResult } from '../core/ops/sync.js';
 import { workingTree, type Repo } from '../core/repo.js';
 import type { TeamChangeOutcome } from '../core/team-commit.js';
@@ -36,6 +36,7 @@ export type Action =
   | { kind: 'approve-plan' }
   | { kind: 'change-plan' }
   | { kind: 'ask-report' }
+  | { kind: 'start-own' }
   | { kind: 'pick'; slug: string };
 
 /** What the server knows that a request doesn't say. */
@@ -66,6 +67,8 @@ export function matchAction(pathname: string): Action | null {
       return { kind: 'change-plan' };
     case '/api/report':
       return { kind: 'ask-report' };
+    case '/api/own':
+      return { kind: 'start-own' };
   }
   const round = /^\/api\/prototypes\/([a-z0-9][a-z0-9-]*)\/pick$/.exec(pathname);
   if (round?.[1]) {
@@ -145,6 +148,8 @@ export async function runAction(
     }
     case 'start':
       return describeStart(await startTask(repo, action.taskId));
+    case 'start-own':
+      return describeStart(await startOwn(repo, input.text('what'), input.optionalText('lane')));
     case 'done':
       return describeDone(await finishTask(repo, { taskId: action.taskId, openPr: true }));
     case 'sync':

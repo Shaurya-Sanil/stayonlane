@@ -3679,3 +3679,16 @@ textarea.prose-input {
   flex-wrap: wrap;
   gap: 0.6rem;
 }
+
+/* "Make it yours" on My work: one line, a button. */
+.own-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem;
+  margin-bottom: 0.5rem;
+}
+
+.own-what {
+  flex: 1 1 16rem;
+}

@@ -260,15 +260,27 @@ describe('your next step', () => {
     });
   });
 
-  it('asks the leader for work, or lets a leader add it', () => {
-    expect(nextStep(onT002())).toMatchObject({ kind: 'ask', text: 'Ask Shaurya for a task.' });
+  it('offers your own part when nothing is planned: no leader needed', () => {
+    expect(nextStep(onT002())).toMatchObject({
+      kind: 'own',
+      text: 'Add something of your own to your part.',
+    });
+  });
+
+  it('without a part of your own: asks the leader for work, or lets a leader add it', () => {
+    const none = brief({ lanes: [] });
+    expect(nextStep(onT002({ brief: none }))).toMatchObject({
+      kind: 'ask',
+      text: 'Ask Shaurya for a task.',
+    });
     const waiting = brief({
+      lanes: [],
       yourTasks: [{ id: 'T-003', title: 'Task T-003', state: 'in-review' }],
     });
     expect(nextStep(onT002({ brief: waiting }))?.text).toBe(
       'Your work is in review. Ask Shaurya for another task meanwhile.',
     );
-    const leader = nextStep(onT002({ me: SHAURYA }));
+    const leader = nextStep(onT002({ me: SHAURYA, brief: none }));
     expect(leader).toMatchObject({
       kind: 'add-task',
       text: 'No task is waiting for you. Add the next one.',

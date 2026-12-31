@@ -246,14 +246,17 @@ function nextStep(
   const command = team.config.settings.command;
   // A leader who runs out of tasks makes the next one: telling them to
   // "ask Shaurya" when they are Shaurya helps nobody.
+  // Your own part never runs out of work, and needs nobody's yes (SPEC 20.1).
   const getMore =
-    me.role === 'leader'
-      ? `add a task: ${command} task new "<title>" --lane <lane>   (or plan the work: ${command} plan)`
-      : `ask ${
-          leaders(team)
-            .map((leader) => leader.name)
-            .join(' or ') || 'your leader'
-        } for a task.`;
+    lanesOf(team, me.id).length > 0
+      ? `ask your person what they'd like to add to their part, then: ${command} start "<what, in a few words>"`
+      : me.role === 'leader'
+        ? `add a task: ${command} task new "<title>" --lane <lane>   (or plan the work: ${command} plan)`
+        : `ask ${
+            leaders(team)
+              .map((leader) => leader.name)
+              .join(' or ') || 'your leader'
+          } for a task.`;
   if (current) {
     if (!current.onItsBranch) {
       return `Next: ${command} start ${current.id}   (switches to its branch)`;
@@ -264,7 +267,7 @@ function nextStep(
     if (current.state === 'todo') {
       return `Next: ${command} start ${current.id}${noteFor(current.id)}`;
     }
-    return `Next: commit as "${current.id}: <what>"; when finished run \`${command} done\`.`;
+    return `Next: commit as "${current.id}: <what>" (extras your person wants on their part go in too); when finished run \`${command} done\`.`;
   }
   const todo = yourTasks.find((task) => task.state !== 'in-review') ?? freeTasks[0];
   if (todo) {
